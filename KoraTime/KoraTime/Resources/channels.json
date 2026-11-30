@@ -179,6 +179,14 @@
     "logo": "https://i.imgur.com/f56dHgR.png"
   },
   {
+    "name": "Eurosport 4K Czechia",
+    "group": "رياضة أوروبية",
+    "url": "http://88.212.15.50/live/esp_4k_atk/playlist.m3u8",
+    "note": "قناة مفتوحة — التشيك",
+    "logo": "https://i.imgur.com/0o3zjC7.png",
+    "userAgent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/130.0.0.0 Safari/537.36"
+  },
+  {
     "name": "F1 Channel",
     "group": "رياضة أوروبية",
     "url": "https://amg12058-c15studio-amg12058c1-lg-us-5787.playouts.now.amagi.tv/playlist.m3u8",
@@ -198,6 +206,13 @@
     "url": "https://dash3.antik.sk/live/test_fast_and_funbox_medium_atk/playlist.m3u8",
     "note": "قناة مفتوحة — هولندا",
     "logo": "https://i.imgur.com/a9ZtP17.png"
+  },
+  {
+    "name": "FightBox",
+    "group": "رياضة أوروبية",
+    "url": "https://nosignal1.antenaplay.ro/hls/fightbox-hd/index.m3u8",
+    "note": "قناة مفتوحة — هولندا",
+    "logo": "https://i.imgur.com/mRsnztA.png"
   },
   {
     "name": "Formula 1 AntenaPlay",
@@ -256,19 +271,19 @@
     "logo": "https://i.imgur.com/FUTqh2L.png"
   },
   {
-    "name": "Kozoom TV",
-    "group": "رياضة أوروبية",
-    "url": "https://streams2.sofast.tv/v1/master/611d79b11b77e2f571934fd80ca1413453772ac7/fdd6f243-f971-4a1a-9510-97ac01d6b37f/manifest.m3u8",
-    "note": "قناة مفتوحة — فرنسا",
-    "logo": "https://i.imgur.com/M1Ee79b.png"
-  },
-  {
     "name": "L'Equipe",
     "group": "رياضة أوروبية",
     "url": "https://dq37unyetkpcz.cloudfront.net/v1/master/3722c60a815c199d9c0ef36c5b73da68a62b09d1/cc-m04j89j7k5gtp/LEquipe_FR.m3u8",
     "note": "قناة مفتوحة — فرنسا",
     "logo": "https://i.imgur.com/t35zhM9.png",
     "userAgent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/133.0.0.0 Safari/537.36"
+  },
+  {
+    "name": "Lazio Style Channel",
+    "group": "رياضة أوروبية",
+    "url": "https://distribution.sportitalialive.it/origin/laziostyle_abr/playlist.m3u8",
+    "note": "قناة مفتوحة — إيطاليا",
+    "logo": "https://i.imgur.com/vDB8HFq.png"
   },
   {
     "name": "M4 Sport",
