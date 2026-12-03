@@ -51,11 +51,25 @@
     "logo": "https://i.imgur.com/R1hGX1d.png"
   },
   {
+    "name": "الكويت الرياضية بلس",
+    "group": "رياضة",
+    "url": "https://kwtsplta.cdn.mangomolo.com/spl/smil:spl.stream.smil/chunklist.m3u8",
+    "note": "قناة مفتوحة — الكويت",
+    "logo": "https://i.imgur.com/l4oX0gf.png"
+  },
+  {
     "name": "ريد بُل",
     "group": "رياضة",
     "url": "https://db34cc6127ac459db55cab5f97cd66b9.mediatailor.us-west-2.amazonaws.com/v1/master/ba62fe743df0fe93366eba3a257d792884136c7f/LINEAR-680-WORBAUENFAST-WHALETVPLUS/680/whaletvplus/hls/master/playlist.m3u8",
     "note": "قناة مفتوحة — النمسا",
     "logo": "https://images.pluto.tv/channels/5e7cb84a172a0f0007da69e4/colorLogoPNG.png"
+  },
+  {
+    "name": "عُمان الرياضية",
+    "group": "رياضة",
+    "url": "https://partneta.cdn.mgmlcdn.com/omsport/smil:omsport.stream.smil/chunklist.m3u8",
+    "note": "قناة مفتوحة — عُمان",
+    "logo": "https://i.imgur.com/1omi7p8.png"
   },
   {
     "name": "ACI Sport TV",
@@ -79,11 +93,11 @@
     "logo": "https://prime1tv.com/wp-content/uploads/2025/12/7-1.png"
   },
   {
-    "name": "beIN Sports 1",
+    "name": "Sport TV",
     "group": "رياضة",
-    "url": "http://92.118.39.47:8081/bein1fr/index.m3u8",
-    "note": "قناة مفتوحة — قطر",
-    "logo": "https://i.imgur.com/Vtk2cGI.png"
+    "url": "http://media1.skifnet.by/sporttv/index.m3u8",
+    "note": "قناة مفتوحة — دولية",
+    "logo": "https://www.beltelecom.by/sites/default/files/styles/200200/public/tv-channels/2025-10/sporttv.png"
   },
   {
     "name": "A Spor",
@@ -144,6 +158,13 @@
     "logo": "https://upload.wikimedia.org/wikipedia/commons/thumb/7/72/%C4%8CT_sport_logo.png/960px-%C4%8CT_sport_logo.png"
   },
   {
+    "name": "Diema Sport",
+    "group": "رياضة أوروبية",
+    "url": "https://cdn.bulgariatv.workers.dev/diemasport.m3u8",
+    "note": "قناة مفتوحة — بلغاريا",
+    "logo": "https://i.imgur.com/NFsWTVp.png"
+  },
+  {
     "name": "Equidia",
     "group": "رياضة أوروبية",
     "url": "https://raw.githubusercontent.com/Paradise-91/ParaTV/main/streams/equidia/live2.m3u8",
@@ -163,6 +184,14 @@
     "url": "http://88.212.7.14/live/test_esp2_hevc_tizen/playlist.m3u8",
     "note": "قناة مفتوحة — فرنسا",
     "logo": "https://i.imgur.com/f56dHgR.png"
+  },
+  {
+    "name": "Eurosport 4K Czechia",
+    "group": "رياضة أوروبية",
+    "url": "http://88.212.15.50/live/esp_4k_atk/playlist.m3u8",
+    "note": "قناة مفتوحة — التشيك",
+    "logo": "https://i.imgur.com/0o3zjC7.png",
+    "userAgent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/130.0.0.0 Safari/537.36"
   },
   {
     "name": "F1 Channel",
@@ -186,16 +215,23 @@
     "logo": "https://i.imgur.com/a9ZtP17.png"
   },
   {
+    "name": "FightBox",
+    "group": "رياضة أوروبية",
+    "url": "https://nosignal1.antenaplay.ro/hls/fightbox-hd/index.m3u8",
+    "note": "قناة مفتوحة — هولندا",
+    "logo": "https://i.imgur.com/mRsnztA.png"
+  },
+  {
     "name": "Formula 1 AntenaPlay",
     "group": "رياضة أوروبية",
-    "url": "https://stream1.antenaplay.ro/promo/formula-1-qatar-27-2911/chunklist.m3u8",
+    "url": "https://stream1.antenaplay.ro/promo/formula-1-abu-dhabi-04-0612/chunklist.m3u8",
     "note": "قناة مفتوحة — رومانيا",
     "logo": "https://assets.antenaplay.ro/2024/02/23/XUKfJwir4MxNeP4nHtG7.png"
   },
   {
     "name": "Formula 2 AntenaPlay",
     "group": "رياضة أوروبية",
-    "url": "https://stream1.antenaplay.ro/promo/formula-2-qatar-27-2911/chunklist.m3u8",
+    "url": "https://stream1.antenaplay.ro/promo/formula-2-abu-dhabi-04-0612/chunklist.m3u8",
     "note": "قناة مفتوحة — رومانيا",
     "logo": "https://assets.antenaplay.ro/2024/02/28/YW9VML2K4hpFUKMHme97.png"
   },
@@ -243,6 +279,13 @@
     "userAgent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/133.0.0.0 Safari/537.36"
   },
   {
+    "name": "Lazio Style Channel",
+    "group": "رياضة أوروبية",
+    "url": "https://distribution.sportitalialive.it/origin/laziostyle_abr/playlist.m3u8",
+    "note": "قناة مفتوحة — إيطاليا",
+    "logo": "https://i.imgur.com/vDB8HFq.png"
+  },
+  {
     "name": "M4 Sport",
     "group": "رياضة أوروبية",
     "url": "http://88.212.7.14/live/uatlmvixrr/index.m3u8",
@@ -256,6 +299,13 @@
     "url": "https://srvx1.selftv.video/dmchannel/live/playlist.m3u8",
     "note": "قناة مفتوحة — إيطاليا",
     "logo": "https://i.imgur.com/47X44DD.png"
+  },
+  {
+    "name": "Match4",
+    "group": "رياضة أوروبية",
+    "url": "http://141.94.193.53/Match4_HD/index.m3u8",
+    "note": "قناة مفتوحة — المجر",
+    "logo": "https://i.imgur.com/hzexBLX.png"
   },
   {
     "name": "Milan TV",
@@ -281,7 +331,7 @@
   {
     "name": "NHL AntenaPlay",
     "group": "رياضة أوروبية",
-    "url": "https://stream1.antenaplay.ro/promo/nhl-2911/chunklist.m3u8",
+    "url": "https://stream1.antenaplay.ro/promo/nhl-05-0612/chunklist.m3u8",
     "note": "قناة مفتوحة — رومانيا",
     "logo": "https://assets.antenaplay.ro/2024/10/25/SN0nevshXwKDcZ2Tw1jm.png"
   },
@@ -333,13 +383,6 @@
     "url": "https://stream.realitatea.net/realitatea/sportiva_md/ts:playlist.m3u8",
     "note": "قناة مفتوحة — رومانيا",
     "logo": "https://i.imgur.com/BaEyZto.png"
-  },
-  {
-    "name": "Sky Sports News",
-    "group": "رياضة أوروبية",
-    "url": "http://92.118.39.47:8081/skyarena/index.m3u8",
-    "note": "قناة مفتوحة — أيرلندا",
-    "logo": "https://d2n0069hmnqmmx.cloudfront.net/epgdata/1.0/newchanlogos/512/512/skychb1314.png"
   },
   {
     "name": "Spiler 1",
@@ -400,6 +443,13 @@
     "url": "http://88.212.7.14/live/sport2_cz_avc_25p/playlist.m3u8",
     "note": "قناة مفتوحة — التشيك",
     "logo": "https://i.imgur.com/UxflVoU.png"
+  },
+  {
+    "name": "Sportitalia",
+    "group": "رياضة أوروبية",
+    "url": "https://amg01370-italiansportcom-sportitalia-rakuten-3hmdb.amagi.tv/hls/amagi_hls_data_rakutenAA-sportitalia-rakuten/CDN/master.m3u8",
+    "note": "قناة مفتوحة — إيطاليا",
+    "logo": "https://i.imgur.com/0CJGGgd.png"
   },
   {
     "name": "الجزيرة",
