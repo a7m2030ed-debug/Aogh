@@ -58,6 +58,13 @@
     "logo": "https://images.pluto.tv/channels/5e7cb84a172a0f0007da69e4/colorLogoPNG.png"
   },
   {
+    "name": "ACI Sport TV",
+    "group": "رياضة",
+    "url": "https://webstream.multistream.it/memfs/e2cb3629-c1a2-495b-b43a-9eb386f04ed8.m3u8",
+    "note": "قناة مفتوحة — إيطاليا",
+    "logo": "https://i.imgur.com/U8cHMOt.png"
+  },
+  {
     "name": "AS3 Sport TV",
     "group": "رياضة",
     "url": "https://streamtv.as3sport.online:3394/hybrid/play.m3u8",
@@ -72,11 +79,25 @@
     "logo": "https://prime1tv.com/wp-content/uploads/2025/12/7-1.png"
   },
   {
-    "name": "A Spor",
-    "group": "رياضة أوروبية",
-    "url": "https://rnttwmjcin.turknet.ercdn.net/lcpmvefbyo/aspor/aspor.m3u8",
-    "note": "قناة مفتوحة — تركيا",
-    "logo": "https://i.imgur.com/ZhkZzLf.png"
+    "name": "beIN Sports English 1",
+    "group": "رياضة",
+    "url": "http://27.124.71.27/beIN_Sports_1/index.m3u8",
+    "note": "قناة مفتوحة — قطر",
+    "logo": "https://i.imgur.com/uqVwDrB.png"
+  },
+  {
+    "name": "beIN Sports English 2",
+    "group": "رياضة",
+    "url": "http://27.124.71.27/beIN_Sports_2/index.m3u8",
+    "note": "قناة مفتوحة — قطر",
+    "logo": "https://i.imgur.com/dWNbCyx.png"
+  },
+  {
+    "name": "beIN Sports English 3",
+    "group": "رياضة",
+    "url": "http://27.124.71.27/beIN_Sports_3/index.m3u8",
+    "note": "قناة مفتوحة — قطر",
+    "logo": "https://i.imgur.com/7bxQaJI.png"
   },
   {
     "name": "ATG Live",
@@ -98,21 +119,6 @@
     "url": "https://stream1.antenaplay.ro/as/AS.ro/chunklist.m3u8",
     "note": "قناة مفتوحة — رومانيا",
     "logo": "https://cdn.as.ro/wp-content/themes/antenasport/images/icons-as/as.svg"
-  },
-  {
-    "name": "Arena Sport 1",
-    "group": "رياضة أوروبية",
-    "url": "http://88.212.15.50/live/test_arenasport/playlist.m3u8",
-    "note": "قناة مفتوحة — سلوفاكيا",
-    "logo": "https://i.imgur.com/2qf67zW.png",
-    "userAgent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/149.0.0.0 Safari/537.3"
-  },
-  {
-    "name": "Arena4",
-    "group": "رياضة أوروبية",
-    "url": "http://88.212.7.14/live/arena4/index.m3u8",
-    "note": "قناة مفتوحة — المجر",
-    "logo": "https://i.imgur.com/uAaQDr6.png"
   },
   {
     "name": "CT Sport",
@@ -171,25 +177,11 @@
     "logo": "https://i.imgur.com/a9ZtP17.png"
   },
   {
-    "name": "FightBox",
-    "group": "رياضة أوروبية",
-    "url": "https://nosignal1.antenaplay.ro/hls/fightbox-hd/index.m3u8",
-    "note": "قناة مفتوحة — هولندا",
-    "logo": "https://i.imgur.com/mRsnztA.png"
-  },
-  {
     "name": "Golf Channel",
     "group": "رياضة أوروبية",
     "url": "https://dash4.antik.sk/live/test_golf_channel/playlist.m3u8",
     "note": "قناة مفتوحة — التشيك",
     "logo": "https://www.sms.cz/kategorie/televize/bmp/loga/velka/golfchannel.png"
-  },
-  {
-    "name": "HTSpor TV",
-    "group": "رياضة أوروبية",
-    "url": "https://ciner.daioncdn.net/ht-spor/ht-spor.m3u8?app=web",
-    "note": "قناة مفتوحة — تركيا",
-    "logo": "https://www.htspor.com/images/manifest/social-share-logo.png"
   },
   {
     "name": "Horse TV",
@@ -201,7 +193,7 @@
   {
     "name": "InTrouble",
     "group": "رياضة أوروبية",
-    "url": "https://amg00861-amg00861c6-rlaxx-uk-3951.playouts.now.amagi.tv/playlist.m3u8",
+    "url": "https://amg00861-terncloud-amg00861c6-cineverse-us-964.playouts.now.amagi.tv/playlist/amg00861-terninternationalfast-introublehd-cineverseus/playlist.m3u8",
     "note": "قناة مفتوحة — هولندا",
     "logo": "https://cdn.uc.assets.prezly.com/7bf139cc-e5c4-4bca-bef2-ad07687f239f/InTrouble_landscapeOrange.png"
   },
@@ -226,14 +218,6 @@
     "url": "https://distribution.sportitalialive.it/origin/laziostyle_abr/playlist.m3u8",
     "note": "قناة مفتوحة — إيطاليا",
     "logo": "https://i.imgur.com/vDB8HFq.png"
-  },
-  {
-    "name": "M4 Sport",
-    "group": "رياضة أوروبية",
-    "url": "http://88.212.7.14/live/uatlmvixrr/index.m3u8",
-    "note": "قناة مفتوحة — المجر",
-    "logo": "https://i.imgur.com/TQ4uJZk.png",
-    "userAgent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36"
   },
   {
     "name": "MadeinBO TV",
@@ -301,7 +285,7 @@
   {
     "name": "Real Madrid TV English",
     "group": "رياضة أوروبية",
-    "url": "http://88.212.15.50/live/real_madrid_tv/index.m3u8",
+    "url": "https://rmtv.akamaized.net/hls/live/2043154/rmtv-en-web/bitrate_3.m3u8",
     "note": "قناة مفتوحة — إسبانيا",
     "logo": "https://i.imgur.com/5pMo7dL.png"
   },
@@ -320,45 +304,6 @@
     "logo": "https://i.imgur.com/9SD40uH.png"
   },
   {
-    "name": "Spiler 1",
-    "group": "رياضة أوروبية",
-    "url": "http://88.212.7.14/live/spiler1/index.m3u8",
-    "note": "قناة مفتوحة — المجر",
-    "logo": "https://i.imgur.com/pbk8c4x.png",
-    "userAgent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/130.0.0.0 Safari/537.36"
-  },
-  {
-    "name": "Spiler 2",
-    "group": "رياضة أوروبية",
-    "url": "http://88.212.7.14/live/spiler2/index.m3u8",
-    "note": "قناة مفتوحة — المجر",
-    "logo": "https://i.imgur.com/1e0VsVH.png",
-    "userAgent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/130.0.0.0 Safari/537.36"
-  },
-  {
-    "name": "Sport",
-    "group": "رياضة أوروبية",
-    "url": "http://88.212.15.50/live/test_rtvs_sport_hevc/playlist.m3u8",
-    "note": "قناة مفتوحة — سلوفاكيا",
-    "logo": "https://i.imgur.com/oAtcxNZ.png"
-  },
-  {
-    "name": "Sport 1",
-    "group": "رياضة أوروبية",
-    "url": "http://88.212.7.14/live/sport1_hun/index.m3u8",
-    "note": "قناة مفتوحة — المجر",
-    "logo": "https://i.imgur.com/X5X3tKC.png",
-    "userAgent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36"
-  },
-  {
-    "name": "Sport 2",
-    "group": "رياضة أوروبية",
-    "url": "http://88.212.7.14/live/sport2_hun/index.m3u8",
-    "note": "قناة مفتوحة — المجر",
-    "logo": "https://i.imgur.com/UxflVoU.png",
-    "userAgent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36"
-  },
-  {
     "name": "Sport Total FM",
     "group": "رياضة أوروبية",
     "url": "https://livesptfm.com/SPTFM/Live/playlist.m3u8",
@@ -368,9 +313,9 @@
   {
     "name": "Sport1",
     "group": "رياضة أوروبية",
-    "url": "http://88.212.7.14/live/sport1_cz_avc_25p/playlist.m3u8",
-    "note": "قناة مفتوحة — التشيك",
-    "logo": "https://i.imgur.com/X5X3tKC.png"
+    "url": "https://r.eu.cdn-redge.media/livehls/oeu/mt/live/sport1/live.livx/playlist.m3u8",
+    "note": "قناة مفتوحة — ألمانيا",
+    "logo": "https://i.imgur.com/Tsjt7v9.png"
   },
   {
     "name": "Sport2",
@@ -385,6 +330,55 @@
     "url": "https://amg01370-italiansportcom-sportitalia-rakuten-3hmdb.amagi.tv/hls/amagi_hls_data_rakutenAA-sportitalia-rakuten/CDN/master.m3u8",
     "note": "قناة مفتوحة — إيطاليا",
     "logo": "https://i.imgur.com/0CJGGgd.png"
+  },
+  {
+    "name": "Sportitalia Solocalcio",
+    "group": "رياضة أوروبية",
+    "url": "https://italiansport-solocalcio-samsung.amagi.tv/playlist.m3u8",
+    "note": "قناة مفتوحة — إيطاليا",
+    "logo": "https://i.imgur.com/hu56Ya5.png"
+  },
+  {
+    "name": "TJK TV",
+    "group": "رياضة أوروبية",
+    "url": "https://tjktv-live.tjk.org/tjktv.m3u8",
+    "note": "قناة مفتوحة — تركيا",
+    "logo": "https://i.imgur.com/3zHdkYG.png"
+  },
+  {
+    "name": "TR Sport",
+    "group": "رياضة أوروبية",
+    "url": "https://livetr.teleromagna.it/mia/live/playlist.m3u8",
+    "note": "قناة مفتوحة — إيطاليا",
+    "logo": "https://i.imgur.com/ELXmaqg.png"
+  },
+  {
+    "name": "TVP Sport",
+    "group": "رياضة أوروبية",
+    "url": "http://91.226.96.110:5555/tvpsport/index.m3u8",
+    "note": "قناة مفتوحة — بولندا",
+    "logo": "https://i.imgur.com/JUZDOCO.png"
+  },
+  {
+    "name": "TVR Sport",
+    "group": "رياضة أوروبية",
+    "url": "https://tvr-sport.lg.mncdn.com/tvrsport/smil:tvrsport.smil/playlist.m3u8",
+    "note": "قناة مفتوحة — رومانيا",
+    "logo": "https://upload.wikimedia.org/wikipedia/commons/thumb/9/93/TVR_Sport_Logo_2023.svg/960px-TVR_Sport_Logo_2023.svg.png"
+  },
+  {
+    "name": "Tivibu Spor",
+    "group": "رياضة أوروبية",
+    "url": "https://raw.githubusercontent.com/yaskar661-lgtm/stream/refs/heads/main/filbox/tivibusporhd.m3u8",
+    "note": "قناة مفتوحة — تركيا",
+    "logo": "https://i.imgur.com/qvrKQY3.png"
+  },
+  {
+    "name": "Trace Sport Stars",
+    "group": "رياضة أوروبية",
+    "url": "https://lightning-tracesport-samsungau.amagi.tv/playlist.m3u8",
+    "note": "قناة مفتوحة — فرنسا",
+    "logo": "https://i.imgur.com/FabFP5A.png"
   },
   {
     "name": "الجزيرة",
