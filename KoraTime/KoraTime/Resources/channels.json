@@ -58,13 +58,6 @@
     "logo": "https://images.pluto.tv/channels/5e7cb84a172a0f0007da69e4/colorLogoPNG.png"
   },
   {
-    "name": "عُمان الرياضية",
-    "group": "رياضة",
-    "url": "https://partneta.cdn.mgmlcdn.com/omsport/smil:omsport.stream.smil/chunklist.m3u8",
-    "note": "قناة مفتوحة — عُمان",
-    "logo": "https://i.imgur.com/1omi7p8.png"
-  },
-  {
     "name": "AS3 Sport TV",
     "group": "رياضة",
     "url": "https://streamtv.as3sport.online:3394/hybrid/play.m3u8",
@@ -116,7 +109,7 @@
   {
     "name": "AntenaPlay Events",
     "group": "رياضة أوروبية",
-    "url": "https://live77cdn2.antenaplay.ro/live2_sdi03/live2_sdi03_3000k.m3u8",
+    "url": "https://live77cdn2.antenaplay.ro/live2_sport07/live2_sport07_3500k.m3u8",
     "note": "قناة مفتوحة — رومانيا",
     "logo": "https://static.wikia.nocookie.net/logopedia/images/8/87/Antena_Play_symbol_white_2022.svg/revision/latest/scale-to-width-down/1000?cb=20251128201145"
   },
@@ -190,13 +183,6 @@
     "url": "https://dash3.antik.sk/live/test_fast_and_funbox_medium_atk/playlist.m3u8",
     "note": "قناة مفتوحة — هولندا",
     "logo": "https://i.imgur.com/a9ZtP17.png"
-  },
-  {
-    "name": "Golf +",
-    "group": "رياضة أوروبية",
-    "url": "http://tv.streambox.fr/live/testlivestream/testlivestream/49.m3u8",
-    "note": "قناة مفتوحة — فرنسا",
-    "logo": "https://i.imgur.com/WHnddkg.png"
   },
   {
     "name": "Golf Channel",
@@ -292,17 +278,17 @@
     "logo": "https://i.imgur.com/2ByDyzL.png"
   },
   {
+    "name": "ORF Sport+",
+    "group": "رياضة أوروبية",
+    "url": "https://test02.mdn.ors.at/orf/orfs/qxa/manifest.m3u8",
+    "note": "قناة مفتوحة — النمسا",
+    "logo": "https://upload.wikimedia.org/wikipedia/commons/thumb/d/de/ORF_Sport%2B.svg/960px-ORF_Sport%2B.svg.png"
+  },
+  {
     "name": "Persiana Fight",
     "group": "رياضة أوروبية",
     "url": "https://fighthls.persiana.live/hls/stream.m3u8",
     "note": "قناة مفتوحة — فرنسا"
-  },
-  {
-    "name": "Prima PPV 3",
-    "group": "رياضة أوروبية",
-    "url": "https://rundle.tv/proxy5.php?src=https://pulse1.sanseny001.shop/puki2/usergendxpk2s6utg0l.m3u8",
-    "note": "قناة مفتوحة — رومانيا",
-    "logo": "https://www.primaplay.ro/uploads/thumb/publisher/99e3b9471f4939aaa6acc29c2df971dc.png"
   },
   {
     "name": "RACER International",
@@ -415,6 +401,13 @@
     "logo": "https://i.imgur.com/hu56Ya5.png"
   },
   {
+    "name": "TJK TV",
+    "group": "رياضة أوروبية",
+    "url": "https://tjktv-live.tjk.org/tjktv.m3u8",
+    "note": "قناة مفتوحة — تركيا",
+    "logo": "https://i.imgur.com/3zHdkYG.png"
+  },
+  {
     "name": "TR Sport",
     "group": "رياضة أوروبية",
     "url": "https://livetr.teleromagna.it/mia/live/playlist.m3u8",
@@ -427,13 +420,6 @@
     "url": "http://91.226.96.110:5555/tvpsport/index.m3u8",
     "note": "قناة مفتوحة — بولندا",
     "logo": "https://i.imgur.com/JUZDOCO.png"
-  },
-  {
-    "name": "TVR Sport",
-    "group": "رياضة أوروبية",
-    "url": "https://tvr-sport.lg.mncdn.com/tvrsport/smil:tvrsport.smil/playlist.m3u8",
-    "note": "قناة مفتوحة — رومانيا",
-    "logo": "https://upload.wikimedia.org/wikipedia/commons/thumb/9/93/TVR_Sport_Logo_2023.svg/960px-TVR_Sport_Logo_2023.svg.png"
   },
   {
     "name": "Tivibu Spor",
