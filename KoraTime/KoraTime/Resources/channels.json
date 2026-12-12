@@ -14,6 +14,13 @@
     "logo": "https://i.imgur.com/fBpLsbC.png"
   },
   {
+    "name": "البحرين الرياضية ٢",
+    "group": "رياضة",
+    "url": "https://5c7b683162943.streamlock.net/live/ngrp:bahrainsportstwo_all/playlist.m3u8",
+    "note": "قناة مفتوحة — البحرين",
+    "logo": "https://i.imgur.com/ZkuZmIo.png"
+  },
+  {
     "name": "الشارقة الرياضية",
     "group": "رياضة",
     "url": "https://svs.itworkscdn.net/smc4sportslive/smc4tv.smil/playlist.m3u8",
@@ -143,13 +150,6 @@
     "userAgent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/149.0.0.0 Safari/537.3"
   },
   {
-    "name": "Arena4",
-    "group": "رياضة أوروبية",
-    "url": "http://88.212.7.14/live/arena4/index.m3u8",
-    "note": "قناة مفتوحة — المجر",
-    "logo": "https://i.imgur.com/uAaQDr6.png"
-  },
-  {
     "name": "CT Sport",
     "group": "رياضة أوروبية",
     "url": "http://88.212.15.50/live/test_ctsport_25p/playlist.m3u8",
@@ -178,14 +178,6 @@
     "logo": "https://i.imgur.com/f56dHgR.png"
   },
   {
-    "name": "Eurosport 4K Czechia",
-    "group": "رياضة أوروبية",
-    "url": "http://88.212.15.50/live/esp_4k_atk/playlist.m3u8",
-    "note": "قناة مفتوحة — التشيك",
-    "logo": "https://i.imgur.com/0o3zjC7.png",
-    "userAgent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/130.0.0.0 Safari/537.36"
-  },
-  {
     "name": "F1 Channel",
     "group": "رياضة أوروبية",
     "url": "https://amg12058-c15studio-amg12058c1-lg-us-5787.playouts.now.amagi.tv/playlist.m3u8",
@@ -205,20 +197,6 @@
     "url": "https://dash3.antik.sk/live/test_fast_and_funbox_medium_atk/playlist.m3u8",
     "note": "قناة مفتوحة — هولندا",
     "logo": "https://i.imgur.com/a9ZtP17.png"
-  },
-  {
-    "name": "Golf Channel",
-    "group": "رياضة أوروبية",
-    "url": "https://dash4.antik.sk/live/test_golf_channel/playlist.m3u8",
-    "note": "قناة مفتوحة — التشيك",
-    "logo": "https://www.sms.cz/kategorie/televize/bmp/loga/velka/golfchannel.png"
-  },
-  {
-    "name": "HTSpor TV",
-    "group": "رياضة أوروبية",
-    "url": "https://ciner.daioncdn.net/ht-spor/ht-spor.m3u8?app=web",
-    "note": "قناة مفتوحة — تركيا",
-    "logo": "https://www.htspor.com/images/manifest/social-share-logo.png"
   },
   {
     "name": "Horse TV",
@@ -248,14 +226,6 @@
     "note": "قناة مفتوحة — فرنسا",
     "logo": "https://i.imgur.com/t35zhM9.png",
     "userAgent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/133.0.0.0 Safari/537.36"
-  },
-  {
-    "name": "M4 Sport",
-    "group": "رياضة أوروبية",
-    "url": "http://88.212.7.14/live/uatlmvixrr/index.m3u8",
-    "note": "قناة مفتوحة — المجر",
-    "logo": "https://i.imgur.com/TQ4uJZk.png",
-    "userAgent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36"
   },
   {
     "name": "MGG TV",
@@ -327,14 +297,6 @@
     "logo": "https://provider-static.plex.tv/epg/cms/production/dd4e5871-4347-49e3-9ea1-a8770ea9c518/RACER_Intl_logo_1500x1000.png"
   },
   {
-    "name": "Real Madrid TV",
-    "group": "رياضة أوروبية",
-    "url": "http://90.163.85.113:8093/stream/26/index.m3u8",
-    "note": "قناة مفتوحة — إسبانيا",
-    "logo": "https://i.imgur.com/5pMo7dL.png",
-    "userAgent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/156.0.0.0 Safari/537.36"
-  },
-  {
     "name": "Real Madrid TV English",
     "group": "رياضة أوروبية",
     "url": "http://88.212.15.50/live/real_madrid_tv/index.m3u8",
@@ -354,45 +316,6 @@
     "url": "https://edge-rs-04.maksnet.tv/soskanalplus/soskanalplus.stream/playlist.m3u8",
     "note": "قناة مفتوحة — صربيا",
     "logo": "https://i.imgur.com/9SD40uH.png"
-  },
-  {
-    "name": "Spiler 1",
-    "group": "رياضة أوروبية",
-    "url": "http://88.212.7.14/live/spiler1/index.m3u8",
-    "note": "قناة مفتوحة — المجر",
-    "logo": "https://i.imgur.com/pbk8c4x.png",
-    "userAgent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/130.0.0.0 Safari/537.36"
-  },
-  {
-    "name": "Spiler 2",
-    "group": "رياضة أوروبية",
-    "url": "http://88.212.7.14/live/spiler2/index.m3u8",
-    "note": "قناة مفتوحة — المجر",
-    "logo": "https://i.imgur.com/1e0VsVH.png",
-    "userAgent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/130.0.0.0 Safari/537.36"
-  },
-  {
-    "name": "Sport",
-    "group": "رياضة أوروبية",
-    "url": "http://88.212.15.50/live/test_rtvs_sport_hevc/playlist.m3u8",
-    "note": "قناة مفتوحة — سلوفاكيا",
-    "logo": "https://i.imgur.com/oAtcxNZ.png"
-  },
-  {
-    "name": "Sport 1",
-    "group": "رياضة أوروبية",
-    "url": "http://88.212.7.14/live/sport1_hun/index.m3u8",
-    "note": "قناة مفتوحة — المجر",
-    "logo": "https://i.imgur.com/X5X3tKC.png",
-    "userAgent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36"
-  },
-  {
-    "name": "Sport 2",
-    "group": "رياضة أوروبية",
-    "url": "http://88.212.7.14/live/sport2_hun/index.m3u8",
-    "note": "قناة مفتوحة — المجر",
-    "logo": "https://i.imgur.com/UxflVoU.png",
-    "userAgent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36"
   },
   {
     "name": "Sport Total FM",
@@ -428,13 +351,6 @@
     "url": "https://italiansport-solocalcio-samsung.amagi.tv/playlist.m3u8",
     "note": "قناة مفتوحة — إيطاليا",
     "logo": "https://i.imgur.com/hu56Ya5.png"
-  },
-  {
-    "name": "TJK TV",
-    "group": "رياضة أوروبية",
-    "url": "https://tjktv-live.tjk.org/tjktv.m3u8",
-    "note": "قناة مفتوحة — تركيا",
-    "logo": "https://i.imgur.com/3zHdkYG.png"
   },
   {
     "name": "TR Sport",
