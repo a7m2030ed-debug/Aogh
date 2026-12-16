@@ -19,6 +19,7 @@ verify_channels.py، ولا ندخل التطبيق إلا ما ثبت أنه ي
 import argparse
 import json
 import sys
+import urllib.parse
 import urllib.request
 
 API_CHANNELS = "https://iptv-org.github.io/api/channels.json"
@@ -53,6 +54,27 @@ EUROPE = {
     "SM": "سان مارينو",
 }
 EUROPE_GROUP = "رياضة أوروبية"
+
+# بقية العالم: قنوات FAST المجانية الرسمية (beIN SPORTS XTRA وFIFA+ وغيرها)
+# المموّلة بالإعلانات. الفهرس نفسه يخلط بينها وبين نُسخ منقولة بلا ترخيص
+# على خوادم منزلية، فلا تُقبل القناة هنا إلا إن كان بثّها من موزّع رسمي
+# معروف لهذه القنوات.
+WORLD_GROUP = "رياضة عالمية"
+FAST_HOSTS = (
+    "amagi.tv", "wurl.com", "wurl.tv", "tubi.video", "tubi.io",
+    "nbcuni.com", "cbsivideo.com", "frequency.stream", "pluto.tv", "plex.tv",
+)
+WORLD_COUNTRIES = {
+    "US": "أمريكا", "UK": "بريطانيا", "CA": "كندا", "AU": "أستراليا",
+    "MX": "المكسيك", "BR": "البرازيل", "AR": "الأرجنتين", "IN": "الهند",
+    "PH": "الفلبين",
+}
+
+
+def official_fast(url):
+    host = (urllib.parse.urlparse(url).hostname or "").lower()
+    return any(host == base or host.endswith("." + base) for base in FAST_HOSTS)
+
 
 # قنوات رياضية عالمية مفتوحة نضيفها ولو كانت خارج الدول أعلاه
 EXTRA_KEYWORDS = ("red bull tv", "sport tv", "eurosport news", "olympic",
@@ -92,6 +114,9 @@ ARABIC_NAMES = {
     "tunisia national 2": "الوطنية التونسية ٢",
     "olympic channel": "القناة الأولمبية",
     "red bull tv": "ريد بُل",
+    "bein sports xtra": "بي إن سبورت إكسترا",
+    "bein sports xtra en espanol": "بي إن سبورت إكسترا (إسباني)",
+    "fifa+": "فيفا+",
 }
 
 
@@ -142,7 +167,7 @@ def group_for(channel):
         return "رياضة"
     if country in EUROPE:
         return EUROPE_GROUP
-    return None
+    return WORLD_GROUP
 
 
 def main():
@@ -192,10 +217,13 @@ def main():
             continue
         if not url.startswith("http") or ".m3u8" not in url:
             continue
+        if group_by_id[channel_id] == WORLD_GROUP and not official_fast(url):
+            continue
 
         seen_urls.add(url)
         code = channel.get("country")
-        country = COUNTRIES.get(code) or EUROPE.get(code) or "دولية"
+        country = (COUNTRIES.get(code) or EUROPE.get(code)
+                   or WORLD_COUNTRIES.get(code) or "دولية")
         entry = {
             "name": arabic_name(channel.get("name") or channel_id),
             "group": group_by_id[channel_id],
