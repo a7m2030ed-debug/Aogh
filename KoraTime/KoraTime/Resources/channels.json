@@ -149,32 +149,11 @@
     "logo": "https://i.imgur.com/ADQkn9l.png"
   },
   {
-    "name": "Alkass Nine",
-    "group": "رياضة",
-    "url": "http://edge01.cdn.omxx.net/live/ar/qa/alkass/alkass_9/index.m3u8",
-    "note": "قناة مفتوحة — قطر",
-    "logo": "https://i.imgur.com/HZmyKrS.png"
-  },
-  {
-    "name": "Alkass Ten",
-    "group": "رياضة",
-    "url": "http://edge01.cdn.omxx.net/live/ar/qa/alkass/alkass_10/index.m3u8",
-    "note": "قناة مفتوحة — قطر",
-    "logo": "https://i.imgur.com/zbWYks3.png"
-  },
-  {
     "name": "Prime",
     "group": "رياضة",
     "url": "https://cdn.bestream.io/prime/prime.m3u8",
     "note": "قناة مفتوحة — سوريا",
     "logo": "https://prime1tv.com/wp-content/uploads/2025/12/7-1.png"
-  },
-  {
-    "name": "Sport TV",
-    "group": "رياضة",
-    "url": "http://media1.skifnet.by/sporttv/index.m3u8",
-    "note": "قناة مفتوحة — دولية",
-    "logo": "https://www.beltelecom.by/sites/default/files/styles/200200/public/tv-channels/2025-10/sporttv.png"
   },
   {
     "name": "beIN Sports",
@@ -304,6 +283,13 @@
     "logo": "https://i.imgur.com/a9ZtP17.png"
   },
   {
+    "name": "FightBox",
+    "group": "رياضة أوروبية",
+    "url": "https://nosignal1.antenaplay.ro/hls/fightbox-hd/index.m3u8",
+    "note": "قناة مفتوحة — هولندا",
+    "logo": "https://i.imgur.com/mRsnztA.png"
+  },
+  {
     "name": "Golf +",
     "group": "رياضة أوروبية",
     "url": "http://tv.streambox.fr/live/testlivestream/testlivestream/49.m3u8",
@@ -316,6 +302,13 @@
     "url": "https://dash4.antik.sk/live/test_golf_channel/playlist.m3u8",
     "note": "قناة مفتوحة — التشيك",
     "logo": "https://www.sms.cz/kategorie/televize/bmp/loga/velka/golfchannel.png"
+  },
+  {
+    "name": "HTSpor TV",
+    "group": "رياضة أوروبية",
+    "url": "https://ciner.daioncdn.net/ht-spor/ht-spor.m3u8?app=web",
+    "note": "قناة مفتوحة — تركيا",
+    "logo": "https://www.htspor.com/images/manifest/social-share-logo.png"
   },
   {
     "name": "Horse TV",
@@ -527,11 +520,11 @@
     "logo": "https://i.imgur.com/hu56Ya5.png"
   },
   {
-    "name": "TR Sport",
+    "name": "TJK TV",
     "group": "رياضة أوروبية",
-    "url": "https://livetr.teleromagna.it/mia/live/playlist.m3u8",
-    "note": "قناة مفتوحة — إيطاليا",
-    "logo": "https://i.imgur.com/ELXmaqg.png"
+    "url": "https://tjktv-live.tjk.org/tjktv.m3u8",
+    "note": "قناة مفتوحة — تركيا",
+    "logo": "https://i.imgur.com/3zHdkYG.png"
   },
   {
     "name": "TVP Sport",
