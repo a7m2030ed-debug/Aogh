@@ -128,13 +128,6 @@
     "logo": "https://images.pluto.tv/channels/5e7cb84a172a0f0007da69e4/colorLogoPNG.png"
   },
   {
-    "name": "ACI Sport TV",
-    "group": "رياضة",
-    "url": "https://webstream.multistream.it/memfs/e2cb3629-c1a2-495b-b43a-9eb386f04ed8.m3u8",
-    "note": "قناة مفتوحة — إيطاليا",
-    "logo": "https://i.imgur.com/U8cHMOt.png"
-  },
-  {
     "name": "AS3 Sport TV",
     "group": "رياضة",
     "url": "https://streamtv.as3sport.online:3394/hybrid/play.m3u8",
@@ -182,13 +175,6 @@
     "url": "http://edge01.cdn.omxx.net/live/ar/qa/bein/bein_sport_xtra_1_hd/index.m3u8",
     "note": "قناة مفتوحة — قطر",
     "logo": "https://i.imgur.com/O9lTxQA.png"
-  },
-  {
-    "name": "beIN Sports Xtra 2",
-    "group": "رياضة",
-    "url": "http://edge01.cdn.omxx.net/live/ar/qa/bein/bein_sport_xtra_2_hd/index.m3u8",
-    "note": "قناة مفتوحة — قطر",
-    "logo": "https://i.imgur.com/08Y2CW1.png"
   },
   {
     "name": "A Spor",
@@ -281,13 +267,6 @@
     "url": "https://dash3.antik.sk/live/test_fast_and_funbox_medium_atk/playlist.m3u8",
     "note": "قناة مفتوحة — هولندا",
     "logo": "https://i.imgur.com/a9ZtP17.png"
-  },
-  {
-    "name": "FightBox",
-    "group": "رياضة أوروبية",
-    "url": "https://nosignal1.antenaplay.ro/hls/fightbox-hd/index.m3u8",
-    "note": "قناة مفتوحة — هولندا",
-    "logo": "https://i.imgur.com/mRsnztA.png"
   },
   {
     "name": "Golf +",
@@ -419,10 +398,9 @@
   {
     "name": "Real Madrid TV",
     "group": "رياضة أوروبية",
-    "url": "http://90.163.85.113:8093/stream/26/index.m3u8",
+    "url": "https://rmtv.akamaized.net/hls/live/2043153/rmtv-es-web/master.m3u8",
     "note": "قناة مفتوحة — إسبانيا",
-    "logo": "https://i.imgur.com/5pMo7dL.png",
-    "userAgent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/156.0.0.0 Safari/537.36"
+    "logo": "https://i.imgur.com/5pMo7dL.png"
   },
   {
     "name": "Real Madrid TV English",
@@ -539,6 +517,258 @@
     "url": "https://tvr-sport.lg.mncdn.com/tvrsport/smil:tvrsport.smil/playlist.m3u8",
     "note": "قناة مفتوحة — رومانيا",
     "logo": "https://upload.wikimedia.org/wikipedia/commons/thumb/9/93/TVR_Sport_Logo_2023.svg/960px-TVR_Sport_Logo_2023.svg.png"
+  },
+  {
+    "name": "بي إن سبورت إكسترا",
+    "group": "رياضة عالمية",
+    "url": "https://bein-xtra-bein.amagi.tv/playlist.m3u8",
+    "note": "قناة مفتوحة — أمريكا",
+    "logo": "https://i.ibb.co/HT49GPmB/XTRA-2.png"
+  },
+  {
+    "name": "بي إن سبورت إكسترا (إسباني)",
+    "group": "رياضة عالمية",
+    "url": "https://bein-esp-xumo.amagi.tv/playlist.m3u8",
+    "note": "قناة مفتوحة — أمريكا",
+    "logo": "https://i.imgur.com/V562tpO.png"
+  },
+  {
+    "name": "فيفا+",
+    "group": "رياضة عالمية",
+    "url": "https://a62dad94.wurl.com/master/f36d25e7e52f1ba8d7e56eb859c636563214f541/UmFrdXRlblRWLWV1X0ZJRkFQbHVzRW5nbGlzaF9ITFM/playlist.m3u8",
+    "note": "قناة مفتوحة — بريطانيا",
+    "logo": "https://upload.wikimedia.org/wikipedia/commons/thumb/9/9c/FIFA%2B_(2025).svg/960px-FIFA%2B_(2025).svg.png"
+  },
+  {
+    "name": "ACC Digital Network",
+    "group": "رياضة عالمية",
+    "url": "https://raycom-accdn-firetv.amagi.tv/playlist.m3u8",
+    "note": "قناة مفتوحة — أمريكا",
+    "logo": "https://i.imgur.com/V6Kaqha.png"
+  },
+  {
+    "name": "American Ninja Warrior",
+    "group": "رياضة عالمية",
+    "url": "https://xumo-drct-ch812-n4996.fast.nbcuni.com/live/master.m3u8",
+    "note": "قناة مفتوحة — أمريكا",
+    "logo": "https://raw.githubusercontent.com/RoqueDJ/iptv-svg/main/1792421696158.png"
+  },
+  {
+    "name": "CBS Sports HQ",
+    "group": "رياضة عالمية",
+    "url": "https://propee33f9c2.airspace-cdn.cbsivideo.com/index.m3u8",
+    "note": "قناة مفتوحة — أمريكا",
+    "logo": "https://i.imgur.com/q8BENJg.png"
+  },
+  {
+    "name": "Eurovision Sport",
+    "group": "رياضة عالمية",
+    "url": "https://amg26268-amg26268c34-amgplt0018.playout.now3.amagi.tv/ts-us-e2-n1/playlist/amg26268-amg26268c34-amgplt0018/playlist.m3u8",
+    "note": "قناة مفتوحة — بريطانيا",
+    "logo": "https://images.ctfassets.net/2b1dkanupt14/1A1Z8Gcn2NkbJRzTjxuj6h/2c14436cdc5b78e746a256e9f0c11a70/eurovision-icon.png"
+  },
+  {
+    "name": "FIFA+ Women",
+    "group": "رياضة عالمية",
+    "url": "https://cffda8ff.wurl.com/master/f36d25e7e52f1ba8d7e56eb859c636563214f541/U2Ftc3VuZy1nYl9GSUZBUGx1c3dvbWVuX0hMUw/playlist.m3u8",
+    "note": "قناة مفتوحة — بريطانيا",
+    "logo": "https://i.ibb.co/LhpwRm8V/GB3800009-F0-20251028-T010335-SQUARE.png"
+  },
+  {
+    "name": "FloHockey",
+    "group": "رياضة عالمية",
+    "url": "https://amg02278-amg02278c2-flosports-worldwide-9916.playouts.now.amagi.tv/playlist.m3u8",
+    "note": "قناة مفتوحة — أمريكا",
+    "logo": "https://images.fubo.tv/channel-config-ui/station-logos/on-dark/flohockey-white.png"
+  },
+  {
+    "name": "FloRacing",
+    "group": "رياضة عالمية",
+    "url": "https://amg02278-amg02278c1-flosports-worldwide-7592.playouts.now.amagi.tv/playlist.m3u8",
+    "note": "قناة مفتوحة — أمريكا",
+    "logo": "https://images.fubo.tv/channel-config-ui/station-logos/on-dark/floracing-white.png"
+  },
+  {
+    "name": "Fox Deportes",
+    "group": "رياضة عالمية",
+    "url": "https://live-manifest.production-public.tubi.io/live/d906efca-1302-4e29-b0d9-9a1d7a305d69/playlist.m3u8",
+    "note": "قناة مفتوحة — أمريكا",
+    "logo": "https://upload.wikimedia.org/wikipedia/commons/thumb/3/3b/FOX_Deportes_logo.png/960px-FOX_Deportes_logo.png"
+  },
+  {
+    "name": "Glory Kickboxing",
+    "group": "رياضة عالمية",
+    "url": "https://6f972d29.wurl.com/master/f36d25e7e52f1ba8d7e56eb859c636563214f541/UmFrdXRlblRWLWV1X0dsb3J5S2lja2JveGluZ19ITFM/playlist.m3u8",
+    "note": "قناة مفتوحة — أمريكا",
+    "logo": "https://i.imgur.com/tS7Ub7i.png"
+  },
+  {
+    "name": "Monster Jam",
+    "group": "رياضة عالمية",
+    "url": "https://4b9627c7.wurl.com/master/f36d25e7e52f1ba8d7e56eb859c636563214f541/UmFrdXRlblRWLWV1X01vbnN0ZXJKYW1fSExT/playlist.m3u8",
+    "note": "قناة مفتوحة — أمريكا",
+    "logo": "https://provider-static.plex.tv/epg/cms/production/23824964-562b-4498-9eaa-d6262cb7e0c3/Monster_Jam_Logo_on_Transparent_1500x1000_Casey_Murawski.png"
+  },
+  {
+    "name": "NBA TV",
+    "group": "رياضة عالمية",
+    "url": "https://amg00556-amg00556c3-firetv-us-6060.playouts.now.amagi.tv/playlist.m3u8",
+    "note": "قناة مفتوحة — أمريكا",
+    "logo": "https://upload.wikimedia.org/wikipedia/en/thumb/d/d2/NBA_TV.svg/960px-NBA_TV.svg.png"
+  },
+  {
+    "name": "NBC Sports NOW",
+    "group": "رياضة عالمية",
+    "url": "https://xumo-xumoent-vc-122-sjv70.fast.nbcuni.com/live/master.m3u8",
+    "note": "قناة مفتوحة — أمريكا",
+    "logo": "https://i.imgur.com/EzNf2Yx.png"
+  },
+  {
+    "name": "NHL Network",
+    "group": "رياضة عالمية",
+    "url": "https://nhl-firetv.amagi.tv/playlist.m3u8",
+    "note": "قناة مفتوحة — أمريكا",
+    "logo": "https://i.imgur.com/UNZ8bef.png"
+  },
+  {
+    "name": "PBR RidePass",
+    "group": "رياضة عالمية",
+    "url": "https://amg17573-pbr-amg17573c1-vizio-us-6909.playouts.now.amagi.tv/playlist.m3u8",
+    "note": "قناة مفتوحة — أمريكا",
+    "logo": "https://i.imgur.com/gUxH97E.png"
+  },
+  {
+    "name": "PFL MMA",
+    "group": "رياضة عالمية",
+    "url": "https://a883593c.wurl.com/master/f36d25e7e52f1ba8d7e56eb859c636563214f541/UmFrdXRlblRWLWV1X1BGTE1NQV9ITFM/playlist.m3u8",
+    "note": "قناة مفتوحة — أمريكا",
+    "logo": "https://provider-static.plex.tv/epg/cms/production/96dd0531-b500-4bd4-93ca-763cbf46defe/1500x1000_PFL_SHIELD_DARK_BG_-_Allie_Dinsmore.png"
+  },
+  {
+    "name": "Pac-12 Insider",
+    "group": "رياضة عالمية",
+    "url": "https://pac12-firetv.amagi.tv/playlist.m3u8",
+    "note": "قناة مفتوحة — أمريكا",
+    "logo": "https://i.imgur.com/736QREy.png"
+  },
+  {
+    "name": "Pickleball TV",
+    "group": "رياضة عالمية",
+    "url": "https://amg27547-amg27547c1-amgplt0022.playout.now3.amagi.tv/playlist.m3u8",
+    "note": "قناة مفتوحة — أمريكا",
+    "logo": "https://pickleballtv.com/wp-content/themes/bootscore-child-main/img/logo/full-logo.svg"
+  },
+  {
+    "name": "Premier Sports",
+    "group": "رياضة عالمية",
+    "url": "https://amg19223-amg19223c3-amgplt0351.playout.now3.amagi.tv/playlist/amg19223-amg19223c3-amgplt0351/playlist.m3u8",
+    "note": "قناة مفتوحة — الفلبين",
+    "logo": "https://i.imgur.com/BURPHzI.png"
+  },
+  {
+    "name": "Premier Sports 2",
+    "group": "رياضة عالمية",
+    "url": "https://amg19223-amg19223c4-amgplt0351.playout.now3.amagi.tv/playlist/amg19223-amg19223c4-amgplt0351/playlist.m3u8",
+    "note": "قناة مفتوحة — الفلبين",
+    "logo": "https://i.imgur.com/UQeXWd2.png"
+  },
+  {
+    "name": "Racer Network",
+    "group": "رياضة عالمية",
+    "url": "https://amg00378-mavtv-amg00378c2-samsung-au-1790.playouts.now.amagi.tv/playlist/amg00378-mavtvfast-motorsportsnetwork-samsungau/playlist.m3u8",
+    "note": "قناة مفتوحة — أمريكا",
+    "logo": "https://upload.wikimedia.org/wikipedia/en/7/74/Racer_Network.jpg"
+  },
+  {
+    "name": "Racer Select",
+    "group": "رياضة عالمية",
+    "url": "https://amg00378-amg00378c4-freelivesports-emea-5637.playouts.now.amagi.tv/playlist.m3u8",
+    "note": "قناة مفتوحة — أمريكا",
+    "logo": "https://i.imgur.com/CurtYvn.png"
+  },
+  {
+    "name": "SportsGrid",
+    "group": "رياضة عالمية",
+    "url": "https://sportsgrid-tribal.amagi.tv/playlist.m3u8",
+    "note": "قناة مفتوحة — أمريكا",
+    "logo": "https://i.imgur.com/ulGKX30.png"
+  },
+  {
+    "name": "Strongman",
+    "group": "رياضة عالمية",
+    "url": "https://rightsboosterltd-scl-2-eu.rakuten.wurl.tv/playlist.m3u8",
+    "note": "قناة مفتوحة — أمريكا",
+    "logo": "https://i.imgur.com/bVQBF6R.png"
+  },
+  {
+    "name": "Strongman Champions League",
+    "group": "رياضة عالمية",
+    "url": "https://rightsboosterltd-scl-1-be.samsung.wurl.tv/playlist.m3u8",
+    "note": "قناة مفتوحة — بريطانيا",
+    "logo": "https://provider-static.plex.tv/epg/cms/production/80fb7204-c306-4759-a0d7-c4e829650c22/StrongmanChampionsLeague_Channel-Logo-Light-1500px.png"
+  },
+  {
+    "name": "Swerve Combat",
+    "group": "رياضة عالمية",
+    "url": "https://linear-253.frequency.stream/mt/roku/253/hls/master/playlist.m3u8",
+    "note": "قناة مفتوحة — أمريكا",
+    "logo": "https://i.imgur.com/eFZh7aG.png"
+  },
+  {
+    "name": "TAP Sports",
+    "group": "رياضة عالمية",
+    "url": "https://amg19223-amg19223c2-amgplt0351.playout.now3.amagi.tv/playlist/amg19223-amg19223c2-amgplt0351/playlist.m3u8",
+    "note": "قناة مفتوحة — الفلبين",
+    "logo": "https://i.imgur.com/4GmuJMD.png"
+  },
+  {
+    "name": "Tennis Channel",
+    "group": "رياضة عالمية",
+    "url": "https://cdn-ue1-prod.tsv2.amagi.tv/linear/amg01444-tennischannelth-tennischannelnl-samsungnl/playlist.m3u8",
+    "note": "قناة مفتوحة — أمريكا",
+    "logo": "https://i.imgur.com/tsljAnY.png"
+  },
+  {
+    "name": "Tennis Channel 2",
+    "group": "رياضة عالمية",
+    "url": "https://amg01444-tennischannel-amg01444c2-vizio-us-2327.playouts.now.amagi.tv/playlist.m3u8",
+    "note": "قناة مفتوحة — أمريكا",
+    "logo": "https://image-resizer-cloud-cdn.api.cms.amdvids.com/image/7382296F-97F6-4450-B77B-8FE331FC04F6/3-1x1.png"
+  },
+  {
+    "name": "TyC Sports",
+    "group": "رياضة عالمية",
+    "url": "https://amg26268-amg26268c14-freelivesports-emea-10267.playouts.now.amagi.tv/ts-us-e2-n2/playlist/amg26268-sportsstudio-tycsports-freelivesportsemea/playlist.m3u8",
+    "note": "قناة مفتوحة — الأرجنتين",
+    "logo": "https://upload.wikimedia.org/wikipedia/commons/thumb/5/54/TyC_Sports_logo.svg/960px-TyC_Sports_logo.svg.png"
+  },
+  {
+    "name": "Unbeaten",
+    "group": "رياضة عالمية",
+    "url": "https://unbeaten-tcl.amagi.tv/playlist.m3u8",
+    "note": "قناة مفتوحة — أمريكا",
+    "logo": "https://i.imgur.com/LmkNt3v.png"
+  },
+  {
+    "name": "Willow Sports",
+    "group": "رياضة عالمية",
+    "url": "https://amg01269-amg01269c1-firetv-us-5377.playouts.now.amagi.tv/playlist.m3u8",
+    "note": "قناة مفتوحة — أمريكا",
+    "logo": "https://provider-static.plex.tv/epg/cms/production/acf3d1d8-c53e-49ca-86e9-0d9410b106b4/Willow_Sports_dark_Background_1500_1000_color.png"
+  },
+  {
+    "name": "World Poker Tour",
+    "group": "رياضة عالمية",
+    "url": "https://amg00477-samsungelectron-worldpokertour-samsunguk-81igb.amagi.tv/playlist/amg00477-samsungelectron-worldpokertour-samsunguk/playlist.m3u8",
+    "note": "قناة مفتوحة — أمريكا",
+    "logo": "https://i.imgur.com/98kLMjj.png"
+  },
+  {
+    "name": "talkSPORT",
+    "group": "رياضة عالمية",
+    "url": "https://af7a8b4e.wurl.com/master/f36d25e7e52f1ba8d7e56eb859c636563214f541/TEctZ2JfdGFsa1NQT1JUX0hMUw/playlist.m3u8",
+    "note": "قناة مفتوحة — بريطانيا",
+    "logo": "https://upload.wikimedia.org/wikipedia/en/9/9d/Talksport_logo.png"
   },
   {
     "name": "الجزيرة",
