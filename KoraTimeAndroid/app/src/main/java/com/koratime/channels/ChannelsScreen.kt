@@ -507,6 +507,40 @@ private fun KindBar(model: ChannelsViewModel, modifier: Modifier = Modifier) {
     }
 }
 
+@Composable
+private fun OriginChip(
+    title: String,
+    count: Int?,
+    selected: Boolean,
+    modifier: Modifier = Modifier,
+    onClick: () -> Unit
+) {
+    Column(
+        horizontalAlignment = Alignment.CenterHorizontally,
+        modifier = modifier
+            .clip(RoundedCornerShape(10.dp))
+            .background(if (selected) KT.accent.copy(alpha = 0.18f) else KT.card)
+            .border(
+                1.dp,
+                if (selected) KT.accent.copy(alpha = 0.55f) else KT.hairline,
+                RoundedCornerShape(10.dp)
+            )
+            .clickable(onClick = onClick)
+            .padding(vertical = 4.dp)
+    ) {
+        Text(
+            title,
+            fontSize = 9.sp,
+            fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium,
+            color = if (selected) KT.accent else KT.textSecondary,
+            maxLines = 1
+        )
+        if (count != null) {
+            Text("$count", fontSize = 8.sp, color = KT.textFaint, maxLines = 1)
+        }
+    }
+}
+
 private val ChannelKind.icon: androidx.compose.ui.graphics.vector.ImageVector
     get() = when (this) {
         ChannelKind.SPORTS -> KTIcons.Ball
@@ -529,8 +563,6 @@ private fun ChannelRail(
     modifier: Modifier = Modifier,
     onOpenSettings: () -> Unit
 ) {
-    var menuOpen by remember { mutableStateOf(false) }
-
     Column(modifier = modifier.background(KT.bgSoft)) {
         Column(modifier = Modifier.padding(horizontal = 8.dp, vertical = 10.dp)) {
             Row(verticalAlignment = Alignment.CenterVertically) {
@@ -539,55 +571,35 @@ private fun ChannelRail(
                 Text("${model.visibleChannels.size}", fontSize = 10.sp, color = KT.textFaint)
             }
 
-            Box {
-                Text(
-                    model.selectedGroup ?: stringResource(
-                        if (model.showEverything) R.string.full_list else R.string.all_groups
-                    ),
-                    fontSize = 11.sp,
-                    fontWeight = FontWeight.SemiBold,
-                    color = KT.accent,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis,
-                    textAlign = TextAlign.Center,
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(top = 6.dp)
-                        .clip(RoundedCornerShape(12.dp))
-                        .background(KT.accent.copy(alpha = 0.12f))
-                        .clickable { menuOpen = true }
-                        .padding(vertical = 5.dp)
-                )
-                DropdownMenu(expanded = menuOpen, onDismissRequest = { menuOpen = false }) {
-                    DropdownMenuItem(
-                        text = { Text(stringResource(R.string.filter_all)) },
-                        onClick = { model.selectedGroup = null; menuOpen = false }
-                    )
-                    // «عامة» وحدها تفتح على القائمة كاملة بكل التصنيفات
-                    if (model.selectedKind == ChannelKind.GENERAL) {
-                        DropdownMenuItem(
-                            text = {
-                                Text(
-                                    stringResource(
-                                        if (model.showEverything) R.string.general_only
-                                        else R.string.full_list
-                                    )
-                                )
-                            },
-                            onClick = {
-                                model.showEverything = !model.showEverything
-                                model.selectedGroup = null
-                                menuOpen = false
+            // داخل كل أيقونة قسمان فقط: عربية وأجنبية
+            Row(
+                modifier = Modifier.fillMaxWidth().padding(top = 6.dp),
+                horizontalArrangement = Arrangement.spacedBy(3.dp)
+            ) {
+                listOf(null, ChannelOrigin.ARAB, ChannelOrigin.FOREIGN).forEach { origin ->
+                    OriginChip(
+                        title = stringResource(
+                            when (origin) {
+                                null -> R.string.filter_all
+                                ChannelOrigin.ARAB -> R.string.origin_arab
+                                ChannelOrigin.FOREIGN -> R.string.origin_foreign
                             }
-                        )
-                    }
-                    model.groups.forEach { group ->
-                        DropdownMenuItem(
-                            text = { Text(group) },
-                            onClick = { model.selectedGroup = group; menuOpen = false }
-                        )
-                    }
+                        ),
+                        count = model.count(origin),
+                        selected = model.selectedOrigin == origin,
+                        modifier = Modifier.weight(1f)
+                    ) { model.selectedOrigin = origin }
                 }
+            }
+
+            // «عامة» وحدها تفتح على القائمة كاملة بكل التصنيفات
+            if (model.selectedKind == ChannelKind.GENERAL) {
+                OriginChip(
+                    title = stringResource(R.string.full_list),
+                    count = null,
+                    selected = model.showEverything,
+                    modifier = Modifier.fillMaxWidth().padding(top = 4.dp)
+                ) { model.showEverything = !model.showEverything }
             }
         }
 

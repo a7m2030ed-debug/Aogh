@@ -53,7 +53,8 @@ data class Channel(
     val referer: String? = null,
     val isDemo: Boolean = false,
     val geoRestricted: Boolean = false,
-    val category: String? = null
+    val category: String? = null,
+    val region: String? = null
 ) {
     val id: String get() = "${name.lowercase()}|${url.lowercase()}"
 
@@ -66,6 +67,11 @@ data class Channel(
     val kind: ChannelKind
         get() = ChannelKind.entries.firstOrNull { it.key == category }
             ?: ChannelKind.infer(group)
+
+    /** عربية أم أجنبية؛ null لقوائم المستخدم التي لا يُعرف مصدرها. */
+    val origin: ChannelOrigin?
+        get() = ChannelOrigin.entries.firstOrNull { it.key == region }
+            ?: ChannelOrigin.infer(group)
 
     val headers: Map<String, String>
         get() = buildMap {
@@ -89,6 +95,22 @@ enum class ChannelKind(val key: String) {
             val lowered = group.lowercase()
             return hints.firstOrNull { (_, words) -> words.any { lowered.contains(it) } }?.first
                 ?: GENERAL
+        }
+    }
+}
+
+/** القسمان داخل كل أيقونة: قنوات عربية وقنوات أجنبية. */
+enum class ChannelOrigin(val key: String) {
+    ARAB("arab"), FOREIGN("foreign");
+
+    companion object {
+        // أسماء الفئات في نسخ القائمة الأقدم
+        private val legacyArab = setOf("رياضة", "إخبارية")
+
+        fun infer(group: String): ChannelOrigin? = when {
+            listOf("أجنبي", "أوروب", "عالمي").any { group.contains(it) } -> FOREIGN
+            group.contains("عرب") || group in legacyArab -> ARAB
+            else -> null
         }
     }
 }
@@ -191,7 +213,8 @@ class ChannelsViewModel(
         private set
     var loadErrors by mutableStateOf<List<String>>(emptyList())
         private set
-    var selectedGroup by mutableStateOf<String?>(null)
+    /** null = كل قنوات الأيقونة، عربية وأجنبية. */
+    var selectedOrigin by mutableStateOf<ChannelOrigin?>(null)
     var selectedKind by mutableStateOf(ChannelKind.SPORTS)
         private set
     /** في أيقونة «عامة» فقط: عرض القائمة كاملة بكل تصنيفاتها. */
@@ -485,21 +508,22 @@ class ChannelsViewModel(
 
     fun selectKind(kind: ChannelKind) {
         selectedKind = kind
-        selectedGroup = null
+        selectedOrigin = null
         showEverything = false
     }
 
     fun count(kind: ChannelKind): Int = channels.count { it.kind == kind }
 
-    /** قنوات الأيقونة المختارة قبل تصفية الفئة الفرعية. */
+    /** قنوات الأيقونة المختارة قبل تصفية عربية/أجنبية. */
     private val kindChannels: List<Channel>
         get() = if (selectedKind == ChannelKind.GENERAL && showEverything) channels
         else channels.filter { it.kind == selectedKind }
 
-    val groups: List<String> get() = kindChannels.map { it.group }.distinct()
+    fun count(origin: ChannelOrigin?): Int =
+        if (origin == null) kindChannels.size else kindChannels.count { it.origin == origin }
 
     val visibleChannels: List<Channel>
-        get() = kindChannels.filter { selectedGroup == null || it.group == selectedGroup }
+        get() = kindChannels.filter { selectedOrigin == null || it.origin == selectedOrigin }
 
     val current: Channel? get() = channels.firstOrNull { it.id == currentId }
 
@@ -582,8 +606,6 @@ class ChannelsViewModel(
             loadErrors = errors
             isLoading = false
             preload()
-
-            if (selectedGroup != null && selectedGroup !in groups) selectedGroup = null
         }
     }
 

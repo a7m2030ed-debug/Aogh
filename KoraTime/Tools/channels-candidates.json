@@ -1,14 +1,16 @@
 [
   {
     "name": "الجزيرة",
-    "group": "إخبارية",
+    "group": "أخبار عربية",
     "category": "news",
+    "region": "arab",
     "url": "https://live-hls-web-aja.getaj.net/AJA/index.m3u8"
   },
   {
     "name": "الجزيرة مباشر",
-    "group": "إخبارية",
+    "group": "أخبار عربية",
     "category": "news",
+    "region": "arab",
     "url": "https://live-hls-web-ajm.getaj.net/AJM/index.m3u8"
   },
   {

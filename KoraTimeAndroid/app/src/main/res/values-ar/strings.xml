@@ -123,7 +123,8 @@
     <string name="kind_news">أخبار</string>
     <string name="kind_general">عامة</string>
     <string name="full_list">القائمة كاملة</string>
-    <string name="general_only">القنوات العامة فقط</string>
+    <string name="origin_arab">عربية</string>
+    <string name="origin_foreign">أجنبية</string>
     <string name="no_channels">لا قنوات</string>
     <string name="channel_count">%1$d قناة</string>
     <string name="add_list">أضف قائمة</string>

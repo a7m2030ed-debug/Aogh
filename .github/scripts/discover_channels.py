@@ -53,13 +53,11 @@ EUROPE = {
     "EE": "إستونيا", "MT": "مالطا", "AD": "أندورا", "MC": "موناكو",
     "SM": "سان مارينو",
 }
-EUROPE_GROUP = "رياضة أوروبية"
 
 # بقية العالم: قنوات FAST المجانية الرسمية (beIN SPORTS XTRA وFIFA+ وغيرها)
 # المموّلة بالإعلانات. الفهرس نفسه يخلط بينها وبين نُسخ منقولة بلا ترخيص
 # على خوادم منزلية، فلا تُقبل القناة هنا إلا إن كان بثّها من موزّع رسمي
 # معروف لهذه القنوات.
-WORLD_GROUP = "رياضة عالمية"
 FAST_HOSTS = (
     "amagi.tv", "wurl.com", "wurl.tv", "tubi.video", "tubi.io",
     "nbcuni.com", "cbsivideo.com", "frequency.stream", "pluto.tv", "plex.tv",
@@ -163,15 +161,13 @@ CATEGORY_OF = (
 
 # اسم الفئة الفرعية لكل تصنيف ومنطقة — يظهر في قائمة التصفية داخل الأيقونة.
 # أسماء الرياضة والأخبار العربية باقية كما كانت حتى لا تتغيّر على أحد.
+# داخل كل أيقونة قسمان فقط: عربية وأجنبية (أوروبا وبقية العالم معاً).
+ORIGIN_OF_REGION = {"arab": "arab", "europe": "foreign", "world": "foreign"}
 GROUP_NAMES = {
-    ("sports", "arab"): "رياضة", ("sports", "europe"): EUROPE_GROUP,
-    ("sports", "world"): WORLD_GROUP,
-    ("movies", "arab"): "أفلام عربية", ("movies", "europe"): "أفلام أوروبية",
-    ("movies", "world"): "أفلام عالمية",
-    ("news", "arab"): "إخبارية", ("news", "europe"): "أخبار أوروبية",
-    ("news", "world"): "أخبار عالمية",
-    ("general", "arab"): "قنوات عربية", ("general", "europe"): "قنوات أوروبية",
-    ("general", "world"): "قنوات عالمية",
+    ("sports", "arab"): "رياضة عربية", ("sports", "foreign"): "رياضة أجنبية",
+    ("movies", "arab"): "أفلام عربية", ("movies", "foreign"): "أفلام أجنبية",
+    ("news", "arab"): "أخبار عربية", ("news", "foreign"): "أخبار أجنبية",
+    ("general", "arab"): "قنوات عربية", ("general", "foreign"): "قنوات أجنبية",
 }
 
 # علامات تجارية مدفوعة ومشفّرة: لا يصل بثّها مفتوحاً إلا منقولاً بلا ترخيص،
@@ -276,8 +272,9 @@ def main():
                    or WORLD_COUNTRIES.get(code) or "دولية")
         entry = {
             "name": arabic_name(channel.get("name") or channel_id),
-            "group": GROUP_NAMES[(category, region)],
+            "group": GROUP_NAMES[(category, ORIGIN_OF_REGION[region])],
             "category": category,
+            "region": ORIGIN_OF_REGION[region],
             "url": url,
             "note": f"قناة مفتوحة — {country}",
         }
@@ -307,7 +304,9 @@ def main():
     capped, per_group = [], {}
     for entry in trimmed:
         count = per_group.get(entry["group"], 0)
-        if count >= MAX_CHANNELS:
+        # القسم الأجنبي يجمع أوروبا وبقية العالم فله ضعف السقف
+        limit = MAX_CHANNELS * (2 if entry.get("region") == "foreign" else 1)
+        if count >= limit:
             continue
         per_group[entry["group"]] = count + 1
         capped.append(entry)
