@@ -180,6 +180,7 @@ PAID_BRANDS = (
     "sky ", "sky sports", "sky cinema", "canal+", "canal plus", "dazn", "hbo",
     "osn", "showtime", "starz", "cinemax", "ssc", "shahid vip", "tnt sports",
     "bt sport", "eurosport", "movistar", "rotana cinema+", "mbc+",
+    "bein movies", "bein drama", "bein series", "star movies", "axn", "filmbox",
 )
 
 
