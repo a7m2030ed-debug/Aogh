@@ -118,6 +118,12 @@
     <string name="close">إغلاق</string>
     <string name="fullscreen">ملء الشاشة</string>
     <string name="all_groups">كل الفئات</string>
+    <string name="kind_sports">رياضة</string>
+    <string name="kind_movies">أفلام</string>
+    <string name="kind_news">أخبار</string>
+    <string name="kind_general">عامة</string>
+    <string name="full_list">القائمة كاملة</string>
+    <string name="general_only">القنوات العامة فقط</string>
     <string name="no_channels">لا قنوات</string>
     <string name="channel_count">%1$d قناة</string>
     <string name="add_list">أضف قائمة</string>

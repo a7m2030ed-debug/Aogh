@@ -249,4 +249,88 @@ object KTIcons {
             }
         }.build()
     }
+
+    /** شريط سينمائي: إطار بثقوب على الجانبين — قنوات الأفلام. */
+    val Film: ImageVector by lazy {
+        ImageVector.Builder(
+            name = "KTFilm",
+            defaultWidth = 24.dp,
+            defaultHeight = 24.dp,
+            viewportWidth = 24f,
+            viewportHeight = 24f
+        ).apply {
+            path(fill = SolidColor(Color.Black), pathFillType = PathFillType.EvenOdd) {
+                // الإطار المصمت
+                moveTo(5.00f, 3.00f)
+                lineTo(19.00f, 3.00f)
+                arcTo(2.00f, 2.00f, 0.0f, false, true, 21.00f, 5.00f)
+                lineTo(21.00f, 19.00f)
+                arcTo(2.00f, 2.00f, 0.0f, false, true, 19.00f, 21.00f)
+                lineTo(5.00f, 21.00f)
+                arcTo(2.00f, 2.00f, 0.0f, false, true, 3.00f, 19.00f)
+                lineTo(3.00f, 5.00f)
+                arcTo(2.00f, 2.00f, 0.0f, false, true, 5.00f, 3.00f)
+                close()
+                // نافذة الصورة في الوسط مفرَّغة
+                moveTo(7.60f, 5.00f)
+                lineTo(16.40f, 5.00f)
+                lineTo(16.40f, 19.00f)
+                lineTo(7.60f, 19.00f)
+                close()
+                // ثقوب الشريط: ثلاثة على كل جانب
+                for (top in listOf(5.40f, 10.40f, 15.40f)) {
+                    moveTo(4.40f, top)
+                    lineTo(6.20f, top)
+                    lineTo(6.20f, top + 3.20f)
+                    lineTo(4.40f, top + 3.20f)
+                    close()
+                    moveTo(17.80f, top)
+                    lineTo(19.60f, top)
+                    lineTo(19.60f, top + 3.20f)
+                    lineTo(17.80f, top + 3.20f)
+                    close()
+                }
+            }
+        }.build()
+    }
+
+    /** تلفاز بقاعدة — القنوات العامة. */
+    val Tv: ImageVector by lazy {
+        ImageVector.Builder(
+            name = "KTTv",
+            defaultWidth = 24.dp,
+            defaultHeight = 24.dp,
+            viewportWidth = 24f,
+            viewportHeight = 24f
+        ).apply {
+            // الشاشة
+            path(
+                stroke = SolidColor(Color.Black),
+                strokeLineWidth = 1.8f,
+                strokeLineJoin = StrokeJoin.Round
+            ) {
+                moveTo(5.00f, 4.90f)
+                lineTo(19.00f, 4.90f)
+                arcTo(2.00f, 2.00f, 0.0f, false, true, 21.00f, 6.90f)
+                lineTo(21.00f, 15.10f)
+                arcTo(2.00f, 2.00f, 0.0f, false, true, 19.00f, 17.10f)
+                lineTo(5.00f, 17.10f)
+                arcTo(2.00f, 2.00f, 0.0f, false, true, 3.00f, 15.10f)
+                lineTo(3.00f, 6.90f)
+                arcTo(2.00f, 2.00f, 0.0f, false, true, 5.00f, 4.90f)
+                close()
+            }
+            // القاعدة
+            path(
+                stroke = SolidColor(Color.Black),
+                strokeLineWidth = 1.8f,
+                strokeLineCap = StrokeCap.Round
+            ) {
+                moveTo(8.00f, 20.20f)
+                lineTo(16.00f, 20.20f)
+                moveTo(12.00f, 17.10f)
+                lineTo(12.00f, 20.20f)
+            }
+        }.build()
+    }
 }

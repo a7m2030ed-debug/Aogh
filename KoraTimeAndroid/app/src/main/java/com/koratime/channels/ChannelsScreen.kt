@@ -117,9 +117,14 @@ fun ChannelsScreen(
     }
 
     Row(modifier = Modifier.fillMaxSize()) {
+        // أول عنصر في الاتجاه من اليمين لليسار يقع في أقصى اليمين
+        KindBar(model = model, modifier = Modifier.width(60.dp).fillMaxHeight())
+
+        Box(modifier = Modifier.width(1.dp).fillMaxHeight().background(KT.hairline))
+
         ChannelRail(
             model = model,
-            modifier = Modifier.width(112.dp).fillMaxHeight(),
+            modifier = Modifier.width(104.dp).fillMaxHeight(),
             onOpenSettings = onOpenSettings
         )
 
@@ -463,6 +468,61 @@ private fun PlayerCornerButton(
     }
 }
 
+/**
+ * الشريط الجانبي الأيمن: أربع أيقونات، كل واحدة تعرض تصنيفها وحده —
+ * رياضة وأفلام وأخبار وعامة. الرقم تحت كل أيقونة عدد قنواتها.
+ */
+@Composable
+private fun KindBar(model: ChannelsViewModel, modifier: Modifier = Modifier) {
+    Column(
+        modifier = modifier.background(KT.bgSoft).padding(vertical = 10.dp),
+        horizontalAlignment = Alignment.CenterHorizontally,
+        verticalArrangement = Arrangement.spacedBy(8.dp)
+    ) {
+        ChannelKind.entries.forEach { kind ->
+            val selected = model.selectedKind == kind
+            val tint = if (selected) KT.accent else KT.textSecondary
+            Column(
+                horizontalAlignment = Alignment.CenterHorizontally,
+                verticalArrangement = Arrangement.spacedBy(3.dp),
+                modifier = Modifier
+                    .padding(horizontal = 5.dp)
+                    .fillMaxWidth()
+                    .clip(RoundedCornerShape(12.dp))
+                    .background(if (selected) KT.accent.copy(alpha = 0.14f) else Color.Transparent)
+                    .clickable { model.selectKind(kind) }
+                    .padding(vertical = 8.dp)
+            ) {
+                Icon(kind.icon, contentDescription = null, tint = tint, modifier = Modifier.size(24.dp))
+                Text(
+                    stringResource(kind.title),
+                    fontSize = 10.sp,
+                    fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium,
+                    color = tint,
+                    maxLines = 1
+                )
+                Text("${model.count(kind)}", fontSize = 9.sp, color = KT.textFaint, maxLines = 1)
+            }
+        }
+    }
+}
+
+private val ChannelKind.icon: androidx.compose.ui.graphics.vector.ImageVector
+    get() = when (this) {
+        ChannelKind.SPORTS -> KTIcons.Ball
+        ChannelKind.MOVIES -> KTIcons.Film
+        ChannelKind.NEWS -> KTIcons.Newspaper
+        ChannelKind.GENERAL -> KTIcons.Tv
+    }
+
+private val ChannelKind.title: Int
+    get() = when (this) {
+        ChannelKind.SPORTS -> R.string.kind_sports
+        ChannelKind.MOVIES -> R.string.kind_movies
+        ChannelKind.NEWS -> R.string.kind_news
+        ChannelKind.GENERAL -> R.string.kind_general
+    }
+
 @Composable
 private fun ChannelRail(
     model: ChannelsViewModel,
@@ -481,7 +541,9 @@ private fun ChannelRail(
 
             Box {
                 Text(
-                    model.selectedGroup ?: stringResource(R.string.all_groups),
+                    model.selectedGroup ?: stringResource(
+                        if (model.showEverything) R.string.full_list else R.string.all_groups
+                    ),
                     fontSize = 11.sp,
                     fontWeight = FontWeight.SemiBold,
                     color = KT.accent,
@@ -501,6 +563,24 @@ private fun ChannelRail(
                         text = { Text(stringResource(R.string.filter_all)) },
                         onClick = { model.selectedGroup = null; menuOpen = false }
                     )
+                    // «عامة» وحدها تفتح على القائمة كاملة بكل التصنيفات
+                    if (model.selectedKind == ChannelKind.GENERAL) {
+                        DropdownMenuItem(
+                            text = {
+                                Text(
+                                    stringResource(
+                                        if (model.showEverything) R.string.general_only
+                                        else R.string.full_list
+                                    )
+                                )
+                            },
+                            onClick = {
+                                model.showEverything = !model.showEverything
+                                model.selectedGroup = null
+                                menuOpen = false
+                            }
+                        )
+                    }
                     model.groups.forEach { group ->
                         DropdownMenuItem(
                             text = { Text(group) },

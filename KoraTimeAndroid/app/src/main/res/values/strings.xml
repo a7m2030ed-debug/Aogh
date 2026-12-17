@@ -122,6 +122,12 @@
     <string name="close">Close</string>
     <string name="fullscreen">Full screen</string>
     <string name="all_groups">All categories</string>
+    <string name="kind_sports">Sports</string>
+    <string name="kind_movies">Movies</string>
+    <string name="kind_news">News</string>
+    <string name="kind_general">General</string>
+    <string name="full_list">Full list</string>
+    <string name="general_only">General channels only</string>
     <string name="no_channels">No channels</string>
     <string name="channel_count">%1$d channels</string>
     <string name="add_list">Add a list</string>

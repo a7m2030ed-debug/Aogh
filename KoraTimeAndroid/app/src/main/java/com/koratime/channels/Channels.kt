@@ -52,17 +52,45 @@ data class Channel(
     val userAgent: String? = null,
     val referer: String? = null,
     val isDemo: Boolean = false,
-    val geoRestricted: Boolean = false
+    val geoRestricted: Boolean = false,
+    val category: String? = null
 ) {
     val id: String get() = "${name.lowercase()}|${url.lowercase()}"
 
     val isPlayable: Boolean get() = url.startsWith("http")
+
+    /**
+     * أيقونة القناة في الشريط الجانبي. القائمة المنشورة تحمل التصنيف صراحةً،
+     * وقوائم المستخدم ونسخ القائمة الأقدم لا تحمله فيُستنتج من اسم فئتها.
+     */
+    val kind: ChannelKind
+        get() = ChannelKind.entries.firstOrNull { it.key == category }
+            ?: ChannelKind.infer(group)
 
     val headers: Map<String, String>
         get() = buildMap {
             userAgent?.takeIf { it.isNotBlank() }?.let { put("User-Agent", it) }
             referer?.takeIf { it.isNotBlank() }?.let { put("Referer", it) }
         }
+}
+
+/** أيقونات الشريط الجانبي: كل واحدة تعرض تصنيفها وحده. */
+enum class ChannelKind(val key: String) {
+    SPORTS("sports"), MOVIES("movies"), NEWS("news"), GENERAL("general");
+
+    companion object {
+        private val hints = listOf(
+            SPORTS to listOf("رياض", "sport", "كرة", "football", "soccer"),
+            MOVIES to listOf("أفلام", "افلام", "سينما", "movie", "film", "cinema"),
+            NEWS to listOf("أخبار", "اخبار", "إخبار", "news")
+        )
+
+        fun infer(group: String): ChannelKind {
+            val lowered = group.lowercase()
+            return hints.firstOrNull { (_, words) -> words.any { lowered.contains(it) } }?.first
+                ?: GENERAL
+        }
+    }
 }
 
 /** قارئ قوائم M3U — الصيغة التي تستعملها معظم مشغّلات البثّ. */
@@ -164,6 +192,10 @@ class ChannelsViewModel(
     var loadErrors by mutableStateOf<List<String>>(emptyList())
         private set
     var selectedGroup by mutableStateOf<String?>(null)
+    var selectedKind by mutableStateOf(ChannelKind.SPORTS)
+        private set
+    /** في أيقونة «عامة» فقط: عرض القائمة كاملة بكل تصنيفاتها. */
+    var showEverything by mutableStateOf(false)
     var currentId by mutableStateOf<String?>(null)
         private set
     var isBuffering by mutableStateOf(false)
@@ -451,10 +483,23 @@ class ChannelsViewModel(
         }
     }
 
-    val groups: List<String> get() = channels.map { it.group }.distinct()
+    fun selectKind(kind: ChannelKind) {
+        selectedKind = kind
+        selectedGroup = null
+        showEverything = false
+    }
+
+    fun count(kind: ChannelKind): Int = channels.count { it.kind == kind }
+
+    /** قنوات الأيقونة المختارة قبل تصفية الفئة الفرعية. */
+    private val kindChannels: List<Channel>
+        get() = if (selectedKind == ChannelKind.GENERAL && showEverything) channels
+        else channels.filter { it.kind == selectedKind }
+
+    val groups: List<String> get() = kindChannels.map { it.group }.distinct()
 
     val visibleChannels: List<Channel>
-        get() = channels.filter { selectedGroup == null || it.group == selectedGroup }
+        get() = kindChannels.filter { selectedGroup == null || it.group == selectedGroup }
 
     val current: Channel? get() = channels.firstOrNull { it.id == currentId }
 

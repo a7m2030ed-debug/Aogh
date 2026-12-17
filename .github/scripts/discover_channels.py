@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""يجمع عناوين البثّ الحالية للقنوات الرياضية العربية من فهرس iptv-org المفتوح.
+"""يجمع عناوين البثّ الحالية من فهرس iptv-org المفتوح: رياضة وأفلام وأخبار وعامة.
 
 المشكلة التي يحلّها: عناوين البثّ المفتوح تتغيّر كل بضعة أشهر، وكتابتها يدوياً
 يعني قائمة ميتة خلال أسابيع. فهرس iptv-org مجتمعي ويُحدَّث باستمرار، فنستعمله
@@ -80,7 +80,7 @@ def official_fast(url):
 EXTRA_KEYWORDS = ("red bull tv", "sport tv", "eurosport news", "olympic",
                   "thmanyah", "ثمانية")
 
-MAX_CHANNELS = 150
+MAX_CHANNELS = 120
 
 # الفهرس بالإنجليزية والتطبيق عربي — نعرّب ما نعرفه ونترك الباقي كما هو
 ARABIC_NAMES = {
@@ -152,22 +152,67 @@ def fetch_json(url):
         return json.loads(response.read().decode("utf-8"))
 
 
-def group_for(channel):
-    """فئة القناة في التطبيق إن كانت قناة رياضية تهمّنا، وإلا None."""
+# تصنيفات الفهرس إلى أيقونات التطبيق الأربع. للقناة أكثر من تصنيف أحياناً،
+# والترتيب هنا يحسم: الرياضة أولاً ثم الأفلام ثم الأخبار ثم العامة.
+CATEGORY_OF = (
+    ("sports", ("sports",)),
+    ("movies", ("movies",)),
+    ("news", ("news",)),
+    ("general", ("general", "entertainment", "series")),
+)
+
+# اسم الفئة الفرعية لكل تصنيف ومنطقة — يظهر في قائمة التصفية داخل الأيقونة.
+# أسماء الرياضة والأخبار العربية باقية كما كانت حتى لا تتغيّر على أحد.
+GROUP_NAMES = {
+    ("sports", "arab"): "رياضة", ("sports", "europe"): EUROPE_GROUP,
+    ("sports", "world"): WORLD_GROUP,
+    ("movies", "arab"): "أفلام عربية", ("movies", "europe"): "أفلام أوروبية",
+    ("movies", "world"): "أفلام عالمية",
+    ("news", "arab"): "إخبارية", ("news", "europe"): "أخبار أوروبية",
+    ("news", "world"): "أخبار عالمية",
+    ("general", "arab"): "قنوات عربية", ("general", "europe"): "قنوات أوروبية",
+    ("general", "world"): "قنوات عالمية",
+}
+
+# علامات تجارية مدفوعة ومشفّرة: لا يصل بثّها مفتوحاً إلا منقولاً بلا ترخيص،
+# فتُستبعد ما لم يكن بثّها من موزّع FAST رسمي.
+PAID_BRANDS = (
+    "sky ", "sky sports", "sky cinema", "canal+", "canal plus", "dazn", "hbo",
+    "osn", "showtime", "starz", "cinemax", "ssc", "shahid vip", "tnt sports",
+    "bt sport", "eurosport", "movistar", "rotana cinema+", "mbc+",
+)
+
+
+def categorize(channel):
+    """(التصنيف، المنطقة) إن كانت القناة تهمّنا، وإلا None."""
     if channel.get("closed") or channel.get("is_nsfw"):
         return None
-    categories = channel.get("categories") or []
-    if "sports" not in categories:
+    categories = set(channel.get("categories") or [])
+    if "xxx" in categories:
+        return None
+    category = next((key for key, tags in CATEGORY_OF if categories & set(tags)), None)
+    if category is None:
         return None
     country = channel.get("country")
     if country in COUNTRIES:
-        return "رياضة"
+        return category, "arab"
     name = (channel.get("name") or "").lower()
-    if any(keyword in name for keyword in EXTRA_KEYWORDS):
-        return "رياضة"
+    if category == "sports" and any(keyword in name for keyword in EXTRA_KEYWORDS):
+        return category, "arab"
     if country in EUROPE:
-        return EUROPE_GROUP
-    return WORLD_GROUP
+        return category, "europe"
+    return category, "world"
+
+
+# أخبار سكاي مجانية بخلاف بقية قنوات سكاي
+FREE_EXCEPTIONS = ("sky news",)
+
+
+def paid_brand(name):
+    lowered = f"{name.lower()} "
+    if any(free in lowered for free in FREE_EXCEPTIONS):
+        return False
+    return any(brand in lowered for brand in PAID_BRANDS)
 
 
 def main():
@@ -189,13 +234,13 @@ def main():
         return 0
 
     by_id = {}
-    group_by_id = {}
+    kind_by_id = {}
     for channel in channels:
-        group = group_for(channel)
-        if group:
+        kind = categorize(channel)
+        if kind:
             by_id[channel["id"]] = channel
-            group_by_id[channel["id"]] = group
-    print(f"قنوات رياضية مطابقة في الفهرس: {len(by_id)}")
+            kind_by_id[channel["id"]] = kind
+    print(f"قنوات مطابقة في الفهرس: {len(by_id)}")
 
     try:
         logo_by_id = build_logo_index(fetch_json(API_LOGOS))
@@ -217,7 +262,11 @@ def main():
             continue
         if not url.startswith("http") or ".m3u8" not in url:
             continue
-        if group_by_id[channel_id] == WORLD_GROUP and not official_fast(url):
+        category, region = kind_by_id[channel_id]
+        fast = official_fast(url)
+        if region == "world" and not fast:
+            continue
+        if paid_brand(channel.get("name") or "") and not fast:
             continue
 
         seen_urls.add(url)
@@ -226,7 +275,8 @@ def main():
                    or WORLD_COUNTRIES.get(code) or "دولية")
         entry = {
             "name": arabic_name(channel.get("name") or channel_id),
-            "group": group_by_id[channel_id],
+            "group": GROUP_NAMES[(category, region)],
+            "category": category,
             "url": url,
             "note": f"قناة مفتوحة — {country}",
         }
@@ -239,13 +289,13 @@ def main():
             entry["referer"] = stream["referrer"]
         discovered.append(entry)
 
-    # قناة واحدة قد يكون لها عدة روابط؛ نُبقي ثلاثة كحد أقصى ليختار الفاحص
+    # قناة واحدة قد يكون لها عدة روابط؛ نُبقي اثنين كحد أقصى ليختار الفاحص
     # منها الشغّال، ثم يزيل التكرار بعد الفحص.
     per_name = {}
     trimmed = []
     for entry in discovered:
         count = per_name.get(entry["name"], 0)
-        if count >= 3:
+        if count >= 2:
             continue
         per_name[entry["name"]] = count + 1
         trimmed.append(entry)

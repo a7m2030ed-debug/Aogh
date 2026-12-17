@@ -20,7 +20,7 @@ jobs:
   verify:
     name: جلب العناوين وفحص البثّ
     runs-on: ubuntu-latest
-    timeout-minutes: 25
+    timeout-minutes: 45
 
     permissions:
       contents: write
