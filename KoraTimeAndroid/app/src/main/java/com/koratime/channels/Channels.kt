@@ -17,6 +17,7 @@ import androidx.media3.common.MediaMetadata
 import androidx.media3.common.MimeTypes
 import androidx.media3.common.PlaybackException
 import androidx.media3.common.Player
+import androidx.media3.common.VideoSize
 import androidx.media3.common.util.UnstableApi
 import androidx.media3.datasource.DefaultHttpDataSource
 import androidx.media3.exoplayer.DefaultLoadControl
@@ -112,6 +113,28 @@ enum class ChannelOrigin(val key: String) {
             group.contains("عرب") || group in legacyArab -> ARAB
             else -> null
         }
+    }
+}
+
+/**
+ * تغطية الشاشة أم الصورة كاملة؟ يُقرَّر من مقاس الشاشة الفعلي ونسبة البثّ
+ * نفسه، فيصلح لأي جوال أو جهاز لوحي دون قائمة بالموديلات:
+ *
+ * - الشاشة أعرض من الصورة (الجوالات العرضية 19.5:9 إلى 21:9 مع بثّ 16:9):
+ *   نغطّي ما دام المقصوص من أعلى الصورة وأسفلها ٢٤٪ أو أقل.
+ * - الشاشة أضيق (الأجهزة اللوحية 4:3): قصّ الجانبين يُخفي أطراف الملعب،
+ *   فلا نغطّي إلا إذا كان المقصوص ١٢٪ أو أقل (شاشات 16:10).
+ * - بثّ قديم 4:3 على جوال طويل يحتاج قصّ ٤٠٪، فيُعرض كاملاً.
+ */
+object VideoFit {
+    private const val MAX_TOP_BOTTOM_CROP = 0.24f
+    private const val MAX_SIDE_CROP = 0.12f
+
+    fun shouldFill(width: Int, height: Int, videoAspect: Float): Boolean {
+        if (width <= 0 || height <= 0 || videoAspect <= 0f) return false
+        val screen = width.toFloat() / height
+        return if (screen >= videoAspect) 1f - videoAspect / screen <= MAX_TOP_BOTTOM_CROP
+        else 1f - screen / videoAspect <= MAX_SIDE_CROP
     }
 }
 
@@ -220,18 +243,15 @@ class ChannelsViewModel(
     /** في أيقونة «عامة» فقط: عرض القائمة كاملة بكل تصنيفاتها. */
     var showEverything by mutableStateOf(false)
 
-    /**
-     * في ملء الشاشة: البثّ 16:9 وشاشات الجوالات أطول (20:9 تقريباً)، فإمّا
-     * أن تُغطّى الشاشة كلها ويُقصّ شريط رفيع من أعلى الصورة وأسفلها، أو تظهر
-     * الصورة كاملة بأشرطة سوداء على الجانبين.
-     */
-    var fillVideo by mutableStateOf(settings.fillVideo)
+    /** نسبة عرض الصورة الفعلية كما يرسلها البثّ؛ null قبل أول إطار. */
+    var videoAspect by mutableStateOf<Float?>(null)
         private set
 
-    fun updateFillVideo(fill: Boolean) {
-        fillVideo = fill
-        settings.fillVideo = fill
-    }
+    /**
+     * اختيار المستخدم اليدوي (زرّ أو إصبعان): تغطية أو صورة كاملة. null =
+     * تلقائي حسب الشاشة والبثّ. يعود تلقائياً مع كل قناة وكل خروج من ملء الشاشة.
+     */
+    var fillOverride by mutableStateOf<Boolean?>(null)
     var currentId by mutableStateOf<String?>(null)
         private set
     var isBuffering by mutableStateOf(false)
@@ -287,6 +307,12 @@ class ChannelsViewModel(
 
         override fun onIsPlayingChanged(playing: Boolean) {
             isPlaying = playing
+        }
+
+        override fun onVideoSizeChanged(videoSize: VideoSize) {
+            if (videoSize.width > 0 && videoSize.height > 0) {
+                videoAspect = videoSize.width * videoSize.pixelWidthHeightRatio / videoSize.height
+            }
         }
 
         override fun onPlayerError(error: PlaybackException) = recover(error)
@@ -544,6 +570,7 @@ class ChannelsViewModel(
 
     fun select(channel: Channel) {
         if (currentId == channel.id && errorText == null) return
+        fillOverride = null
         currentId = channel.id
         settings.lastChannelId = channel.id
         play(channel)

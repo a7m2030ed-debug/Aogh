@@ -65,6 +65,8 @@ struct ChannelsView: View {
                 ScreenOrientation.request(.landscape)
             } else {
                 ScreenOrientation.request(.portrait)
+                // المرة القادمة يقرّر التلقائي من جديد
+                player.fillOverride = nil
                 revealControls()
             }
         }
@@ -91,7 +93,12 @@ struct ChannelsView: View {
     private func videoBox(isLandscape: Bool) -> some View {
         ZStack {
             Color.black
-            VideoSurface(player: player.player, gravity: player.videoGravity)
+            VideoSurface(
+                player: player.player,
+                fillOverride: player.fillOverride,
+                videoAspect: player.videoAspect,
+                onResolve: { player.isFilling = $0 }
+            )
 
             if player.channel == nil {
                 idlePlaceholder
@@ -221,8 +228,8 @@ struct ChannelsView: View {
                     player.isMuted.toggle()
                     scheduleControlsHide()
                 }
-                controlButton(player.fillScreen ? "rectangle.arrowtriangle.2.inward" : "rectangle.arrowtriangle.2.outward") {
-                    player.fillScreen.toggle()
+                controlButton(player.isFilling ? "rectangle.arrowtriangle.2.inward" : "rectangle.arrowtriangle.2.outward") {
+                    player.fillOverride = !player.isFilling
                     scheduleControlsHide()
                 }
                 // عكس البثّ على التلفاز: قائمة النظام تعرض الأجهزة المتاحة.

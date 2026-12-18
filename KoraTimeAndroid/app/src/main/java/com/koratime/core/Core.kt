@@ -310,14 +310,6 @@ class Settings(context: Context) {
         get() = prefs.getString("lastChannel", null)
         set(value) = prefs.edit().putString("lastChannel", value).apply()
 
-    /**
-     * ملء الشاشة: تكبير الصورة حتى تغطّي شاشة الجوال الطويلة كلها بدل
-     * الأشرطة السوداء على الجانبين. يُحفظ اختيار المستخدم الأخير.
-     */
-    var fillVideo: Boolean
-        get() = prefs.getBoolean("fillVideo", true)
-        set(value) = prefs.edit().putBoolean("fillVideo", value).apply()
-
     /** هل عرضنا شاشة التفضيلات؟ تظهر مرة واحدة عند أول تشغيل. */
     /**
      * مفتاح API-Football. هو المصدر الوحيد المجاني الذي يغطّي دوري روشن

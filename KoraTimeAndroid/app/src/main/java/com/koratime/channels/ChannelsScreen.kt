@@ -40,6 +40,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -48,6 +49,7 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.res.stringResource
@@ -103,6 +105,11 @@ fun ChannelsScreen(
     }
 
     val current = model.current
+
+    // الخروج من ملء الشاشة يعيد القرار للتلقائي في المرة القادمة
+    LaunchedEffect(isFullscreen) {
+        if (!isFullscreen) model.fillOverride = null
+    }
 
     // ملء الشاشة: المشغّل وحده يملأ الجهاز، بلا قائمة ولا تبويبات
     if (isFullscreen) {
@@ -248,17 +255,26 @@ private fun PlayerSurface(
     // بدل أن تبقى أزرارنا معلّقة فوق الصورة دائماً.
     var controlsVisible by remember { mutableStateOf(true) }
     var dlnaOpen by remember { mutableStateOf(false) }
-    // التقريب بإصبعين يغطّي الشاشة والتبعيد يرجع الصورة كاملة — في ملء
-    // الشاشة فقط، فخارجه الإطار 16:9 أصلاً كالبثّ.
-    val onPinch by rememberUpdatedState<(Boolean) -> Unit> { fill ->
-        if (isFullscreen) model.updateFillVideo(fill)
+    // مقاس مساحة العرض الفعلي، ومنه ومن نسبة البثّ يُقرَّر التغطية تلقائياً
+    var surfaceSize by remember { mutableStateOf(IntSize.Zero) }
+    val autoFill = VideoFit.shouldFill(
+        surfaceSize.width, surfaceSize.height, model.videoAspect ?: (16f / 9f)
+    )
+    // خارج ملء الشاشة الإطار 16:9 كالبثّ، فلا اختيار يدوي هناك
+    val fill = if (isFullscreen) model.fillOverride ?: autoFill else autoFill
+    // التقريب بإصبعين يغطّي الشاشة والتبعيد يرجع الصورة كاملة
+    val onPinch by rememberUpdatedState<(Boolean) -> Unit> { wanted ->
+        if (isFullscreen) model.fillOverride = wanted
     }
 
     if (dlnaOpen && current != null) {
         DlnaDialog(model = model, channel = current, onDismiss = { dlnaOpen = false })
     }
 
-    Box(modifier = modifier.background(Color.Black), contentAlignment = Alignment.Center) {
+    Box(
+        modifier = modifier.background(Color.Black).onSizeChanged { surfaceSize = it },
+        contentAlignment = Alignment.Center
+    ) {
         AndroidView(
             factory = { viewContext ->
                 val pinch = ScaleGestureDetector(
@@ -306,7 +322,7 @@ private fun PlayerSurface(
             update = {
                 it.keepScreenOn = model.isPlaying && !model.isCasting
                 it.resizeMode =
-                    if (isFullscreen && model.fillVideo) AspectRatioFrameLayout.RESIZE_MODE_ZOOM
+                    if (fill) AspectRatioFrameLayout.RESIZE_MODE_ZOOM
                     else AspectRatioFrameLayout.RESIZE_MODE_FIT
             },
             // فكّ الارتباط عند هدم الشاشة حتى لا يتمسّك المشغّل بسطح ميّت
@@ -407,11 +423,9 @@ private fun PlayerSurface(
             }
             if (isFullscreen) {
                 PlayerCornerButton(
-                    icon = if (model.fillVideo) KTIcons.FitScreen else KTIcons.FillScreen,
-                    label = stringResource(
-                        if (model.fillVideo) R.string.fit_video else R.string.fill_video
-                    ),
-                    onClick = { model.updateFillVideo(!model.fillVideo) }
+                    icon = if (fill) KTIcons.FitScreen else KTIcons.FillScreen,
+                    label = stringResource(if (fill) R.string.fit_video else R.string.fill_video),
+                    onClick = { model.fillOverride = !fill }
                 )
             }
             PlayerCornerButton(

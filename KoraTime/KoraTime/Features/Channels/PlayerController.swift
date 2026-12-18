@@ -25,12 +25,15 @@ final class PlayerController {
         didSet { player.isMuted = isMuted }
     }
 
-    /// تبديل بين احتواء الصورة وملء الشاشة (زر "نسبة العرض").
-    var fillScreen = false
+    /// اختيار المستخدم اليدوي: تغطية الشاشة أو الصورة كاملة. nil = تلقائي
+    /// حسب مقاس الشاشة ونسبة البثّ (انظر VideoFit). يعود تلقائياً مع كل قناة.
+    var fillOverride: Bool?
 
-    var videoGravity: AVLayerVideoGravity {
-        fillScreen ? .resizeAspectFill : .resizeAspect
-    }
+    /// نسبة عرض الصورة الفعلية كما يرسلها البثّ؛ nil قبل أول إطار.
+    private(set) var videoAspect: CGFloat?
+
+    /// ما تعرضه الشاشة الآن فعلاً (تغطية أم كاملة) — لأيقونة الزرّ.
+    var isFilling = false
 
     /// سقف أوّلي لمعدّل البِتّ: يدفع HLS إلى اختيار نسخة خفيفة فيصل أول
     /// مقطع أسرع. يُرفع بعد أن تستقرّ الصورة فترتفع الجودة تلقائياً.
@@ -38,6 +41,7 @@ final class PlayerController {
     private let bitrateCapSeconds: UInt64 = 6
 
     @ObservationIgnored private var statusObserver: NSKeyValueObservation?
+    @ObservationIgnored private var sizeObserver: NSKeyValueObservation?
     @ObservationIgnored private var timeControlObserver: NSKeyValueObservation?
     @ObservationIgnored private var externalObserver: NSKeyValueObservation?
     @ObservationIgnored private var failureObserver: NSObjectProtocol?
@@ -58,6 +62,7 @@ final class PlayerController {
 
     deinit {
         statusObserver?.invalidate()
+        sizeObserver?.invalidate()
         timeControlObserver?.invalidate()
         externalObserver?.invalidate()
         capLiftTask?.cancel()
@@ -87,6 +92,7 @@ final class PlayerController {
         self.channel = channel
         errorText = nil
         isBuffering = true
+        fillOverride = nil
 
         player.replaceCurrentItem(with: item(for: url, headers: channel.headers))
         player.isMuted = isMuted
@@ -196,6 +202,15 @@ final class PlayerController {
     }
 
     private func observe(item: AVPlayerItem) {
+        sizeObserver?.invalidate()
+        sizeObserver = item.observe(\.presentationSize, options: [.new]) { [weak self] item, _ in
+            let size = item.presentationSize
+            guard size.width > 0, size.height > 0 else { return }
+            Task { @MainActor [weak self] in
+                self?.videoAspect = size.width / size.height
+            }
+        }
+
         statusObserver?.invalidate()
         statusObserver = item.observe(\.status, options: [.new]) { [weak self] item, _ in
             let status = item.status
