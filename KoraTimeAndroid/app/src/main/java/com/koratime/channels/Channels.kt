@@ -219,6 +219,19 @@ class ChannelsViewModel(
         private set
     /** في أيقونة «عامة» فقط: عرض القائمة كاملة بكل تصنيفاتها. */
     var showEverything by mutableStateOf(false)
+
+    /**
+     * في ملء الشاشة: البثّ 16:9 وشاشات الجوالات أطول (20:9 تقريباً)، فإمّا
+     * أن تُغطّى الشاشة كلها ويُقصّ شريط رفيع من أعلى الصورة وأسفلها، أو تظهر
+     * الصورة كاملة بأشرطة سوداء على الجانبين.
+     */
+    var fillVideo by mutableStateOf(settings.fillVideo)
+        private set
+
+    fun updateFillVideo(fill: Boolean) {
+        fillVideo = fill
+        settings.fillVideo = fill
+    }
     var currentId by mutableStateOf<String?>(null)
         private set
     var isBuffering by mutableStateOf(false)

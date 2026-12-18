@@ -102,6 +102,8 @@
     <string name="casting_to">يُعرض على الشاشة</string>
     <string name="cast_device">جهاز متصل</string>
     <string name="pick_channel">اختر قناة من القائمة</string>
+    <string name="fill_video">تغطية الشاشة</string>
+    <string name="fit_video">الصورة كاملة</string>
     <string name="minimize">تصغير</string>
     <string name="send_to_app">إرسال إلى تطبيق آخر</string>
     <string name="show_on_tv">عرض على التلفزيون</string>

@@ -2,6 +2,8 @@ package com.koratime.channels
 
 import android.content.Intent
 import android.net.Uri
+import android.view.MotionEvent
+import android.view.ScaleGestureDetector
 import android.widget.Toast
 import androidx.annotation.OptIn
 import androidx.compose.foundation.background
@@ -36,6 +38,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -50,6 +53,7 @@ import androidx.compose.ui.unit.sp
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.viewinterop.AndroidView
 import androidx.media3.common.util.UnstableApi
+import androidx.media3.ui.AspectRatioFrameLayout
 import androidx.media3.ui.PlayerView
 import androidx.mediarouter.app.MediaRouteButton
 import com.google.android.gms.cast.framework.CastButtonFactory
@@ -244,6 +248,11 @@ private fun PlayerSurface(
     // بدل أن تبقى أزرارنا معلّقة فوق الصورة دائماً.
     var controlsVisible by remember { mutableStateOf(true) }
     var dlnaOpen by remember { mutableStateOf(false) }
+    // التقريب بإصبعين يغطّي الشاشة والتبعيد يرجع الصورة كاملة — في ملء
+    // الشاشة فقط، فخارجه الإطار 16:9 أصلاً كالبثّ.
+    val onPinch by rememberUpdatedState<(Boolean) -> Unit> { fill ->
+        if (isFullscreen) model.updateFillVideo(fill)
+    }
 
     if (dlnaOpen && current != null) {
         DlnaDialog(model = model, channel = current, onDismiss = { dlnaOpen = false })
@@ -252,7 +261,33 @@ private fun PlayerSurface(
     Box(modifier = modifier.background(Color.Black), contentAlignment = Alignment.Center) {
         AndroidView(
             factory = { viewContext ->
-                PlayerView(viewContext).apply {
+                val pinch = ScaleGestureDetector(
+                    viewContext,
+                    object : ScaleGestureDetector.SimpleOnScaleGestureListener() {
+                        private var total = 1f
+                        override fun onScaleBegin(detector: ScaleGestureDetector): Boolean {
+                            total = 1f
+                            return true
+                        }
+
+                        override fun onScale(detector: ScaleGestureDetector): Boolean {
+                            total *= detector.scaleFactor
+                            return true
+                        }
+
+                        override fun onScaleEnd(detector: ScaleGestureDetector) {
+                            if (total > 1.08f) onPinch(true) else if (total < 0.92f) onPinch(false)
+                        }
+                    }
+                )
+                // نرى اللمسات قبل أزرار المشغّل دون أن نستهلكها، فتبقى اللمسة
+                // الواحدة تُظهر الأزرار وتخفيها كما كانت.
+                object : PlayerView(viewContext) {
+                    override fun dispatchTouchEvent(event: MotionEvent): Boolean {
+                        pinch.onTouchEvent(event)
+                        return super.dispatchTouchEvent(event)
+                    }
+                }.apply {
                     useController = true
                     setShowBuffering(PlayerView.SHOW_BUFFERING_NEVER)
                     controllerShowTimeoutMs = 2_500
@@ -268,7 +303,12 @@ private fun PlayerSurface(
             // الشاشة تبقى مضاءة ما دامت الصورة تتحرّك على الجوال. بدونها كان
             // الجوال يُقفل بعد مهلة السكون (أقل من دقيقة) ويبقى الصوت وحده
             // في الخلفية. عند الإيقاف أو البثّ إلى التلفاز تعود المهلة.
-            update = { it.keepScreenOn = model.isPlaying && !model.isCasting },
+            update = {
+                it.keepScreenOn = model.isPlaying && !model.isCasting
+                it.resizeMode =
+                    if (isFullscreen && model.fillVideo) AspectRatioFrameLayout.RESIZE_MODE_ZOOM
+                    else AspectRatioFrameLayout.RESIZE_MODE_FIT
+            },
             // فكّ الارتباط عند هدم الشاشة حتى لا يتمسّك المشغّل بسطح ميّت
             onRelease = { it.keepScreenOn = false; it.player = null },
             modifier = Modifier.fillMaxSize()
@@ -363,6 +403,15 @@ private fun PlayerSurface(
                         }
                     },
                     modifier = Modifier.size(38.dp)
+                )
+            }
+            if (isFullscreen) {
+                PlayerCornerButton(
+                    icon = if (model.fillVideo) KTIcons.FitScreen else KTIcons.FillScreen,
+                    label = stringResource(
+                        if (model.fillVideo) R.string.fit_video else R.string.fill_video
+                    ),
+                    onClick = { model.updateFillVideo(!model.fillVideo) }
                 )
             }
             PlayerCornerButton(

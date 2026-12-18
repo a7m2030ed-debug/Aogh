@@ -295,6 +295,57 @@ object KTIcons {
     }
 
     /** تلفاز بقاعدة — القنوات العامة. */
+    /** إطار وسهمان للخارج: تكبير الصورة حتى تغطّي الشاشة. */
+    val FillScreen: ImageVector by lazy { aspectArrows(outward = true) }
+
+    /** إطار وسهمان للداخل: الصورة كاملة بحجمها الأصلي. */
+    val FitScreen: ImageVector by lazy { aspectArrows(outward = false) }
+
+    private fun aspectArrows(outward: Boolean): ImageVector =
+        ImageVector.Builder(
+            name = if (outward) "KTFill" else "KTFit",
+            defaultWidth = 24.dp,
+            defaultHeight = 24.dp,
+            viewportWidth = 24f,
+            viewportHeight = 24f
+        ).apply {
+            // إطار الشاشة العرضي
+            path(
+                stroke = SolidColor(Color.Black),
+                strokeLineWidth = 1.8f,
+                strokeLineJoin = StrokeJoin.Round
+            ) {
+                moveTo(4.50f, 5.50f)
+                lineTo(19.50f, 5.50f)
+                arcTo(1.80f, 1.80f, 0.0f, false, true, 21.30f, 7.30f)
+                lineTo(21.30f, 16.70f)
+                arcTo(1.80f, 1.80f, 0.0f, false, true, 19.50f, 18.50f)
+                lineTo(4.50f, 18.50f)
+                arcTo(1.80f, 1.80f, 0.0f, false, true, 2.70f, 16.70f)
+                lineTo(2.70f, 7.30f)
+                arcTo(1.80f, 1.80f, 0.0f, false, true, 4.50f, 5.50f)
+                close()
+            }
+            // سهمان أفقيان: للخارج نحو الحافتين أو للداخل نحو الوسط
+            path(
+                stroke = SolidColor(Color.Black),
+                strokeLineWidth = 1.8f,
+                strokeLineCap = StrokeCap.Round,
+                strokeLineJoin = StrokeJoin.Round
+            ) {
+                if (outward) {
+                    moveTo(9.0f, 9.5f); lineTo(6.5f, 12.0f); lineTo(9.0f, 14.5f)
+                    moveTo(15.0f, 9.5f); lineTo(17.5f, 12.0f); lineTo(15.0f, 14.5f)
+                    moveTo(6.5f, 12.0f); lineTo(17.5f, 12.0f)
+                } else {
+                    moveTo(6.0f, 9.5f); lineTo(8.5f, 12.0f); lineTo(6.0f, 14.5f)
+                    moveTo(18.0f, 9.5f); lineTo(15.5f, 12.0f); lineTo(18.0f, 14.5f)
+                    moveTo(5.5f, 12.0f); lineTo(8.5f, 12.0f)
+                    moveTo(15.5f, 12.0f); lineTo(18.5f, 12.0f)
+                }
+            }
+        }.build()
+
     val Tv: ImageVector by lazy {
         ImageVector.Builder(
             name = "KTTv",
