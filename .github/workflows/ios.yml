@@ -125,10 +125,11 @@ jobs:
           echo "التُقطت: onboarding"
           xcrun simctl terminate "$UDID" com.koratime.app >/dev/null 2>&1 || true
 
-          # وشاشة البداية: تظهر نحو ثانيتين عند فتح التطبيق
+          # وشاشة البداية: تظهر نحو ثانيتين عند فتح التطبيق، فنطيلها هنا
+          # حتى لا تفوت اللقطة
           sleep 1
-          xcrun simctl launch "$UDID" com.koratime.app -general.onboarded YES
-          sleep 1
+          xcrun simctl launch "$UDID" com.koratime.app -general.onboarded YES -KTSplashSeconds 30
+          sleep 4
           xcrun simctl io "$UDID" screenshot "screenshots/splash.png"
           echo "التُقطت: splash"
           xcrun simctl terminate "$UDID" com.koratime.app >/dev/null 2>&1 || true

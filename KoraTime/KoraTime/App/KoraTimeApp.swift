@@ -41,7 +41,11 @@ struct KoraTimeApp: App {
                 }
             }
             .task {
-                try? await Task.sleep(nanoseconds: 1_700_000_000)
+                // مدة أطول لالتقاط صورة الشاشة في الفحص الآلي فقط
+                // (-KTSplashSeconds 30 عند التشغيل)، وإلا ١٫٧ ثانية.
+                let override = UserDefaults.standard.double(forKey: "KTSplashSeconds")
+                let seconds = override > 0 ? override : 1.7
+                try? await Task.sleep(nanoseconds: UInt64(seconds * 1_000_000_000))
                 withAnimation(.easeOut(duration: 0.45)) { showSplash = false }
             }
             .environment(settings)
