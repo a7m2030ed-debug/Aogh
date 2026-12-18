@@ -66,7 +66,7 @@ struct ChannelsView: View {
             } else {
                 ScreenOrientation.request(.portrait)
                 // المرة القادمة يقرّر التلقائي من جديد
-                player.fillOverride = nil
+                player.videoModeOverride = nil
                 revealControls()
             }
         }
@@ -95,9 +95,8 @@ struct ChannelsView: View {
             Color.black
             VideoSurface(
                 player: player.player,
-                fillOverride: player.fillOverride,
-                videoAspect: player.videoAspect,
-                onResolve: { player.isFilling = $0 }
+                mode: player.videoMode,
+                videoAspect: player.videoAspect
             )
 
             if player.channel == nil {
@@ -126,6 +125,16 @@ struct ChannelsView: View {
         }
         .modifier(VideoBoxShape(fill: isLandscape || isFullscreen))
         .contentShape(Rectangle())
+        // التقريب بإصبعين يكبّر خطوة والتبعيد يصغّر خطوة
+        .simultaneousGesture(
+            MagnifyGesture().onEnded { value in
+                if value.magnification > 1.08 {
+                    player.videoModeOverride = player.videoMode.zoomedIn
+                } else if value.magnification < 0.92 {
+                    player.videoModeOverride = player.videoMode.zoomedOut
+                }
+            }
+        )
         .onTapGesture {
             if showControls {
                 hideControlsWork?.cancel()
@@ -228,8 +237,8 @@ struct ChannelsView: View {
                     player.isMuted.toggle()
                     scheduleControlsHide()
                 }
-                controlButton(player.isFilling ? "rectangle.arrowtriangle.2.inward" : "rectangle.arrowtriangle.2.outward") {
-                    player.fillOverride = !player.isFilling
+                controlButton(player.videoMode == .fit ? "rectangle.arrowtriangle.2.outward" : "rectangle.arrowtriangle.2.inward") {
+                    player.videoModeOverride = player.videoMode == .fit ? .smart : .fit
                     scheduleControlsHide()
                 }
                 // عكس البثّ على التلفاز: قائمة النظام تعرض الأجهزة المتاحة.

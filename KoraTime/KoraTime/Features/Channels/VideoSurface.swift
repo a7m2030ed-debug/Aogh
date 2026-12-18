@@ -2,40 +2,99 @@ import AVFoundation
 import SwiftUI
 import UIKit
 
-/// طبقة عرض الفيديو. نستخدم AVPlayerLayer مباشرة بدل VideoPlayer
-/// حتى نتحكّم بالأزرار وبنسبة العرض بأنفسنا.
-final class PlayerLayerView: UIView {
-    override class var layerClass: AnyClass { AVPlayerLayer.self }
+/// طرق عرض الصورة. الزرّ والإصبعان ينتقلان بينها، والتلقائي smart.
+enum VideoMode {
+    /// الصورة كاملة، وأشرطة سوداء حيث لا تملأ الشاشة.
+    case fit
+    /// أكبر ما يمكن دون أن يُقصّ من أي حافة أكثر من ٥٪ (انظر VideoFit).
+    case smart
+    /// تغطية الشاشة كلها ولو قُصّت النتيجة وشعار القناة.
+    case cover
 
-    var fillOverride: Bool? { didSet { applyGravity() } }
-    var videoAspect: CGFloat? { didSet { applyGravity() } }
-    var onResolve: ((Bool) -> Void)?
-    private var reported: Bool?
+    var zoomedIn: VideoMode { self == .fit ? .smart : .cover }
+    var zoomedOut: VideoMode { self == .cover ? .smart : .fit }
+}
 
-    override func layoutSubviews() {
-        super.layoutSubviews()
-        applyGravity()
-    }
+/// التكبير الذكي: يصلح لأي آيفون أو آيباد لأنه يُحسب من مقاس الشاشة الفعلي
+/// ونسبة الصورة نفسها، لا من قائمة موديلات.
+///
+/// القنوات التلفزيونية تضع النتيجة والوقت وشعار القناة داخل ٩٠٪ الوسطى من
+/// الصورة (منطقة العناوين الآمنة في معايير البثّ)، فنكبّر الصورة لتملأ الشاشة
+/// ما أمكن، لكن لا نقصّ أكثر من ٥٪ من أي حافة.
+///
+/// القاعدة نفسها في نسخة أندرويد (VideoFit في Channels.kt).
+enum VideoFit {
+    static let safeCrop: CGFloat = 0.10
 
-    /// القرار يُتّخذ هنا لأن الطبقة تعرف مقاسها الفعلي على الشاشة، أياً كان
-    /// الجهاز واتجاهه.
-    private func applyGravity() {
-        let fill = fillOverride
-            ?? VideoFit.shouldFill(container: bounds.size, videoAspect: videoAspect ?? 16.0 / 9.0)
-        let gravity: AVLayerVideoGravity = fill ? .resizeAspectFill : .resizeAspect
-        if playerLayer.videoGravity != gravity { playerLayer.videoGravity = gravity }
-        if reported != fill {
-            reported = fill
-            let callback = onResolve
-            // لا نغيّر حالة SwiftUI أثناء تحديث الواجهة نفسه
-            DispatchQueue.main.async { callback?(fill) }
+    /// مقاس الإطار الذي تُكبَّر الصورة لتغطيه، داخل مساحة العرض.
+    static func smartFrame(container: CGSize, videoAspect: CGFloat) -> CGSize {
+        let width = container.width, height = container.height
+        guard width > 0, height > 0, videoAspect > 0 else { return container }
+        let screen = width / height
+        if screen >= videoAspect {
+            // الشاشة أعرض: القصّ من أعلى الصورة وأسفلها
+            if 1 - videoAspect / screen <= safeCrop { return container }
+            return CGSize(width: height / (1 - safeCrop) * videoAspect, height: height)
         }
+        // الشاشة أضيق: القصّ من الجانبين
+        if 1 - screen / videoAspect <= safeCrop { return container }
+        return CGSize(width: width, height: width / (1 - safeCrop) / videoAspect)
     }
+}
+
+/// طبقة الفيديو نفسها.
+private final class VideoLayerView: UIView {
+    override class var layerClass: AnyClass { AVPlayerLayer.self }
 
     var playerLayer: AVPlayerLayer {
         // نوع الطبقة مضمون من layerClass أعلاه.
         guard let layer = layer as? AVPlayerLayer else { return AVPlayerLayer() }
         return layer
+    }
+}
+
+/// مساحة عرض الفيديو. نستخدم AVPlayerLayer مباشرة بدل VideoPlayer حتى
+/// نتحكّم بالأزرار وبنسبة العرض بأنفسنا. الطبقة داخل حاوية تقصّ ما يفيض،
+/// فيصير التكبير الذكي تحديداً لإطار الطبقة داخلها.
+final class PlayerLayerView: UIView {
+    private let videoView = VideoLayerView()
+
+    var mode: VideoMode = .smart { didSet { if mode != oldValue { setNeedsLayout() } } }
+    var videoAspect: CGFloat? { didSet { if videoAspect != oldValue { setNeedsLayout() } } }
+
+    var playerLayer: AVPlayerLayer { videoView.playerLayer }
+
+    override init(frame: CGRect) {
+        super.init(frame: frame)
+        setUp()
+    }
+
+    required init?(coder: NSCoder) {
+        super.init(coder: coder)
+        setUp()
+    }
+
+    private func setUp() {
+        clipsToBounds = true
+        videoView.isUserInteractionEnabled = false
+        addSubview(videoView)
+    }
+
+    /// القرار هنا لأن الحاوية تعرف مقاسها الفعلي على الشاشة، أياً كان
+    /// الجهاز واتجاهه.
+    override func layoutSubviews() {
+        super.layoutSubviews()
+        let size = mode == .smart
+            ? VideoFit.smartFrame(container: bounds.size, videoAspect: videoAspect ?? 16.0 / 9.0)
+            : bounds.size
+        videoView.frame = CGRect(
+            x: (bounds.width - size.width) / 2,
+            y: (bounds.height - size.height) / 2,
+            width: size.width,
+            height: size.height
+        )
+        let gravity: AVLayerVideoGravity = mode == .fit ? .resizeAspect : .resizeAspectFill
+        if playerLayer.videoGravity != gravity { playerLayer.videoGravity = gravity }
     }
 }
 
@@ -58,43 +117,17 @@ enum ScreenOrientation {
     }
 }
 
-/// تغطية الشاشة أم الصورة كاملة؟ يُقرَّر من مقاس الشاشة الفعلي ونسبة البثّ
-/// نفسه، فيصلح لأي آيفون أو آيباد دون قائمة بالموديلات:
-///
-/// - الشاشة أعرض من الصورة (الآيفون العرضي 19.5:9 مع بثّ 16:9): نغطّي ما
-///   دام المقصوص من أعلى الصورة وأسفلها ٢٤٪ أو أقل.
-/// - الشاشة أضيق (الآيباد 4:3): قصّ الجانبين يُخفي أطراف الملعب، فلا نغطّي
-///   إلا إذا كان المقصوص ١٢٪ أو أقل.
-/// - بثّ قديم 4:3 على جوال طويل يحتاج قصّ ٤٠٪، فيُعرض كاملاً.
-///
-/// القاعدة نفسها في نسخة أندرويد (VideoFit في Channels.kt).
-enum VideoFit {
-    static let maxTopBottomCrop: CGFloat = 0.24
-    static let maxSideCrop: CGFloat = 0.12
-
-    static func shouldFill(container: CGSize, videoAspect: CGFloat) -> Bool {
-        guard container.width > 0, container.height > 0, videoAspect > 0 else { return false }
-        let screen = container.width / container.height
-        if screen >= videoAspect {
-            return 1 - videoAspect / screen <= maxTopBottomCrop
-        }
-        return 1 - screen / videoAspect <= maxSideCrop
-    }
-}
-
 struct VideoSurface: UIViewRepresentable {
     let player: AVPlayer
-    var fillOverride: Bool?
+    var mode: VideoMode
     var videoAspect: CGFloat?
-    var onResolve: (Bool) -> Void
 
     func makeUIView(context: Context) -> PlayerLayerView {
         let view = PlayerLayerView()
         view.backgroundColor = .black
         view.playerLayer.player = player
-        view.onResolve = onResolve
         view.videoAspect = videoAspect
-        view.fillOverride = fillOverride
+        view.mode = mode
         return view
     }
 
@@ -102,8 +135,7 @@ struct VideoSurface: UIViewRepresentable {
         if uiView.playerLayer.player !== player {
             uiView.playerLayer.player = player
         }
-        uiView.onResolve = onResolve
-        if uiView.videoAspect != videoAspect { uiView.videoAspect = videoAspect }
-        if uiView.fillOverride != fillOverride { uiView.fillOverride = fillOverride }
+        uiView.videoAspect = videoAspect
+        uiView.mode = mode
     }
 }

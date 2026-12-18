@@ -46,6 +46,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
@@ -108,7 +109,7 @@ fun ChannelsScreen(
 
     // الخروج من ملء الشاشة يعيد القرار للتلقائي في المرة القادمة
     LaunchedEffect(isFullscreen) {
-        if (!isFullscreen) model.fillOverride = null
+        if (!isFullscreen) model.videoModeOverride = null
     }
 
     // ملء الشاشة: المشغّل وحده يملأ الجهاز، بلا قائمة ولا تبويبات
@@ -255,16 +256,24 @@ private fun PlayerSurface(
     // بدل أن تبقى أزرارنا معلّقة فوق الصورة دائماً.
     var controlsVisible by remember { mutableStateOf(true) }
     var dlnaOpen by remember { mutableStateOf(false) }
-    // مقاس مساحة العرض الفعلي، ومنه ومن نسبة البثّ يُقرَّر التغطية تلقائياً
+    // مقاس مساحة العرض الفعلي، ومنه ومن نسبة البثّ يُحسب التكبير الذكي
     var surfaceSize by remember { mutableStateOf(IntSize.Zero) }
-    val autoFill = VideoFit.shouldFill(
-        surfaceSize.width, surfaceSize.height, model.videoAspect ?: (16f / 9f)
-    )
     // خارج ملء الشاشة الإطار 16:9 كالبثّ، فلا اختيار يدوي هناك
-    val fill = if (isFullscreen) model.fillOverride ?: autoFill else autoFill
-    // التقريب بإصبعين يغطّي الشاشة والتبعيد يرجع الصورة كاملة
-    val onPinch by rememberUpdatedState<(Boolean) -> Unit> { wanted ->
-        if (isFullscreen) model.fillOverride = wanted
+    val mode = if (isFullscreen) model.videoModeOverride ?: VideoMode.SMART else VideoMode.SMART
+    val density = LocalDensity.current
+    val videoModifier = if (mode == VideoMode.SMART && surfaceSize != IntSize.Zero) {
+        val (frameWidth, frameHeight) = VideoFit.smartFrame(
+            surfaceSize.width.toFloat(),
+            surfaceSize.height.toFloat(),
+            model.videoAspect ?: (16f / 9f)
+        )
+        with(density) { Modifier.size(frameWidth.toDp(), frameHeight.toDp()) }
+    } else {
+        Modifier.fillMaxSize()
+    }
+    // التقريب بإصبعين يكبّر خطوة والتبعيد يصغّر خطوة
+    val onPinch by rememberUpdatedState<(Boolean) -> Unit> { zoomIn ->
+        if (isFullscreen) model.videoModeOverride = if (zoomIn) mode.zoomedIn() else mode.zoomedOut()
     }
 
     if (dlnaOpen && current != null) {
@@ -322,12 +331,12 @@ private fun PlayerSurface(
             update = {
                 it.keepScreenOn = model.isPlaying && !model.isCasting
                 it.resizeMode =
-                    if (fill) AspectRatioFrameLayout.RESIZE_MODE_ZOOM
-                    else AspectRatioFrameLayout.RESIZE_MODE_FIT
+                    if (mode == VideoMode.FIT) AspectRatioFrameLayout.RESIZE_MODE_FIT
+                    else AspectRatioFrameLayout.RESIZE_MODE_ZOOM
             },
             // فكّ الارتباط عند هدم الشاشة حتى لا يتمسّك المشغّل بسطح ميّت
             onRelease = { it.keepScreenOn = false; it.player = null },
-            modifier = Modifier.fillMaxSize()
+            modifier = videoModifier
         )
 
         if (model.isCasting) {
@@ -423,9 +432,14 @@ private fun PlayerSurface(
             }
             if (isFullscreen) {
                 PlayerCornerButton(
-                    icon = if (fill) KTIcons.FitScreen else KTIcons.FillScreen,
-                    label = stringResource(if (fill) R.string.fit_video else R.string.fill_video),
-                    onClick = { model.fillOverride = !fill }
+                    icon = if (mode == VideoMode.FIT) KTIcons.FillScreen else KTIcons.FitScreen,
+                    label = stringResource(
+                        if (mode == VideoMode.FIT) R.string.fill_video else R.string.fit_video
+                    ),
+                    onClick = {
+                        model.videoModeOverride =
+                            if (mode == VideoMode.FIT) VideoMode.SMART else VideoMode.FIT
+                    }
                 )
             }
             PlayerCornerButton(

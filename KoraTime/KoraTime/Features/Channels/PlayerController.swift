@@ -25,15 +25,14 @@ final class PlayerController {
         didSet { player.isMuted = isMuted }
     }
 
-    /// اختيار المستخدم اليدوي: تغطية الشاشة أو الصورة كاملة. nil = تلقائي
-    /// حسب مقاس الشاشة ونسبة البثّ (انظر VideoFit). يعود تلقائياً مع كل قناة.
-    var fillOverride: Bool?
+    /// اختيار المستخدم اليدوي (زرّ أو إصبعان). nil = التكبير الذكي (انظر
+    /// VideoFit). يعود تلقائياً مع كل قناة.
+    var videoModeOverride: VideoMode?
+
+    var videoMode: VideoMode { videoModeOverride ?? .smart }
 
     /// نسبة عرض الصورة الفعلية كما يرسلها البثّ؛ nil قبل أول إطار.
     private(set) var videoAspect: CGFloat?
-
-    /// ما تعرضه الشاشة الآن فعلاً (تغطية أم كاملة) — لأيقونة الزرّ.
-    var isFilling = false
 
     /// سقف أوّلي لمعدّل البِتّ: يدفع HLS إلى اختيار نسخة خفيفة فيصل أول
     /// مقطع أسرع. يُرفع بعد أن تستقرّ الصورة فترتفع الجودة تلقائياً.
@@ -92,7 +91,7 @@ final class PlayerController {
         self.channel = channel
         errorText = nil
         isBuffering = true
-        fillOverride = nil
+        videoModeOverride = nil
 
         player.replaceCurrentItem(with: item(for: url, headers: channel.headers))
         player.isMuted = isMuted

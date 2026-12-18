@@ -116,25 +116,52 @@ enum class ChannelOrigin(val key: String) {
     }
 }
 
+/** طرق عرض الصورة. الزرّ والإصبعان ينتقلان بينها، والتلقائي SMART. */
+enum class VideoMode {
+    /** الصورة كاملة، وأشرطة سوداء حيث لا تملأ الشاشة. */
+    FIT,
+
+    /** أكبر ما يمكن دون أن يُقصّ من أي حافة أكثر من ٥٪ (انظر VideoFit). */
+    SMART,
+
+    /** تغطية الشاشة كلها ولو قُصّت النتيجة وشعار القناة. */
+    COVER;
+
+    fun zoomedIn(): VideoMode = if (this == FIT) SMART else COVER
+    fun zoomedOut(): VideoMode = if (this == COVER) SMART else FIT
+}
+
 /**
- * تغطية الشاشة أم الصورة كاملة؟ يُقرَّر من مقاس الشاشة الفعلي ونسبة البثّ
- * نفسه، فيصلح لأي جوال أو جهاز لوحي دون قائمة بالموديلات:
+ * التكبير الذكي: يصلح لأي جوال أو جهاز لوحي لأنه يُحسب من مقاس الشاشة الفعلي
+ * ونسبة الصورة نفسها، لا من قائمة موديلات.
  *
- * - الشاشة أعرض من الصورة (الجوالات العرضية 19.5:9 إلى 21:9 مع بثّ 16:9):
- *   نغطّي ما دام المقصوص من أعلى الصورة وأسفلها ٢٤٪ أو أقل.
- * - الشاشة أضيق (الأجهزة اللوحية 4:3): قصّ الجانبين يُخفي أطراف الملعب،
- *   فلا نغطّي إلا إذا كان المقصوص ١٢٪ أو أقل (شاشات 16:10).
- * - بثّ قديم 4:3 على جوال طويل يحتاج قصّ ٤٠٪، فيُعرض كاملاً.
+ * القنوات التلفزيونية تضع النتيجة والوقت وشعار القناة داخل ٩٠٪ الوسطى من
+ * الصورة (منطقة العناوين الآمنة في معايير البثّ)، فنكبّر الصورة لتملأ الشاشة
+ * ما أمكن، لكن لا نقصّ أكثر من ٥٪ من أي حافة:
+ * - جوال 20:9 مع بثّ 16:9: الصورة تكاد تملأ الشاشة، وشريطان رفيعان جداً
+ *   على الجانبين، والنتيجة والشعار ظاهران.
+ * - جهاز لوحي 16:10: يمتلئ تماماً (القصّ المطلوب ٥٪ من كل جانب).
+ * - جهاز لوحي 4:3 أو بثّ قديم 4:3: يُكبَّر بالقدر الآمن فقط.
  */
 object VideoFit {
-    private const val MAX_TOP_BOTTOM_CROP = 0.24f
-    private const val MAX_SIDE_CROP = 0.12f
+    const val SAFE_CROP = 0.10f
 
-    fun shouldFill(width: Int, height: Int, videoAspect: Float): Boolean {
-        if (width <= 0 || height <= 0 || videoAspect <= 0f) return false
-        val screen = width.toFloat() / height
-        return if (screen >= videoAspect) 1f - videoAspect / screen <= MAX_TOP_BOTTOM_CROP
-        else 1f - screen / videoAspect <= MAX_SIDE_CROP
+    /**
+     * مقاس الإطار الذي تُكبَّر الصورة لتغطيه، داخل مساحة العرض. الإطار أصغر
+     * من الشاشة في اتجاه واحد فقط حين يتجاوز القصّ المطلوب الحدّ الآمن.
+     */
+    fun smartFrame(width: Float, height: Float, videoAspect: Float): Pair<Float, Float> {
+        if (width <= 0f || height <= 0f || videoAspect <= 0f) return width to height
+        val screen = width / height
+        return if (screen >= videoAspect) {
+            // الشاشة أعرض: القصّ من أعلى الصورة وأسفلها
+            if (1f - videoAspect / screen <= SAFE_CROP) width to height
+            else (height / (1f - SAFE_CROP) * videoAspect) to height
+        } else {
+            // الشاشة أضيق: القصّ من الجانبين
+            if (1f - screen / videoAspect <= SAFE_CROP) width to height
+            else width to (width / (1f - SAFE_CROP) / videoAspect)
+        }
     }
 }
 
@@ -248,10 +275,10 @@ class ChannelsViewModel(
         private set
 
     /**
-     * اختيار المستخدم اليدوي (زرّ أو إصبعان): تغطية أو صورة كاملة. null =
-     * تلقائي حسب الشاشة والبثّ. يعود تلقائياً مع كل قناة وكل خروج من ملء الشاشة.
+     * اختيار المستخدم اليدوي (زرّ أو إصبعان). null = التكبير الذكي. يعود
+     * تلقائياً مع كل قناة وكل خروج من ملء الشاشة.
      */
-    var fillOverride by mutableStateOf<Boolean?>(null)
+    var videoModeOverride by mutableStateOf<VideoMode?>(null)
     var currentId by mutableStateOf<String?>(null)
         private set
     var isBuffering by mutableStateOf(false)
@@ -570,7 +597,7 @@ class ChannelsViewModel(
 
     fun select(channel: Channel) {
         if (currentId == channel.id && errorText == null) return
-        fillOverride = null
+        videoModeOverride = null
         currentId = channel.id
         settings.lastChannelId = channel.id
         play(channel)

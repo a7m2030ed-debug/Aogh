@@ -9,6 +9,7 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.systemBarsPadding
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.grid.GridCells
@@ -56,7 +57,15 @@ fun OnboardingScreen(settings: Settings, onDone: () -> Unit) {
         onDone()
     }
 
-    Column(modifier = Modifier.fillMaxSize().background(KT.bg).padding(horizontal = 18.dp)) {
+    // التطبيق يرسم خلف أشرطة النظام، فنبعد المحتوى عنها: بدونها كان شريط
+    // أزرار أندرويد السفلي يغطّي زرّ «التالي».
+    Column(
+        modifier = Modifier
+            .fillMaxSize()
+            .background(KT.bg)
+            .systemBarsPadding()
+            .padding(horizontal = 18.dp)
+    ) {
         Column(modifier = Modifier.padding(top = 34.dp, bottom = 14.dp)) {
             Text(
                 stringResource(if (step == 0) R.string.onb_leagues_title else R.string.onb_teams_title),
