@@ -98,7 +98,7 @@ class MainActivity : AppCompatActivity() {
                     // الجهاز أو تغيير اللغة (rememberSaveable يحفظها عبرهما).
                     var showSplash by rememberSaveable { mutableStateOf(true) }
                     LaunchedEffect(Unit) {
-                        delay(1_700)
+                        delay(1_900)
                         showSplash = false
                     }
 
@@ -121,7 +121,7 @@ class MainActivity : AppCompatActivity() {
                             }
                         }
 
-                        SplashOverlay(visible = showSplash)
+                        SplashOverlay(visible = showSplash, onSkip = { showSplash = false })
                     }
                 }
             }

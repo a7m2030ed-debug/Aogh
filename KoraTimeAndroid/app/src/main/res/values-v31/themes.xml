@@ -1,13 +1,14 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <!-- أندرويد 12+ يعرض شاشة بداية من النظام قبل التطبيق: نجعلها الكرة نفسها
-         على خلفية التطبيق، فتنتقل إلى شاشة البداية داخل التطبيق بلا قفزة. -->
+    <!-- أندرويد 12+ يعرض شاشة بداية من النظام قبل التطبيق، وفيها أيقونة
+         التطبيق ما لم نحدّد غيرها. نجعلها خلفية داكنة فقط، فتظهر صورة شاشة
+         البداية داخل التطبيق منها مباشرة بلا أيقونة تسبقها. -->
     <style name="Theme.KoraTime" parent="Theme.AppCompat.NoActionBar">
         <item name="android:windowBackground">@color/kt_background</item>
         <item name="android:statusBarColor">@color/kt_background</item>
         <item name="android:navigationBarColor">@color/kt_background</item>
         <item name="android:windowLightStatusBar">false</item>
         <item name="android:windowSplashScreenBackground">@color/kt_background</item>
-        <item name="android:windowSplashScreenAnimatedIcon">@drawable/splash_icon</item>
+        <item name="android:windowSplashScreenAnimatedIcon">@android:color/transparent</item>
     </style>
 </resources>

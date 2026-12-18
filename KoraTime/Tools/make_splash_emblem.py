@@ -10,8 +10,6 @@
 النواتج:
     الآيفون  Assets.xcassets/SplashEmblem.imageset  (230pt، بتوهّج)
     أندرويد  drawable-nodpi/splash_emblem.webp       (شاشة البداية داخل التطبيق)
-             drawable-nodpi/splash_icon.webp         (شاشة النظام في أندرويد 12+:
-                                                      الكرة داخل دائرة ثلثي الطبقة)
 
 يحتاج Pillow و numpy.
 التشغيل:  python3 KoraTime/Tools/make_splash_emblem.py
@@ -30,10 +28,8 @@ SOURCE = os.path.join(HERE, "emblem-source.png")
 ACCENT = (0, 214, 143)
 WORK = 2048          # الرسم بمقاس كبير ثم التصغير لحواف ناعمة
 
-# نسبة قطر الكرة إلى الصورة: في نسخة التوهّج يحتاج التوهّج هامشاً،
-# وفي أيقونة النظام يقصّ أندرويد دائرة قطرها ثلثا الطبقة (192 من 288dp).
+# نسبة قطر الكرة إلى الصورة: التوهّج يحتاج هامشاً حولها
 BALL_WITH_GLOW = 0.80
-BALL_SYSTEM_ICON = 0.64
 
 
 def find_ball(image):
@@ -144,8 +140,6 @@ def main():
     save_ios(with_glow)
     # 230dp على أعلى كثافة (4x)
     save_android(with_glow, "splash_emblem.webp", 920)
-    # طبقة 288dp على كثافة 3x؛ يكبّرها النظام قليلاً في الأجهزة الأعلى
-    save_android(emblem(source, WORK, BALL_SYSTEM_ICON, glow=False), "splash_icon.webp", 864)
 
 
 if __name__ == "__main__":

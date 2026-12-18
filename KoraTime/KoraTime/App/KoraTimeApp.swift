@@ -35,16 +35,16 @@ struct KoraTimeApp: App {
                     .id(settings.language)
 
                 if showSplash {
-                    SplashView()
+                    SplashView(onSkip: { withAnimation(.easeOut(duration: 0.3)) { showSplash = false } })
                         .transition(.opacity)
                         .zIndex(1)
                 }
             }
             .task {
                 // مدة أطول لالتقاط صورة الشاشة في الفحص الآلي فقط
-                // (-KTSplashSeconds 30 عند التشغيل)، وإلا ١٫٧ ثانية.
+                // (-KTSplashSeconds 30 عند التشغيل)، وإلا ١٫٩ ثانية.
                 let override = UserDefaults.standard.double(forKey: "KTSplashSeconds")
-                let seconds = override > 0 ? override : 1.7
+                let seconds = override > 0 ? override : 1.9
                 try? await Task.sleep(nanoseconds: UInt64(seconds * 1_000_000_000))
                 withAnimation(.easeOut(duration: 0.45)) { showSplash = false }
             }
@@ -138,42 +138,66 @@ private struct AppGate: View {
 }
 
 
-/// شاشة البداية: الكرة المصنوعة من صور الملاعب وتحتها اسم التطبيق.
-///
-/// الكرة في وسط الشاشة تماماً وبمقاس صورة شاشة الإطلاق نفسها
-/// (SplashEmblem في Info.plist)، فينتقل الجهاز من شاشة النظام إلى هذه بلا
-/// قفزة، ثم يظهر الاسم تحتها وتختفي الشاشة بعد لحظة. التطبيق يحمّل خلفها.
+/// شاشة البداية: صورة ملعب وجماهير ولاعبين تملأ الشاشة كلها، تقترب ببطء،
+/// وفي أسفلها الكرة الصغيرة واسم التطبيق فوق تدرّج داكن. تبقى لحظة ثم تختفي،
+/// ولمسة واحدة تتخطّاها. التطبيق يحمّل خلفها في الأثناء.
 private struct SplashView: View {
 
-    @State private var revealed = false
+    let onSkip: () -> Void
+    @State private var started = false
 
     var body: some View {
-        ZStack {
-            Color("LaunchBackground")
+        GeometryReader { proxy in
+            ZStack(alignment: .bottom) {
+                Color("LaunchBackground")
 
-            Image("SplashEmblem")
-                .resizable()
-                .frame(width: 230, height: 230)
+                // الصورة بعرض الشاشة وطولها، والزائد يُقصّ من الأطراف. تظهر
+                // بسرعة من الخلفية الداكنة وتقترب ببطء طوال ظهورها.
+                Image("SplashPhoto")
+                    .resizable()
+                    .scaledToFill()
+                    .frame(width: proxy.size.width, height: proxy.size.height)
+                    .scaleEffect(started ? 1.08 : 1)
+                    .animation(.linear(duration: 2.6), value: started)
+                    .opacity(started ? 1 : 0)
+                    .animation(.easeOut(duration: 0.35), value: started)
+                    .frame(width: proxy.size.width, height: proxy.size.height)
+                    .clipped()
 
-            VStack(spacing: 6) {
-                (Text(L.s("brand_first")).foregroundColor(KT.text)
-                    + Text(" ")
-                    + Text(L.s("brand_second")).foregroundColor(KT.accent))
-                    .font(.system(size: 36, weight: .black))
-                Text(L.s("splash_tagline"))
-                    .font(.system(size: 13))
-                    .foregroundColor(KT.textSecondary)
+                // تدرّج داكن في الأسفل حتى يُقرأ الاسم فوق أي جزء من الصورة
+                LinearGradient(
+                    stops: [
+                        .init(color: .clear, location: 0),
+                        .init(color: KT.bg.opacity(0.75), location: 0.55),
+                        .init(color: KT.bg, location: 1),
+                    ],
+                    startPoint: .top,
+                    endPoint: .bottom
+                )
+                .frame(height: proxy.size.height * 0.5)
+
+                VStack(spacing: 8) {
+                    Image("SplashEmblem")
+                        .resizable()
+                        .frame(width: 92, height: 92)
+                    (Text(L.s("brand_first")).foregroundColor(KT.text)
+                        + Text(" ")
+                        + Text(L.s("brand_second")).foregroundColor(KT.accent))
+                        .font(.system(size: 40, weight: .black))
+                    Text(L.s("splash_tagline"))
+                        .font(.system(size: 14))
+                        .foregroundColor(KT.text.opacity(0.8))
+                }
+                .padding(.bottom, proxy.safeAreaInsets.bottom + 56)
+                .offset(y: started ? 0 : 16)
+                .opacity(started ? 1 : 0)
+                .animation(.easeOut(duration: 0.6).delay(0.25), value: started)
             }
-            .offset(y: revealed ? 168 : 182)
-            .opacity(revealed ? 1 : 0)
         }
-        // التوسيط على الشاشة كلها كصورة الإطلاق، لا على المساحة الآمنة
         .ignoresSafeArea()
-        // لا تمرّ اللمسات إلى التطبيق خلفها
+        // لمسة واحدة تدخل التطبيق فوراً، ولا تمرّ اللمسات إلى ما خلفها
         .contentShape(Rectangle())
-        .onTapGesture { }
-        .onAppear {
-            withAnimation(.easeOut(duration: 0.6).delay(0.15)) { revealed = true }
-        }
+        .onTapGesture { onSkip() }
+        .onAppear { started = true }
     }
 }
