@@ -246,7 +246,8 @@ KoraTime/
 ├── Tools/
 │   ├── make_xcodeproj.py        توليد ملف المشروع
 │   ├── make_localization.py     توليد جدول النصوص من موارد أندرويد
-│   └── make_appicon.py          توليد أيقونة التطبيق
+│   ├── logo-source.png          صورة الشعار الأصلية
+│   └── make_icons_from_logo.py  توليد أيقونات الآيفون والأندرويد منها
 └── project.yml                  بديل XcodeGen (اختياري)
 ```
 

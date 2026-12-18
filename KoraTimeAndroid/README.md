@@ -109,8 +109,7 @@ KoraTimeAndroid/
 │   │   └── settings/             شاشة الإعدادات
 │   ├── assets/                   channels.json + ar-names.json (تُنسخ من مشروع الآيفون)
 │   └── res/                      الأيقونة التكيّفية والسمة
-└── tools/make_icons.py           توليد الأيقونة من هندسة الشعار المشتركة
 ```
 
-الأيقونة مولّدة من **نفس** هندسة شعار الآيفون عبر
-[`KoraTime/Tools/logo_render.py`](../KoraTime/Tools/logo_render.py).
+الأيقونة مولّدة من صورة الشعار نفسها المستعملة في الآيفون عبر
+[`KoraTime/Tools/make_icons_from_logo.py`](../KoraTime/Tools/make_icons_from_logo.py).
