@@ -226,4 +226,7 @@
     <string name="onb_leagues_sub">We will order your fixtures and gather their news.</string>
     <string name="onb_teams_sub">Your teams\' news comes first, and their matches head the table.</string>
     <string name="onb_no_teams">The leagues you picked have no team list here. You can continue.</string>
+    <string name="brand_first">Kora</string>
+    <string name="brand_second">Time</string>
+    <string name="splash_tagline">Follow • Enjoy • Right on time</string>
 </resources>

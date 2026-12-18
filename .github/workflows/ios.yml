@@ -125,6 +125,14 @@ jobs:
           echo "التُقطت: onboarding"
           xcrun simctl terminate "$UDID" com.koratime.app >/dev/null 2>&1 || true
 
+          # وشاشة البداية: تظهر نحو ثانيتين عند فتح التطبيق
+          sleep 1
+          xcrun simctl launch "$UDID" com.koratime.app -general.onboarded YES
+          sleep 1
+          xcrun simctl io "$UDID" screenshot "screenshots/splash.png"
+          echo "التُقطت: splash"
+          xcrun simctl terminate "$UDID" com.koratime.app >/dev/null 2>&1 || true
+
           # لقطات متطابقة تعني أن الأربع كلها لشاشة واحدة — وهو ما حدث فعلاً
           # قبل تخطّي شاشة أول تشغيل. نكشفه هنا بدل أن يمرّ إلى الدليل.
           UNIQUE=$(shasum -a 256 screenshots/matches.png screenshots/channels.png \

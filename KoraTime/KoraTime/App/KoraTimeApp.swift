@@ -11,6 +11,8 @@ struct KoraTimeApp: App {
     @State private var newsStore: NewsStore
     @State private var player: PlayerController
     @State private var updates: UpdateChecker
+    /// شاشة البداية مرة واحدة لكل فتح للتطبيق.
+    @State private var showSplash = true
 
     init() {
         let settings = AppSettings()
@@ -26,22 +28,34 @@ struct KoraTimeApp: App {
 
     var body: some Scene {
         WindowGroup {
-            AppGate()
-                .environment(settings)
-                .environment(router)
-                .environment(matchesStore)
-                .environment(channelsStore)
-                .environment(newsStore)
-                .environment(player)
-                .environment(updates)
-                // الاتجاه يتبع اللغة: يمين‑يسار للعربية ويسار‑يمين للإنجليزية
-                .environment(\.layoutDirection, settings.language.isRTL ? .rightToLeft : .leftToRight)
-                .environment(\.locale, KTDate.locale)
-                // تبديل اللغة يعيد بناء الشجرة كاملة، كما يفعل أندرويد
-                // بإعادة إنشاء النشاط — وإلا بقيت شاشات بنصّ اللغة السابقة.
-                .id(settings.language)
-                .preferredColorScheme(.dark)
-                .tint(KT.accent)
+            ZStack {
+                AppGate()
+                    // تبديل اللغة يعيد بناء الشجرة كاملة، كما يفعل أندرويد
+                    // بإعادة إنشاء النشاط — وإلا بقيت شاشات بنصّ اللغة السابقة.
+                    .id(settings.language)
+
+                if showSplash {
+                    SplashView()
+                        .transition(.opacity)
+                        .zIndex(1)
+                }
+            }
+            .task {
+                try? await Task.sleep(nanoseconds: 1_700_000_000)
+                withAnimation(.easeOut(duration: 0.45)) { showSplash = false }
+            }
+            .environment(settings)
+            .environment(router)
+            .environment(matchesStore)
+            .environment(channelsStore)
+            .environment(newsStore)
+            .environment(player)
+            .environment(updates)
+            // الاتجاه يتبع اللغة: يمين‑يسار للعربية ويسار‑يمين للإنجليزية
+            .environment(\.layoutDirection, settings.language.isRTL ? .rightToLeft : .leftToRight)
+            .environment(\.locale, KTDate.locale)
+            .preferredColorScheme(.dark)
+            .tint(KT.accent)
         }
     }
 
@@ -116,5 +130,46 @@ private struct AppGate: View {
 
     private func openStore() {
         if let url = updates.storeURL { openURL(url) }
+    }
+}
+
+
+/// شاشة البداية: الكرة المصنوعة من صور الملاعب وتحتها اسم التطبيق.
+///
+/// الكرة في وسط الشاشة تماماً وبمقاس صورة شاشة الإطلاق نفسها
+/// (SplashEmblem في Info.plist)، فينتقل الجهاز من شاشة النظام إلى هذه بلا
+/// قفزة، ثم يظهر الاسم تحتها وتختفي الشاشة بعد لحظة. التطبيق يحمّل خلفها.
+private struct SplashView: View {
+
+    @State private var revealed = false
+
+    var body: some View {
+        ZStack {
+            Color("LaunchBackground")
+
+            Image("SplashEmblem")
+                .resizable()
+                .frame(width: 230, height: 230)
+
+            VStack(spacing: 6) {
+                (Text(L.s("brand_first")).foregroundColor(KT.text)
+                    + Text(" ")
+                    + Text(L.s("brand_second")).foregroundColor(KT.accent))
+                    .font(.system(size: 36, weight: .black))
+                Text(L.s("splash_tagline"))
+                    .font(.system(size: 13))
+                    .foregroundColor(KT.textSecondary)
+            }
+            .offset(y: revealed ? 168 : 182)
+            .opacity(revealed ? 1 : 0)
+        }
+        // التوسيط على الشاشة كلها كصورة الإطلاق، لا على المساحة الآمنة
+        .ignoresSafeArea()
+        // لا تمرّ اللمسات إلى التطبيق خلفها
+        .contentShape(Rectangle())
+        .onTapGesture { }
+        .onAppear {
+            withAnimation(.easeOut(duration: 0.6).delay(0.15)) { revealed = true }
+        }
     }
 }

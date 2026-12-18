@@ -222,4 +222,7 @@
     <string name="onb_leagues_sub">نرتّب لك جدول المباريات ونجمع أخبارها.</string>
     <string name="onb_teams_sub">تظهر أخبار فرقك أولاً، ومبارياتها في صدر الجدول.</string>
     <string name="onb_no_teams">الدوريات التي اخترتها بلا قائمة فرق هنا. تقدر تكمل.</string>
+    <string name="brand_first">كورة</string>
+    <string name="brand_second">تايم</string>
+    <string name="splash_tagline">تابع • استمتع • في الوقت المناسب</string>
 </resources>

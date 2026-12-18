@@ -26,6 +26,7 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.saveable.rememberSaveableStateHolder
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
@@ -59,9 +60,11 @@ import com.koratime.ui.KT
 import com.koratime.ui.KTBackground
 import com.koratime.ui.KTIcons
 import com.koratime.ui.KoraTimeTheme
+import com.koratime.ui.SplashOverlay
 import com.koratime.ui.UpdateBanner
 import com.koratime.ui.UpdateRequiredScreen
 import com.koratime.ui.openUrl
+import kotlinx.coroutines.delay
 
 // AppCompatActivity لا ComponentActivity: زرّ البثّ إلى الشاشات يعرض
 // قائمة الأجهزة عبر FragmentManager، وسمة AppCompat شرط لتنسيقه.
@@ -85,22 +88,34 @@ class MainActivity : AppCompatActivity() {
                     if (LangManager.current(settings) == Lang.AR) LayoutDirection.Rtl
                     else LayoutDirection.Ltr
                 CompositionLocalProvider(LocalLayoutDirection provides direction) {
-                    // أول تشغيل: تفضيلات الدوريات والفرق قبل دخول التطبيق
-                    var onboarded by remember { mutableStateOf(settings.onboarded) }
-                    // النماذج تعيش مع النشاط لا مع الشجرة، فتغيير التفضيلات
-                    // لا يُلاحظ إلا إذا أبلغناها. العدّاد هو الإشارة.
-                    var favoritesVersion by remember { mutableStateOf(0) }
-                    if (onboarded) {
-                        RootScreen(
-                            settings = settings,
-                            favoritesVersion = favoritesVersion,
-                            onEditFavorites = { onboarded = false }
-                        )
-                    } else {
-                        OnboardingScreen(settings) {
-                            favoritesVersion += 1
-                            onboarded = true
+                    // شاشة البداية مرة واحدة لكل فتح للتطبيق، لا عند تدوير
+                    // الجهاز أو تغيير اللغة (rememberSaveable يحفظها عبرهما).
+                    var showSplash by rememberSaveable { mutableStateOf(true) }
+                    LaunchedEffect(Unit) {
+                        delay(1_700)
+                        showSplash = false
+                    }
+
+                    Box(modifier = Modifier.fillMaxSize()) {
+                        // أول تشغيل: تفضيلات الدوريات والفرق قبل دخول التطبيق
+                        var onboarded by remember { mutableStateOf(settings.onboarded) }
+                        // النماذج تعيش مع النشاط لا مع الشجرة، فتغيير التفضيلات
+                        // لا يُلاحظ إلا إذا أبلغناها. العدّاد هو الإشارة.
+                        var favoritesVersion by remember { mutableStateOf(0) }
+                        if (onboarded) {
+                            RootScreen(
+                                settings = settings,
+                                favoritesVersion = favoritesVersion,
+                                onEditFavorites = { onboarded = false }
+                            )
+                        } else {
+                            OnboardingScreen(settings) {
+                                favoritesVersion += 1
+                                onboarded = true
+                            }
                         }
+
+                        SplashOverlay(visible = showSplash)
                     }
                 }
             }
