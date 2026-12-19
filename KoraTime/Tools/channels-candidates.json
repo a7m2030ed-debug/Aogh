@@ -1,0 +1,48 @@
+[
+  {
+    "name": "الجزيرة",
+    "group": "أخبار عربية",
+    "category": "news",
+    "region": "arab",
+    "url": "https://live-hls-web-aja.getaj.net/AJA/index.m3u8"
+  },
+  {
+    "name": "الجزيرة مباشر",
+    "group": "أخبار عربية",
+    "category": "news",
+    "region": "arab",
+    "url": "https://live-hls-web-ajm.getaj.net/AJM/index.m3u8"
+  },
+  {
+    "name": "تجربة البث HD",
+    "group": "تجريبي",
+    "category": "general",
+    "url": "https://devstreaming-cdn.apple.com/videos/streaming/examples/img_bipbop_adv_example_ts/master.m3u8",
+    "note": "بث اختباري عام من Apple — للتأكّد أنّ المشغّل يعمل عندك.",
+    "isDemo": true
+  },
+  {
+    "name": "تجربة البث SD",
+    "group": "تجريبي",
+    "category": "general",
+    "url": "https://devstreaming-cdn.apple.com/videos/streaming/examples/bipbop_16x9/bipbop_16x9_variant.m3u8",
+    "note": "بث اختباري عام من Apple بجودة أقل.",
+    "isDemo": true
+  },
+  {
+    "name": "تجربة تعدّد الجودات",
+    "group": "تجريبي",
+    "category": "general",
+    "url": "https://test-streams.mux.dev/x36xhzz/x36xhzz.m3u8",
+    "note": "بث اختباري عام من Mux فيه أكثر من جودة.",
+    "isDemo": true
+  },
+  {
+    "name": "تجربة فيلم Sintel",
+    "group": "تجريبي",
+    "category": "general",
+    "url": "https://bitdash-a.akamaihd.net/content/sintel/hls/playlist.m3u8",
+    "note": "بث اختباري عام من Bitmovin.",
+    "isDemo": true
+  }
+]
