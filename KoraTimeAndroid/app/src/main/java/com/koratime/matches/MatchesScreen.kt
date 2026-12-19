@@ -85,6 +85,7 @@ fun MatchesScreen(
         )
 
         val sections = model.sections
+        val hidden = model.hiddenCount
         when {
             model.isLoading && sections.isEmpty() -> Box(
                 modifier = Modifier.fillMaxWidth().padding(vertical = 48.dp),
@@ -98,6 +99,14 @@ fun MatchesScreen(
                 message = model.errorMessage,
                 actionLabel = stringResource(R.string.retry),
                 onAction = { model.refresh() }
+            )
+
+            // اليوم فيه مباريات لكن ليست في بطولات المستخدم
+            sections.isEmpty() && hidden > 0 -> KTMessage(
+                title = stringResource(R.string.no_matches_mine),
+                message = stringResource(R.string.hidden_matches_hint, hidden),
+                actionLabel = stringResource(R.string.show_all_matches),
+                onAction = { model.showAllLeagues = true }
             )
 
             sections.isEmpty() -> KTMessage(
@@ -121,6 +130,26 @@ fun MatchesScreen(
                             onClick = { onOpenMatch(match) }
                         )
                     }
+                }
+                // بقية مباريات اليوم على بُعد لمسة، والعودة إلى بطولات
+                // المستخدم كذلك. التعديل الدائم من الإعدادات.
+                val showingAll = model.showAllLeagues && model.hasLeagueChoice && model.query.isBlank()
+                if (hidden > 0 || showingAll) item(key = "league-toggle") {
+                    Text(
+                        if (hidden > 0) stringResource(R.string.show_all_matches_count, hidden)
+                        else stringResource(R.string.show_my_leagues),
+                        fontSize = 13.sp,
+                        fontWeight = FontWeight.Bold,
+                        color = KT.accent,
+                        textAlign = TextAlign.Center,
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .clip(RoundedCornerShape(14.dp))
+                            .background(KT.card)
+                            .border(1.dp, KT.hairline, RoundedCornerShape(14.dp))
+                            .clickable { model.showAllLeagues = !model.showAllLeagues }
+                            .padding(vertical = 12.dp)
+                    )
                 }
                 item {
                     Text(

@@ -144,6 +144,11 @@ final class AppSettings {
     var favoriteTeams: [String] {
         didSet { store.set(favoriteTeams, forKey: Keys.favoriteTeams) }
     }
+    /// البطولات التي تظهر مبارياتها في الجدول (معرّفات MatchLeagues).
+    /// الفارغة تعني كل البطولات، وهو الحال قبل أن يختار المستخدم.
+    var matchLeagues: [String] {
+        didSet { store.set(matchLeagues, forKey: Keys.matchLeagues) }
+    }
     /// مفتاح API-Football: المصدر الوحيد المجاني الذي يغطّي روشن والكبرى.
     var apiFootballKey: String {
         didSet { store.set(apiFootballKey, forKey: Keys.apiFootballKey) }
@@ -170,6 +175,7 @@ final class AppSettings {
         static let onboarded = "general.onboarded"
         static let favoriteLeagues = "general.favoriteLeagues"
         static let favoriteTeams = "general.favoriteTeams"
+        static let matchLeagues = "general.matchLeagues"
         static let apiFootballKey = "matches.apifootball.key"
     }
 
@@ -196,6 +202,7 @@ final class AppSettings {
         onboarded = store.bool(forKey: Keys.onboarded)
         favoriteLeagues = store.stringArray(forKey: Keys.favoriteLeagues) ?? []
         favoriteTeams = store.stringArray(forKey: Keys.favoriteTeams) ?? []
+        matchLeagues = store.stringArray(forKey: Keys.matchLeagues) ?? []
         apiFootballKey = store.string(forKey: Keys.apiFootballKey) ?? ""
     }
 

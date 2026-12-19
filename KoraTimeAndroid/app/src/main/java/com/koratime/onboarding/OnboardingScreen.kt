@@ -34,27 +34,62 @@ import androidx.compose.ui.unit.sp
 import androidx.compose.ui.res.stringResource
 import com.koratime.core.Catalog
 import com.koratime.core.LangManager
+import com.koratime.core.MatchLeagues
 import com.koratime.core.Settings
 import com.koratime.R
 import com.koratime.ui.KT
 
 /**
  * أول تشغيل: يختار المستخدم دورياته ثم فرقه، فتُرتَّب المباريات وتُبنى
- * الأخبار عليها. الخطوتان تخطّيهما ممكن — من رفض الاختيار يحصل على
- * الترتيب الافتراضي لا على شاشة فارغة.
+ * الأخبار عليها، ثم البطولات التي تظهر مبارياتها ونتائجها في الجدول.
+ * الخطوات كلها تخطّيها ممكن — من رفض الاختيار يحصل على الترتيب الافتراضي
+ * وكل المباريات، لا على شاشة فارغة.
+ *
+ * [matchesOnly] يفتح الخطوة الأخيرة وحدها، من الإعدادات.
  */
 @Composable
-fun OnboardingScreen(settings: Settings, onDone: () -> Unit) {
+fun OnboardingScreen(settings: Settings, matchesOnly: Boolean = false, onDone: () -> Unit) {
     val lang = LangManager.current(settings)
-    var step by remember { mutableStateOf(0) }
+    var step by remember { mutableStateOf(if (matchesOnly) 2 else 0) }
     val leagues = remember { settings.favoriteLeagues.toMutableStateList() }
     val teams = remember { settings.favoriteTeams.toMutableStateList() }
+    val shown = remember { settings.matchLeagues.toMutableStateList() }
+    // أول مرة: نقترح دوريات الخطوة الأولى، ويبقى للمستخدم أن يزيد أو يُنقص
+    var suggested by remember { mutableStateOf(shown.isNotEmpty()) }
 
     fun finish() {
-        settings.favoriteLeagues = leagues.toList()
-        settings.favoriteTeams = teams.toList()
+        if (!matchesOnly) {
+            settings.favoriteLeagues = leagues.toList()
+            settings.favoriteTeams = teams.toList()
+        }
+        settings.matchLeagues = shown.toList()
         settings.onboarded = true
         onDone()
+    }
+
+    fun next() {
+        when (step) {
+            0 -> step = 1
+            1 -> {
+                if (!suggested) {
+                    shown.addAll(MatchLeagues.suggested(leagues).filter { it !in shown })
+                    suggested = true
+                }
+                step = 2
+            }
+            else -> finish()
+        }
+    }
+
+    val title = when (step) {
+        0 -> R.string.onb_leagues_title
+        1 -> R.string.onb_teams_title
+        else -> R.string.onb_match_leagues_title
+    }
+    val subtitle = when (step) {
+        0 -> R.string.onb_leagues_sub
+        1 -> R.string.onb_teams_sub
+        else -> R.string.onb_match_leagues_sub
     }
 
     // التطبيق يرسم خلف أشرطة النظام، فنبعد المحتوى عنها: بدونها كان شريط
@@ -68,13 +103,13 @@ fun OnboardingScreen(settings: Settings, onDone: () -> Unit) {
     ) {
         Column(modifier = Modifier.padding(top = 34.dp, bottom = 14.dp)) {
             Text(
-                stringResource(if (step == 0) R.string.onb_leagues_title else R.string.onb_teams_title),
+                stringResource(title),
                 fontSize = 22.sp,
                 fontWeight = FontWeight.ExtraBold,
                 color = KT.text
             )
             Text(
-                stringResource(if (step == 0) R.string.onb_leagues_sub else R.string.onb_teams_sub),
+                stringResource(subtitle),
                 fontSize = 13.sp,
                 color = KT.textSecondary,
                 modifier = Modifier.padding(top = 6.dp)
@@ -95,6 +130,12 @@ fun OnboardingScreen(settings: Settings, onDone: () -> Unit) {
                             leagues.add(id)
                         }
                     }
+                )
+            } else if (step == 2) {
+                ChipGrid(
+                    labels = MatchLeagues.all.map { it.id to it.name(lang) },
+                    selected = shown,
+                    onToggle = { id -> if (shown.contains(id)) shown.remove(id) else shown.add(id) }
                 )
             } else {
                 val available = Catalog.teamsFor(leagues)
@@ -121,22 +162,29 @@ fun OnboardingScreen(settings: Settings, onDone: () -> Unit) {
             modifier = Modifier.fillMaxWidth().padding(vertical = 16.dp),
             verticalAlignment = Alignment.CenterVertically
         ) {
+            // من الإعدادات «إلغاء» يرجع بلا حفظ؛ في أول تشغيل «تخطّي» يحفظ ما اختير
             Text(
-                stringResource(R.string.skip),
+                stringResource(if (matchesOnly) R.string.cancel else R.string.skip),
                 fontSize = 14.sp,
                 color = KT.textFaint,
-                modifier = Modifier.clickable { finish() }.padding(10.dp)
+                modifier = Modifier.clickable { if (matchesOnly) onDone() else finish() }.padding(10.dp)
             )
             Box(modifier = Modifier.weight(1f))
             Text(
-                stringResource(if (step == 0) R.string.next else R.string.start),
+                stringResource(
+                    when {
+                        matchesOnly -> R.string.save
+                        step < 2 -> R.string.next
+                        else -> R.string.start
+                    }
+                ),
                 fontSize = 15.sp,
                 fontWeight = FontWeight.Bold,
                 color = KT.bg,
                 modifier = Modifier
                     .clip(RoundedCornerShape(14.dp))
                     .background(KT.accent)
-                    .clickable { if (step == 0) step = 1 else finish() }
+                    .clickable { next() }
                     .padding(horizontal = 30.dp, vertical = 11.dp)
             )
         }

@@ -1,16 +1,44 @@
 import SwiftUI
 
 /// أول تشغيل: يختار المستخدم دورياته ثم فرقه، فتُرتَّب المباريات وتُبنى
-/// الأخبار عليها. الخطوتان تخطّيهما ممكن — من رفض الاختيار يحصل على
-/// الترتيب الافتراضي لا على شاشة فارغة.
+/// الأخبار عليها، ثم البطولات التي تظهر مبارياتها ونتائجها في الجدول.
+/// الخطوات كلها تخطّيها ممكن — من رفض الاختيار يحصل على الترتيب الافتراضي
+/// وكل المباريات، لا على شاشة فارغة.
+///
+/// `matchesOnly` يفتح الخطوة الأخيرة وحدها، من الإعدادات.
 struct OnboardingView: View {
 
     @Bindable var settings: AppSettings
+    var matchesOnly: Bool = false
     var onDone: () -> Void
 
     @State private var step = 0
     @State private var leagues: [String] = []
     @State private var teams: [String] = []
+    @State private var shown: [String] = []
+    /// أول مرة نقترح دوريات الخطوة الأولى، ويبقى للمستخدم أن يزيد أو يُنقص.
+    @State private var suggested = false
+
+    private var titleKey: String {
+        switch step {
+        case 0: return "onb_leagues_title"
+        case 1: return "onb_teams_title"
+        default: return "onb_match_leagues_title"
+        }
+    }
+
+    private var subtitleKey: String {
+        switch step {
+        case 0: return "onb_leagues_sub"
+        case 1: return "onb_teams_sub"
+        default: return "onb_match_leagues_sub"
+        }
+    }
+
+    private var primaryKey: String {
+        if matchesOnly { return "save" }
+        return step < 2 ? "next" : "start"
+    }
 
     private var lang: Lang { settings.language }
 
@@ -19,10 +47,10 @@ struct OnboardingView: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 0) {
             VStack(alignment: .leading, spacing: 6) {
-                Text(L.s(step == 0 ? "onb_leagues_title" : "onb_teams_title"))
+                Text(L.s(titleKey))
                     .font(.system(size: 24, weight: .heavy))
                     .foregroundStyle(KT.text)
-                Text(L.s(step == 0 ? "onb_leagues_sub" : "onb_teams_sub"))
+                Text(L.s(subtitleKey))
                     .font(.system(size: 13))
                     .foregroundStyle(KT.textSecondary)
             }
@@ -36,6 +64,15 @@ struct OnboardingView: View {
                             chip(label: league.name(lang),
                                  isOn: leagues.contains(league.id)) {
                                 toggleLeague(league)
+                            }
+                        }
+                    }
+                } else if step == 2 {
+                    LazyVGrid(columns: columns, spacing: 8) {
+                        ForEach(MatchLeagues.all) { league in
+                            chip(label: league.name(lang),
+                                 isOn: shown.contains(league.id)) {
+                                toggle(&shown, league.id)
                             }
                         }
                     }
@@ -61,13 +98,14 @@ struct OnboardingView: View {
             }
 
             HStack {
-                Button(L.s("skip")) { finish() }
+                // من الإعدادات «إلغاء» يرجع بلا حفظ؛ في أول تشغيل «تخطّي» يحفظ ما اختير
+                Button(L.s(matchesOnly ? "cancel" : "skip")) {
+                    if matchesOnly { onDone() } else { finish() }
+                }
                     .font(.system(size: 14))
                     .foregroundStyle(KT.textFaint)
                 Spacer()
-                Button(L.s(step == 0 ? "next" : "start")) {
-                    if step == 0 { step = 1 } else { finish() }
-                }
+                Button(L.s(primaryKey)) { next() }
                 .font(.system(size: 15, weight: .bold))
                 .foregroundStyle(KT.bg)
                 .padding(.horizontal, 30)
@@ -82,6 +120,9 @@ struct OnboardingView: View {
         .onAppear {
             leagues = settings.favoriteLeagues
             teams = settings.favoriteTeams
+            shown = settings.matchLeagues
+            suggested = !shown.isEmpty
+            if matchesOnly { step = 2 }
         }
     }
 
@@ -124,10 +165,28 @@ struct OnboardingView: View {
         }
     }
 
+    private func next() {
+        switch step {
+        case 0:
+            step = 1
+        case 1:
+            if !suggested {
+                shown.append(contentsOf: MatchLeagues.suggested(leagues).filter { !shown.contains($0) })
+                suggested = true
+            }
+            step = 2
+        default:
+            finish()
+        }
+    }
+
     private func finish() {
-        settings.favoriteLeagues = leagues
-        settings.favoriteTeams = teams
-        settings.rebuildFeedsFromFavorites()
+        if !matchesOnly {
+            settings.favoriteLeagues = leagues
+            settings.favoriteTeams = teams
+            settings.rebuildFeedsFromFavorites()
+        }
+        settings.matchLeagues = shown
         settings.onboarded = true
         onDone()
     }

@@ -347,6 +347,15 @@ class Settings(context: Context) {
             ?.split("|")?.filter { it.isNotBlank() }.orEmpty()
         set(value) = prefs.edit().putString("favTeams", value.joinToString("|")).apply()
 
+    /**
+     * البطولات التي تظهر مبارياتها في الجدول (معرّفات MatchLeagues).
+     * الفارغة تعني كل البطولات، وهو الحال قبل أن يختار المستخدم.
+     */
+    var matchLeagues: List<String>
+        get() = prefs.getString("matchLeagues", null)
+            ?.split(",")?.filter { it.isNotBlank() }.orEmpty()
+        set(value) = prefs.edit().putString("matchLeagues", value.joinToString(",")).apply()
+
     /** روابط قوائم M3U/JSON التي يضيفها المستخدم. */
     var playlists: List<String>
         get() = prefs.getStringSet("playlists", emptySet())?.sorted().orEmpty()

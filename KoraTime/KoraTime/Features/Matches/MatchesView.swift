@@ -147,7 +147,16 @@ struct MatchesView: View {
                         .foregroundStyle(KT.accent)
                     }
                 } else if store.sections.isEmpty {
-                    if store.liveOnly {
+                    if store.hiddenCount > 0 {
+                        // اليوم فيه مباريات لكن ليست في بطولات المستخدم
+                        KTEmptyState(
+                            icon: "line.3.horizontal.decrease.circle",
+                            title: L.s("no_matches_mine"),
+                            message: L.s("hidden_matches_hint", store.hiddenCount),
+                            actionTitle: L.s("show_all_matches"),
+                            action: { store.showAllLeagues = true }
+                        )
+                    } else if store.liveOnly {
                         KTEmptyState(
                             icon: "dot.radiowaves.left.and.right",
                             title: L.s("no_live_matches"),
@@ -178,6 +187,30 @@ struct MatchesView: View {
                                 .buttonStyle(.plain)
                             }
                         }
+                        .padding(.horizontal, 16)
+                    }
+
+                    // بقية مباريات اليوم على بُعد لمسة، والعودة إلى بطولات
+                    // المستخدم كذلك. التعديل الدائم من الإعدادات.
+                    let hidden = store.hiddenCount
+                    let showingAll = store.showAllLeagues && store.hasLeagueChoice
+                        && store.query.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
+                    if hidden > 0 || showingAll {
+                        Button {
+                            store.showAllLeagues.toggle()
+                        } label: {
+                            Text(hidden > 0 ? L.s("show_all_matches_count", hidden) : L.s("show_my_leagues"))
+                                .font(.system(size: 13, weight: .bold))
+                                .foregroundStyle(KT.accent)
+                                .frame(maxWidth: .infinity)
+                                .padding(.vertical, 12)
+                                .background(KT.card, in: RoundedRectangle(cornerRadius: 14, style: .continuous))
+                                .overlay(
+                                    RoundedRectangle(cornerRadius: 14, style: .continuous)
+                                        .stroke(KT.hairline, lineWidth: 1)
+                                )
+                        }
+                        .buttonStyle(.plain)
                         .padding(.horizontal, 16)
                     }
 

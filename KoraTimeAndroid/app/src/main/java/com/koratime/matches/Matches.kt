@@ -13,6 +13,7 @@ import com.koratime.core.Catalog
 import com.koratime.core.FavoriteTeams
 import com.koratime.core.Http
 import com.koratime.core.KTDate
+import com.koratime.core.MatchLeagueFilter
 import com.koratime.core.Settings
 import com.koratime.core.ktJson
 import java.util.Date
@@ -299,6 +300,44 @@ class MatchesViewModel(private val settings: Settings) : ViewModel() {
         return favorites.leagues.size + 1
     }
 
+    /** «اعرض كل المباريات» مؤقتاً، متجاوزاً البطولات المختارة. */
+    var showAllLeagues by mutableStateOf(false)
+
+    /** هل اختار المستخدم بطولات بعينها؟ لا شيء يعني كل البطولات. */
+    val hasLeagueChoice: Boolean
+        get() = settings.matchLeagues.isNotEmpty()
+
+    /** هل الجدول يُظهر بطولات المستخدم فقط الآن؟ البحث يتجاوز الاختيار. */
+    val isLeagueFiltered: Boolean
+        get() = hasLeagueChoice && !showAllLeagues && query.isBlank()
+
+    /** مباريات اليوم التي أخفاها اختيار البطولات، لزرّ «اعرض الكل». */
+    val hiddenCount: Int
+        get() = if (!isLeagueFiltered) 0 else {
+            val (shown, candidates) = filteredDay()
+            candidates.size - shown.size
+        }
+
+    /**
+     * مباريات اليوم بعد المباشر والبحث (candidates)، ثم بعد البطولات
+     * المختارة (shown). مباراة فريق المستخدم تظهر دائماً ولو كانت في
+     * بطولة لم يخترها: من يشجّع النصر يريد مباراته في آسيا.
+     */
+    private fun filteredDay(): Pair<List<Match>, List<Match>> {
+        val arabic = settings.arabicNames
+        val candidates = dayMatches.filter {
+            (!liveOnly || it.isLive) && it.matches(query, arabic)
+        }
+        if (!isLeagueFiltered) return candidates to candidates
+        val leagues = MatchLeagueFilter(settings.matchLeagues)
+        val favorites = FavoriteTeams(settings.favoriteTeams)
+        val shown = candidates.filter {
+            leagues.shows(it.competition) ||
+                favorites.isFavorite(it.homeName) || favorites.isFavorite(it.awayName)
+        }
+        return shown to candidates
+    }
+
     val sections: List<MatchSection>
         get() {
             val arabic = settings.arabicNames
@@ -306,9 +345,7 @@ class MatchesViewModel(private val settings: Settings) : ViewModel() {
             fun isFavorite(match: Match) =
                 favorites.isFavorite(match.homeName) || favorites.isFavorite(match.awayName)
 
-            val visible = dayMatches.filter {
-                (!liveOnly || it.isLive) && it.matches(query, arabic)
-            }
+            val visible = filteredDay().first
             return visible
                 .groupBy { it.competitionTitle(arabic) }
                 .map { (title, items) ->
@@ -430,6 +467,7 @@ class MatchesViewModel(private val settings: Settings) : ViewModel() {
 
     fun invalidate() {
         cache.clear()
+        showAllLeagues = false
         load(force = true)
     }
 }

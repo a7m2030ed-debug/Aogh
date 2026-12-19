@@ -37,7 +37,7 @@ import com.koratime.ui.SectionTitle
 @Composable
 fun SettingsScreen(
     settings: Settings,
-    onEditFavorites: () -> Unit,
+    onEditFavorites: (matchesOnly: Boolean) -> Unit,
     onChannelsChanged: () -> Unit,
     onNewsChanged: () -> Unit,
     onMatchesChanged: () -> Unit
@@ -103,8 +103,27 @@ fun SettingsScreen(
                     fontSize = 13.sp,
                     fontWeight = FontWeight.Bold,
                     color = KT.accent,
-                    modifier = Modifier.clickable { onEditFavorites() }
+                    modifier = Modifier.clickable { onEditFavorites(false) }
                 )
+                // البطولات التي تظهر في جدول المباريات، وعددها الآن
+                val chosen = settings.matchLeagues.size
+                Column(
+                    verticalArrangement = Arrangement.spacedBy(2.dp),
+                    modifier = Modifier.clickable { onEditFavorites(true) }
+                ) {
+                    Text(
+                        stringResource(R.string.edit_match_leagues),
+                        fontSize = 13.sp,
+                        fontWeight = FontWeight.Bold,
+                        color = KT.accent
+                    )
+                    Text(
+                        if (chosen == 0) stringResource(R.string.match_leagues_all)
+                        else stringResource(R.string.match_leagues_count, chosen),
+                        fontSize = 11.sp,
+                        color = KT.textFaint
+                    )
+                }
             }
         }
 

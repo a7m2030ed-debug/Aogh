@@ -119,14 +119,19 @@ class MainActivity : AppCompatActivity() {
                         // النماذج تعيش مع النشاط لا مع الشجرة، فتغيير التفضيلات
                         // لا يُلاحظ إلا إذا أبلغناها. العدّاد هو الإشارة.
                         var favoritesVersion by remember { mutableStateOf(0) }
+                        // من الإعدادات: كل التفضيلات، أو بطولات جدول المباريات وحدها
+                        var matchesOnly by remember { mutableStateOf(false) }
                         if (onboarded) {
                             RootScreen(
                                 settings = settings,
                                 favoritesVersion = favoritesVersion,
-                                onEditFavorites = { onboarded = false }
+                                onEditFavorites = { only ->
+                                    matchesOnly = only
+                                    onboarded = false
+                                }
                             )
                         } else {
-                            OnboardingScreen(settings) {
+                            OnboardingScreen(settings, matchesOnly = matchesOnly) {
                                 favoritesVersion += 1
                                 onboarded = true
                             }
@@ -171,7 +176,7 @@ private class KTViewModelFactory(
 private fun RootScreen(
     settings: Settings,
     favoritesVersion: Int,
-    onEditFavorites: () -> Unit
+    onEditFavorites: (matchesOnly: Boolean) -> Unit
 ) {
     val context = LocalContext.current.applicationContext
     val factory = remember { KTViewModelFactory(settings, context) }

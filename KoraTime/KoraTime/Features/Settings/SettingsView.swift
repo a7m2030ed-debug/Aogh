@@ -16,6 +16,7 @@ struct SettingsView: View {
     @State private var showAddFeed = false
     @State private var showAddPlaylist = false
     @State private var showFavorites = false
+    @State private var showMatchLeagues = false
 
     var body: some View {
         @Bindable var settings = settings
@@ -81,6 +82,13 @@ struct SettingsView: View {
                 Task { await newsStore.reload() }
             }
         }
+        // بطولات جدول المباريات وحدها: الجدول يتغيّر فوراً بلا طلب شبكة
+        .sheet(isPresented: $showMatchLeagues) {
+            OnboardingView(settings: settings, matchesOnly: true) {
+                showMatchLeagues = false
+                matchesStore.showAllLeagues = false
+            }
+        }
     }
 
     // MARK: - اللغة
@@ -127,6 +135,21 @@ struct SettingsView: View {
             Button(L.s("edit_prefs")) { showFavorites = true }
                 .font(.system(size: 14, weight: .semibold))
                 .foregroundStyle(KT.accent)
+            // البطولات التي تظهر في جدول المباريات، وعددها الآن
+            Button {
+                showMatchLeagues = true
+            } label: {
+                VStack(alignment: .leading, spacing: 2) {
+                    Text(L.s("edit_match_leagues"))
+                        .font(.system(size: 14, weight: .semibold))
+                        .foregroundStyle(KT.accent)
+                    Text(settings.matchLeagues.isEmpty
+                         ? L.s("match_leagues_all")
+                         : L.s("match_leagues_count", settings.matchLeagues.count))
+                        .font(.system(size: 12))
+                        .foregroundStyle(KT.textFaint)
+                }
+            }
         } header: {
             Text(L.s("my_prefs"))
         } footer: {

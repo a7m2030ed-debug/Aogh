@@ -136,6 +136,99 @@ enum Catalog {
     }
 }
 
+/// بطولة يختار المستخدم أن تظهر مبارياتها في جدول المباريات.
+///
+/// `titles` أسماؤها العربية كما يُخرجها ملف التعريب (ar-names.json):
+/// المصادر تكتب البطولة بصيغ مختلفة ("Spanish LALIGA" و"La Liga")، والتعريب
+/// يوحّدها في اسم واحد، فالمطابقة عليه أثبت. وبعض الخيارات تجمع أكثر من
+/// بطولة ("الكؤوس المحلية الأوروبية") حتى لا تطول القائمة.
+/// القائمة نفسها في أندرويد (MatchLeagues في Favorites.kt).
+struct MatchLeague: Identifiable, Hashable {
+    let id: String
+    let ar: String
+    let en: String
+    let titles: Set<String>
+    func name(_ lang: Lang) -> String { lang == .ar ? ar : en }
+}
+
+enum MatchLeagues {
+
+    private static func m(_ id: String, _ ar: String, _ en: String, _ titles: String...) -> MatchLeague {
+        MatchLeague(id: id, ar: ar, en: en, titles: Set(titles))
+    }
+
+    // معرّفات ما يطابق دوريات أول تشغيل هي نفسها، فيُقترح اختيار الخطوة
+    // الأولى هنا تلقائياً.
+    static let all: [MatchLeague] = [
+        m("roshn", "دوري روشن السعودي", "Saudi Pro League", "دوري روشن السعودي"),
+        m("saudicups", "كأس الملك والسوبر السعودي", "Saudi King's Cup & Super Cup",
+          "كأس خادم الحرمين", "كأس السوبر السعودي"),
+        m("yelo", "دوري يلو السعودي", "Saudi First Division", "دوري يلو السعودي"),
+        m("acl", "دوري أبطال آسيا للنخبة", "AFC Champions League Elite",
+          "دوري أبطال آسيا للنخبة", "دوري أبطال آسيا"),
+        m("acl2", "دوري أبطال آسيا 2", "AFC Champions League Two", "دوري أبطال آسيا 2"),
+        m("asiancup", "كأس آسيا وتصفياتها", "AFC Asian Cup & qualifiers",
+          "كأس آسيا", "تصفيات كأس آسيا"),
+        m("worldcup", "كأس العالم وتصفياتها", "World Cup & qualifiers",
+          "كأس العالم", "تصفيات كأس العالم"),
+        m("arab", "كأس العرب وكأس الخليج", "Arab Cup & Gulf Cup",
+          "كأس العرب", "كأس الخليج", "البطولة العربية للأندية"),
+        m("friendlies", "المباريات الودية الدولية", "International friendlies", "مباريات ودية دولية"),
+        m("ucl", "دوري أبطال أوروبا", "UEFA Champions League",
+          "دوري أبطال أوروبا", "كأس السوبر الأوروبي"),
+        m("uel", "الدوري الأوروبي ودوري المؤتمر", "Europa & Conference League",
+          "الدوري الأوروبي", "دوري المؤتمر الأوروبي"),
+        m("epl", "الدوري الإنجليزي الممتاز", "English Premier League", "الدوري الإنجليزي الممتاز"),
+        m("laliga", "الدوري الإسباني", "Spanish La Liga", "الدوري الإسباني"),
+        m("seriea", "الدوري الإيطالي", "Italian Serie A", "الدوري الإيطالي"),
+        m("bundesliga", "الدوري الألماني", "German Bundesliga", "الدوري الألماني"),
+        m("ligue1", "الدوري الفرنسي", "French Ligue 1", "الدوري الفرنسي"),
+        m("cups", "الكؤوس المحلية الأوروبية", "European domestic cups",
+          "كأس الاتحاد الإنجليزي", "كأس الرابطة الإنجليزية", "كأس ملك إسبانيا",
+          "كأس إيطاليا", "كأس ألمانيا", "كأس فرنسا"),
+        m("championship", "دوري الدرجة الأولى الإنجليزي", "English Championship", "دوري الدرجة الأولى الإنجليزي"),
+        m("portugal", "الدوري البرتغالي", "Portuguese Primeira Liga", "الدوري البرتغالي"),
+        m("eredivisie", "الدوري الهولندي", "Dutch Eredivisie", "الدوري الهولندي"),
+        m("turkey", "الدوري التركي", "Turkish Super Lig", "الدوري التركي"),
+        m("euro", "كأس أمم أوروبا ودوري الأمم", "Euro & Nations League",
+          "كأس أمم أوروبا", "دوري الأمم الأوروبية"),
+        m("clubworldcup", "كأس العالم للأندية", "FIFA Club World Cup", "كأس العالم للأندية"),
+        m("egypt", "الدوري المصري الممتاز", "Egyptian Premier League", "الدوري المصري الممتاز"),
+        m("adnoc", "دوري أدنوك للمحترفين", "UAE Pro League", "دوري أدنوك للمحترفين"),
+        m("qsl", "دوري نجوم قطر", "Qatar Stars League", "دوري نجوم قطر"),
+        m("africa", "بطولات أفريقيا", "African competitions",
+          "دوري أبطال أفريقيا", "كأس الكونفدرالية الأفريقية", "كأس أمم أفريقيا"),
+        m("mls", "الدوري الأمريكي", "Major League Soccer", "الدوري الأمريكي"),
+    ]
+
+    static func get(_ id: String) -> MatchLeague? {
+        all.first { $0.id == id }
+    }
+
+    /// اقتراح أوّلي من دوريات الخطوة الأولى: ما له مقابل هنا يُختار.
+    static func suggested(_ favoriteLeagueIDs: [String]) -> [String] {
+        favoriteLeagueIDs.filter { id in all.contains { $0.id == id } }
+    }
+}
+
+/// مرشّح جدول المباريات: يُظهر بطولات المستخدم المختارة. القائمة الفارغة
+/// تعني «كل البطولات» — وهو حال من لم يختر، فلا يجد جدولاً فارغاً.
+struct MatchLeagueFilter {
+
+    private let titles: Set<String>
+
+    init(_ ids: [String]) {
+        titles = Set(ids.compactMap { MatchLeagues.get($0) }.flatMap(\.titles))
+    }
+
+    var isActive: Bool { !titles.isEmpty }
+
+    /// `competition` اسم البطولة كما أرسله المصدر، قبل التعريب.
+    func shows(_ competition: String) -> Bool {
+        !isActive || titles.contains(ArabicNames.league(competition, enabled: true))
+    }
+}
+
 /// فرق المستخدم المفضّلة جاهزة للمطابقة: في المباريات بالاسم كما يرسله
 /// المصدر، وفي الأخبار بالاسم داخل العنوان.
 ///

@@ -10,6 +10,8 @@ final class MatchesStore {
     var selectedDay: Date = KTDate.startOfDay(Date())
     var query: String = ""
     var liveOnly: Bool = false
+    /// «اعرض كل المباريات» مؤقتاً، متجاوزاً البطولات المختارة.
+    var showAllLeagues: Bool = false
     var isLoading: Bool = false
     var errorMessage: String?
     var lastUpdated: Date?
@@ -32,10 +34,39 @@ final class MatchesStore {
         cache[key(for: selectedDay)] ?? []
     }
 
-    var visibleMatches: [Match] {
+    /// مباريات اليوم بعد المباشر والبحث، قبل اختيار البطولات.
+    private var candidateMatches: [Match] {
         allMatchesForDay.filter { match in
             (!liveOnly || match.isLive) && match.matches(query: query, arabic: settings.arabicNames)
         }
+    }
+
+    /// هل اختار المستخدم بطولات بعينها؟ لا شيء يعني كل البطولات.
+    var hasLeagueChoice: Bool { !settings.matchLeagues.isEmpty }
+
+    /// هل الجدول يُظهر بطولات المستخدم فقط الآن؟ البحث يتجاوز الاختيار.
+    var isLeagueFiltered: Bool {
+        hasLeagueChoice && !showAllLeagues
+            && query.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
+    }
+
+    /// ما يظهر فعلاً. مباراة فريق المستخدم تظهر دائماً ولو كانت في بطولة
+    /// لم يخترها: من يشجّع النصر يريد مباراته في آسيا.
+    var visibleMatches: [Match] {
+        let candidates = candidateMatches
+        guard isLeagueFiltered else { return candidates }
+        let leagues = MatchLeagueFilter(settings.matchLeagues)
+        let favorites = FavoriteTeams(settings.favoriteTeams)
+        return candidates.filter { match in
+            leagues.shows(match.competition)
+                || favorites.isFavorite(match.homeName) || favorites.isFavorite(match.awayName)
+        }
+    }
+
+    /// مباريات اليوم التي أخفاها اختيار البطولات، لزرّ «اعرض الكل».
+    var hiddenCount: Int {
+        guard isLeagueFiltered else { return 0 }
+        return candidateMatches.count - visibleMatches.count
     }
 
     var liveCount: Int {
@@ -290,6 +321,7 @@ final class MatchesStore {
     func invalidate() {
         cache.removeAll()
         errorMessage = nil
+        showAllLeagues = false
         load(force: true)
     }
 
