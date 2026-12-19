@@ -116,6 +116,12 @@
     <string name="mirror_manual">Swipe down from the top and choose “Smart View”, “Screen mirroring” or “Cast”, then pick your TV.</string>
     <string name="dlna_option">Send channel to TV (DLNA)</string>
     <string name="dlna_title">Choose your TV</string>
+    <string name="tv_cast_option">Chromecast or Google TV</string>
+    <string name="tv_cast_hint">For TVs with Chromecast or Google TV built in</string>
+    <string name="tv_cast_manage">Manage or stop casting</string>
+    <string name="dlna_hint">Samsung, LG, Sony and others. Keeps playing even if you lock your phone</string>
+    <string name="mirror_desc">Copies your phone screen; keep the phone open on the channel</string>
+    <string name="send_to_app_hint">Opens the channel in another app such as VLC</string>
     <string name="dlna_searching">Looking for TVs on your network…</string>
     <string name="dlna_none">No TV found. Make sure the phone and TV are on the same Wi‑Fi and the TV is on, then search again.</string>
     <string name="dlna_sent">Channel sent to %1$s</string>

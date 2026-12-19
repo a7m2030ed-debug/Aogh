@@ -43,6 +43,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
@@ -379,18 +380,58 @@ private fun PlayerSurface(
             verticalAlignment = Alignment.CenterVertically,
             modifier = Modifier.align(Alignment.BottomEnd).padding(8.dp)
         ) {
-            // عرض على تلفزيون لا يتحدّث Cast (سامسونج، إل جي…): عكس شاشة
-            // الجوال كاملة، أو تسليم الرابط لتطبيق يعرف ذلك التلفزيون.
+            // زرّ واحد لكل طرق العرض على التلفزيون، وكل خيار يشرح نفسه بسطر
+            // حتى لا يحتار المستخدم بين Cast وDLNA وعكس الشاشة.
             Box {
                 var tvMenuOpen by remember { mutableStateOf(false) }
+                // زرّ Cast القياسي باقٍ لكنه مخفي: نضغطه من القائمة فيفتح
+                // قائمة أجهزة Chromecast، أو التحكم والإيقاف إن كان البثّ قائماً.
+                var castButton by remember { mutableStateOf<MediaRouteButton?>(null) }
+                if (model.canCast) {
+                    AndroidView(
+                        factory = { viewContext ->
+                            MediaRouteButton(viewContext).also { button ->
+                                CastButtonFactory.setUpMediaRouteButton(viewContext, button)
+                                button.isClickable = false
+                                castButton = button
+                            }
+                        },
+                        onRelease = { if (castButton === it) castButton = null },
+                        modifier = Modifier.size(1.dp).alpha(0f)
+                    )
+                }
                 PlayerCornerButton(
                     icon = KTIcons.SendToScreen,
                     label = stringResource(R.string.show_on_tv),
+                    active = model.isCasting,
                     onClick = { tvMenuOpen = true }
                 )
                 DropdownMenu(expanded = tvMenuOpen, onDismissRequest = { tvMenuOpen = false }) {
-                    DropdownMenuItem(
-                        text = { Text(stringResource(R.string.mirror_screen)) },
+                    val cast = castButton
+                    if (model.canCast && cast != null) {
+                        TvMenuItem(
+                            title = stringResource(
+                                if (model.isCasting) R.string.tv_cast_manage else R.string.tv_cast_option
+                            ),
+                            hint = model.castDeviceName.takeIf { model.isCasting }
+                                ?: stringResource(R.string.tv_cast_hint),
+                            onClick = {
+                                tvMenuOpen = false
+                                cast.performClick()
+                            }
+                        )
+                    }
+                    TvMenuItem(
+                        title = stringResource(R.string.dlna_option),
+                        hint = stringResource(R.string.dlna_hint),
+                        onClick = {
+                            tvMenuOpen = false
+                            dlnaOpen = true
+                        }
+                    )
+                    TvMenuItem(
+                        title = stringResource(R.string.mirror_screen),
+                        hint = stringResource(R.string.mirror_desc),
                         onClick = {
                             tvMenuOpen = false
                             val opened = ScreenMirroring.open(context)
@@ -401,15 +442,9 @@ private fun PlayerSurface(
                             ).show()
                         }
                     )
-                    DropdownMenuItem(
-                        text = { Text(stringResource(R.string.dlna_option)) },
-                        onClick = {
-                            tvMenuOpen = false
-                            dlnaOpen = true
-                        }
-                    )
-                    DropdownMenuItem(
-                        text = { Text(stringResource(R.string.send_to_app)) },
+                    TvMenuItem(
+                        title = stringResource(R.string.send_to_app),
+                        hint = stringResource(R.string.send_to_app_hint),
                         onClick = {
                             tvMenuOpen = false
                             model.shareIntent()?.let { intent ->
@@ -418,17 +453,6 @@ private fun PlayerSurface(
                         }
                     )
                 }
-            }
-            if (model.canCast) {
-                // زرّ النظام القياسي: يفتح قائمة الأجهزة التي يعرفها أندرويد
-                AndroidView(
-                    factory = { viewContext ->
-                        MediaRouteButton(viewContext).also { button ->
-                            CastButtonFactory.setUpMediaRouteButton(viewContext, button)
-                        }
-                    },
-                    modifier = Modifier.size(38.dp)
-                )
             }
             if (isFullscreen) {
                 PlayerCornerButton(
@@ -531,6 +555,7 @@ private fun DlnaDialog(model: ChannelsViewModel, channel: Channel, onDismiss: ()
 private fun PlayerCornerButton(
     icon: androidx.compose.ui.graphics.vector.ImageVector,
     label: String,
+    active: Boolean = false,
     onClick: () -> Unit
 ) {
     Box(
@@ -541,8 +566,27 @@ private fun PlayerCornerButton(
             .padding(7.dp),
         contentAlignment = Alignment.Center
     ) {
-        Icon(icon, contentDescription = label, tint = Color.White, modifier = Modifier.size(20.dp))
+        Icon(
+            icon,
+            contentDescription = label,
+            tint = if (active) KT.accent else Color.White,
+            modifier = Modifier.size(20.dp)
+        )
     }
+}
+
+/** خيار في قائمة العرض على التلفزيون: اسمه، وتحته سطر يشرح متى يناسب. */
+@Composable
+private fun TvMenuItem(title: String, hint: String, onClick: () -> Unit) {
+    DropdownMenuItem(
+        text = {
+            Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                Text(title, fontSize = 14.sp, fontWeight = FontWeight.SemiBold)
+                Text(hint, fontSize = 11.sp, color = KT.textSecondary)
+            }
+        },
+        onClick = onClick
+    )
 }
 
 /**
