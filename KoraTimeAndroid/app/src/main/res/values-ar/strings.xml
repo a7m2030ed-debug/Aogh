@@ -225,5 +225,6 @@
     <string name="onb_no_teams">الدوريات التي اخترتها بلا قائمة فرق هنا. تقدر تكمل.</string>
     <string name="brand_first">كورة</string>
     <string name="brand_second">تايم</string>
+    <string name="splash_sound">صوت الجماهير عند فتح التطبيق</string>
     <string name="splash_tagline">تابع • استمتع • في الوقت المناسب</string>
 </resources>

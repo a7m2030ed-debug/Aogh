@@ -229,5 +229,6 @@
     <string name="onb_no_teams">The leagues you picked have no team list here. You can continue.</string>
     <string name="brand_first">Kora</string>
     <string name="brand_second">Time</string>
+    <string name="splash_sound">Crowd sound when the app opens</string>
     <string name="splash_tagline">Follow • Enjoy • Right on time</string>
 </resources>

@@ -62,6 +62,7 @@ import com.koratime.ui.KTBackground
 import com.koratime.ui.KTIcons
 import com.koratime.ui.KoraTimeTheme
 import com.koratime.ui.SplashOverlay
+import com.koratime.ui.SplashSound
 import com.koratime.ui.UpdateBanner
 import com.koratime.ui.UpdateRequiredScreen
 import com.koratime.ui.openUrl
@@ -97,9 +98,19 @@ class MainActivity : AppCompatActivity() {
                     // شاشة البداية مرة واحدة لكل فتح للتطبيق، لا عند تدوير
                     // الجهاز أو تغيير اللغة (rememberSaveable يحفظها عبرهما).
                     var showSplash by rememberSaveable { mutableStateOf(true) }
+                    val context = LocalContext.current
                     LaunchedEffect(Unit) {
-                        delay(1_900)
+                        // هتاف الجماهير مع الصورة، إلا إن أطفأه المستخدم
+                        if (showSplash && settings.splashSound) SplashSound.start(context.applicationContext)
+                        delay(3_000)
                         showSplash = false
+                    }
+                    // يخفت الهتاف مع اختفاء الشاشة، بانتهاء الوقت أو بلمسة
+                    LaunchedEffect(showSplash) {
+                        if (!showSplash) SplashSound.fadeOut()
+                    }
+                    DisposableEffect(Unit) {
+                        onDispose { SplashSound.stop() }
                     }
 
                     Box(modifier = Modifier.fillMaxSize()) {

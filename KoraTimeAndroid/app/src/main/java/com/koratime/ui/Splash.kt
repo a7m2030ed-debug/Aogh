@@ -65,7 +65,7 @@ fun SplashOverlay(visible: Boolean, onSkip: () -> Unit) {
         )
         val zoom by animateFloatAsState(
             targetValue = if (started) 1.08f else 1f,
-            animationSpec = tween(durationMillis = 2_600, easing = LinearEasing),
+            animationSpec = tween(durationMillis = 3_600, easing = LinearEasing),
             label = "splashZoom"
         )
         val textAlpha by animateFloatAsState(

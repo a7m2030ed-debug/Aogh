@@ -108,6 +108,10 @@ final class AppSettings {
     var autoPlayOnOpen: Bool {
         didSet { store.set(autoPlayOnOpen, forKey: Keys.autoPlayOnOpen) }
     }
+    /// هتاف الجماهير مع شاشة البداية. لا يُسمع في الوضع الصامت أصلاً.
+    var splashSound: Bool {
+        didSet { store.set(splashSound, forKey: Keys.splashSound) }
+    }
     var railPlacement: RailPlacement {
         didSet { store.set(railPlacement.rawValue, forKey: Keys.railPlacement) }
     }
@@ -157,6 +161,7 @@ final class AppSettings {
         static let arabicNames = "general.arabicNames"
         static let playlists = "channels.playlists"
         static let autoPlayOnOpen = "channels.autoPlay"
+        static let splashSound = "general.splashSound"
         static let railPlacement = "channels.railPlacement"
         static let lastChannelID = "channels.lastChannel"
         static let showDemoChannels = "channels.showDemo"
@@ -179,6 +184,7 @@ final class AppSettings {
 
         playlists = AppSettings.load([PlaylistSource].self, forKey: Keys.playlists, from: store) ?? []
         autoPlayOnOpen = store.object(forKey: Keys.autoPlayOnOpen) as? Bool ?? true
+        splashSound = store.object(forKey: Keys.splashSound) as? Bool ?? true
         railPlacement = RailPlacement(rawValue: store.string(forKey: Keys.railPlacement) ?? "") ?? .side
         lastChannelID = store.string(forKey: Keys.lastChannelID)
         showDemoChannels = store.object(forKey: Keys.showDemoChannels) as? Bool ?? true

@@ -47,6 +47,7 @@ fun SettingsScreen(
     var sportsKey by remember { mutableStateOf(settings.sportsDbKey) }
     var arabicNames by remember { mutableStateOf(settings.arabicNames) }
     var autoPlay by remember { mutableStateOf(settings.autoPlayOnOpen) }
+    var splashSound by remember { mutableStateOf(settings.splashSound) }
     var showDemo by remember { mutableStateOf(settings.showDemoChannels) }
     var playlists by remember { mutableStateOf(settings.playlists) }
     var feeds by remember { mutableStateOf(settings.feeds) }
@@ -83,6 +84,10 @@ fun SettingsScreen(
                     }
                 }
                 Text(stringResource(R.string.language_hint), fontSize = 11.sp, color = KT.textFaint)
+                SwitchRow(stringResource(R.string.splash_sound), splashSound) {
+                    splashSound = it
+                    settings.splashSound = it
+                }
             }
         }
 

@@ -109,6 +109,10 @@ struct SettingsView: View {
                 }
                 Spacer()
             }
+            Toggle(L.s("splash_sound"), isOn: Binding(
+                get: { settings.splashSound },
+                set: { settings.splashSound = $0 }
+            ))
         } header: {
             Text(L.s("group_language"))
         } footer: {

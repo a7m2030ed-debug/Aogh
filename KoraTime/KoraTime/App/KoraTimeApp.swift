@@ -1,3 +1,4 @@
+import AVFoundation
 import SwiftUI
 import UIKit
 
@@ -41,12 +42,18 @@ struct KoraTimeApp: App {
                 }
             }
             .task {
+                // هتاف الجماهير مع الصورة، إلا إن أطفأه المستخدم
+                if settings.splashSound { SplashSound.shared.start() }
                 // مدة أطول لالتقاط صورة الشاشة في الفحص الآلي فقط
-                // (-KTSplashSeconds 30 عند التشغيل)، وإلا ١٫٩ ثانية.
+                // (-KTSplashSeconds 30 عند التشغيل)، وإلا ثلاث ثوانٍ.
                 let override = UserDefaults.standard.double(forKey: "KTSplashSeconds")
-                let seconds = override > 0 ? override : 1.9
+                let seconds = override > 0 ? override : 3
                 try? await Task.sleep(nanoseconds: UInt64(seconds * 1_000_000_000))
                 withAnimation(.easeOut(duration: 0.45)) { showSplash = false }
+            }
+            // يخفت الهتاف مع اختفاء الشاشة، بانتهاء الوقت أو بلمسة
+            .onChange(of: showSplash) { _, visible in
+                if !visible { SplashSound.shared.fadeOut() }
             }
             .environment(settings)
             .environment(router)
@@ -158,7 +165,7 @@ private struct SplashView: View {
                     .scaledToFill()
                     .frame(width: proxy.size.width, height: proxy.size.height)
                     .scaleEffect(started ? 1.08 : 1)
-                    .animation(.linear(duration: 2.6), value: started)
+                    .animation(.linear(duration: 3.6), value: started)
                     .opacity(started ? 1 : 0)
                     .animation(.easeOut(duration: 0.35), value: started)
                     .frame(width: proxy.size.width, height: proxy.size.height)
@@ -199,5 +206,36 @@ private struct SplashView: View {
         .contentShape(Rectangle())
         .onTapGesture { onSkip() }
         .onAppear { started = true }
+    }
+}
+
+
+/// هتاف الجماهير مع شاشة البداية.
+///
+/// فئة الجلسة «ambient» تحترم مفتاح الصامت وتختلط بما يعمل من صوت بدل أن
+/// تقطعه، ويخفت الصوت تدريجياً حين تختفي الشاشة بدل أن ينقطع.
+@MainActor
+final class SplashSound {
+
+    static let shared = SplashSound()
+    private var player: AVAudioPlayer?
+
+    func start() {
+        guard player == nil, let asset = NSDataAsset(name: "SplashCrowd") else { return }
+        try? AVAudioSession.sharedInstance().setCategory(.ambient, mode: .default, options: [.mixWithOthers])
+        guard let created = try? AVAudioPlayer(data: asset.data) else { return }
+        player = created
+        created.prepareToPlay()
+        created.play()
+    }
+
+    func fadeOut() {
+        guard let current = player else { return }
+        current.setVolume(0, fadeDuration: 0.5)
+        Task { @MainActor [weak self] in
+            try? await Task.sleep(nanoseconds: 600_000_000)
+            current.stop()
+            if self?.player === current { self?.player = nil }
+        }
     }
 }

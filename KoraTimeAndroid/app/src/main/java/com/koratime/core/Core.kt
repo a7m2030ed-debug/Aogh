@@ -302,6 +302,11 @@ class Settings(context: Context) {
         get() = prefs.getBoolean("autoPlay", true)
         set(value) = prefs.edit().putBoolean("autoPlay", value).apply()
 
+    /** هتاف الجماهير مع شاشة البداية. لا يُسمع في الوضع الصامت أصلاً. */
+    var splashSound: Boolean
+        get() = prefs.getBoolean("splashSound", true)
+        set(value) = prefs.edit().putBoolean("splashSound", value).apply()
+
     var showDemoChannels: Boolean
         get() = prefs.getBoolean("showDemo", true)
         set(value) = prefs.edit().putBoolean("showDemo", value).apply()
