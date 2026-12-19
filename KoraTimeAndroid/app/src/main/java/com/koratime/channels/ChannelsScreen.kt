@@ -386,6 +386,7 @@ private fun PlayerSurface(
                 var tvMenuOpen by remember { mutableStateOf(false) }
                 // زرّ Cast القياسي باقٍ لكنه مخفي: نضغطه من القائمة فيفتح
                 // قائمة أجهزة Chromecast، أو التحكم والإيقاف إن كان البثّ قائماً.
+                // وجوده مرتبطاً بالنافذة يُبقي البحث عن الأجهزة شغّالاً.
                 var castButton by remember { mutableStateOf<MediaRouteButton?>(null) }
                 if (model.canCast) {
                     AndroidView(
@@ -407,49 +408,36 @@ private fun PlayerSurface(
                     onClick = { tvMenuOpen = true }
                 )
                 DropdownMenu(expanded = tvMenuOpen, onDismissRequest = { tvMenuOpen = false }) {
-                    val cast = castButton
-                    if (model.canCast && cast != null) {
-                        TvMenuItem(
-                            title = stringResource(
-                                if (model.isCasting) R.string.tv_cast_manage else R.string.tv_cast_option
-                            ),
-                            hint = model.castDeviceName.takeIf { model.isCasting }
-                                ?: stringResource(R.string.tv_cast_hint),
-                            onClick = {
-                                tvMenuOpen = false
+                    // Chromecast وعكس الشاشة خيار واحد: إن ظهر في الشبكة جهاز Cast
+                    // بثّت القناة له مباشرة، وإلا عُكست شاشة الجوال. المستخدم لا
+                    // يحتاج أن يعرف أي التقنيتين يدعم تلفزيونه.
+                    TvMenuItem(
+                        title = stringResource(
+                            if (model.isCasting) R.string.tv_cast_manage else R.string.tv_cast_or_mirror
+                        ),
+                        hint = model.castDeviceName.takeIf { model.isCasting }
+                            ?: stringResource(R.string.tv_cast_or_mirror_hint),
+                        onClick = {
+                            tvMenuOpen = false
+                            val cast = castButton
+                            if (cast != null && (model.isCasting || model.castRouteAvailable())) {
                                 cast.performClick()
+                            } else {
+                                val opened = ScreenMirroring.open(context)
+                                Toast.makeText(
+                                    context,
+                                    if (opened) R.string.mirror_hint else R.string.mirror_manual,
+                                    Toast.LENGTH_LONG
+                                ).show()
                             }
-                        )
-                    }
+                        }
+                    )
                     TvMenuItem(
                         title = stringResource(R.string.dlna_option),
                         hint = stringResource(R.string.dlna_hint),
                         onClick = {
                             tvMenuOpen = false
                             dlnaOpen = true
-                        }
-                    )
-                    TvMenuItem(
-                        title = stringResource(R.string.mirror_screen),
-                        hint = stringResource(R.string.mirror_desc),
-                        onClick = {
-                            tvMenuOpen = false
-                            val opened = ScreenMirroring.open(context)
-                            Toast.makeText(
-                                context,
-                                if (opened) R.string.mirror_hint else R.string.mirror_manual,
-                                Toast.LENGTH_LONG
-                            ).show()
-                        }
-                    )
-                    TvMenuItem(
-                        title = stringResource(R.string.send_to_app),
-                        hint = stringResource(R.string.send_to_app_hint),
-                        onClick = {
-                            tvMenuOpen = false
-                            model.shareIntent()?.let { intent ->
-                                runCatching { context.startActivity(intent) }
-                            }
                         }
                     )
                 }

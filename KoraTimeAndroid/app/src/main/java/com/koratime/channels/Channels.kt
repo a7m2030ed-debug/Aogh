@@ -1,8 +1,6 @@
 package com.koratime.channels
 
 import android.content.Context
-import android.content.Intent
-import android.net.Uri
 import androidx.annotation.OptIn
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -25,6 +23,7 @@ import androidx.media3.exoplayer.ExoPlayer
 import androidx.media3.exoplayer.source.DefaultMediaSourceFactory
 import androidx.media3.exoplayer.upstream.DefaultBandwidthMeter
 import androidx.media3.exoplayer.upstream.DefaultLoadErrorHandlingPolicy
+import androidx.mediarouter.media.MediaRouter
 import com.google.android.gms.cast.framework.CastContext
 import com.google.android.gms.common.ConnectionResult
 import com.google.android.gms.common.GoogleApiAvailability
@@ -417,6 +416,18 @@ class ChannelsViewModel(
     }
 
     /**
+     * هل في الشبكة الآن جهاز Chromecast أو Google TV؟ زرّ Cast المخفي يُبقي
+     * البحث شغّالاً ما دامت القناة مفتوحة، فالجواب هنا لحظي بلا انتظار.
+     */
+    fun castRouteAvailable(): Boolean {
+        val selector = castContext?.mergedSelector ?: return false
+        return runCatching {
+            MediaRouter.getInstance(context)
+                .isRouteAvailable(selector, MediaRouter.AVAILABILITY_FLAG_IGNORE_DEFAULT_ROUTE)
+        }.getOrDefault(false)
+    }
+
+    /**
      * الشاشة تحتاج نوع المحتوى صراحةً: المستقبل الافتراضي لا يخمّن HLS
      * من الامتداد وحده، وبلا ذلك يرفض الرابط.
      */
@@ -541,24 +552,6 @@ class ChannelsViewModel(
             override fun isCommandAvailable(command: Int): Boolean =
                 command != Player.COMMAND_SET_SPEED_AND_PITCH &&
                     super.isCommandAvailable(command)
-        }
-    }
-
-    /**
-     * تسليم البثّ لتطبيق آخر يعرف كيف يصله بالتلفاز.
-     *
-     * إطار غوغل يكتشف أجهزة Cast وحدها؛ تلفزيونات سامسونج وإل جي تتحدّث
-     * DLNA أو AirPlay فلا تظهر في قائمته مهما كانت الشبكة واحدة. تمرير
-     * الرابط لتطبيق يتقن تلك البروتوكولات هو المخرج الوحيد بلا مكتبات
-     * ضخمة، ويترك للمستخدم اختيار التطبيق الذي يثق به.
-     */
-    fun shareIntent(): Intent? {
-        val channel = current ?: return null
-        return Intent(Intent.ACTION_VIEW).apply {
-            setDataAndType(Uri.parse(channel.url), MimeTypes.APPLICATION_M3U8)
-            putExtra(Intent.EXTRA_TITLE, channel.name)
-            putExtra("title", channel.name)   // ما يقرأه VLC وغيره
-            addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
         }
     }
 
