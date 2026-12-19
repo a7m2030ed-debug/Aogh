@@ -119,7 +119,10 @@
     <string name="dlna_searching">Looking for TVs on your network…</string>
     <string name="dlna_none">No TV found. Make sure the phone and TV are on the same Wi‑Fi and the TV is on, then search again.</string>
     <string name="dlna_sent">Channel sent to %1$s</string>
-    <string name="dlna_failed">%1$s refused the channel. Try another channel or screen mirroring.</string>
+    <string name="dlna_starting">Starting the channel on the TV…</string>
+    <string name="dlna_retrying">The TV didn\'t start it, trying again (%1$d of %2$d)…</string>
+    <string name="dlna_failed">%1$s couldn\'t play this channel after several tries. Try screen mirroring.</string>
+    <string name="dlna_try_again">Try again</string>
     <string name="search_again">Search again</string>
     <string name="close">Close</string>
     <string name="fullscreen">Full screen</string>

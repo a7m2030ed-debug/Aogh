@@ -6,6 +6,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.async
 import kotlinx.coroutines.awaitAll
 import kotlinx.coroutines.coroutineScope
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.withContext
 import java.net.DatagramPacket
 import java.net.DatagramSocket
@@ -30,6 +31,9 @@ object Dlna {
     private const val SSDP_HOST = "239.255.255.250"
     private const val SSDP_PORT = 1900
     private const val AV_TRANSPORT = "urn:schemas-upnp-org:service:AVTransport:1"
+
+    /** كم مرة نعيد الإرسال إن رفض التلفزيون القناة قبل أن نستسلم. */
+    const val ATTEMPTS = 3
 
     private val searchTargets = listOf(
         AV_TRANSPORT,
@@ -111,21 +115,59 @@ object Dlna {
         )
     }.getOrNull()
 
-    /** يرسل الرابط للتلفزيون ويبدأ التشغيل. */
-    suspend fun play(renderer: Renderer, url: String, title: String): Boolean =
-        withContext(Dispatchers.IO) {
-            // تلفزيونات كثيرة ترفض رابطاً جديداً وهي تعرض القديم
-            runCatching { soap(renderer, "Stop", "<InstanceID>0</InstanceID>") }
+    /**
+     * يرسل الرابط للتلفزيون ويتأكّد أنه اشتغل فعلاً، ويعيد المحاولة إن لم يشتغل.
+     *
+     * سامسونج وغيرها تقبل الرابط ثم تفشل في تشغيله أحياناً («يتعذر عرض مورد
+     * الوسائط») والمحاولة الثالثة أو الرابعة تنجح على القناة نفسها. كان
+     * المستخدم يعيدها بيده ولا يعرف التطبيق شيئاً عن الفشل؛ الآن نسأل
+     * التلفزيون عن حاله بعد الإرسال ونعيد بأنفسنا.
+     *
+     * [onAttempt] يُستدعى قبل كل محاولة برقمها ليعرضه الحوار.
+     * يُرجع false إن رفض التلفزيون الأمر نفسه أو فشلت كل المحاولات.
+     */
+    suspend fun play(
+        renderer: Renderer,
+        url: String,
+        title: String,
+        onAttempt: (Int) -> Unit = {}
+    ): Boolean {
+        for (attempt in 1..ATTEMPTS) {
+            onAttempt(attempt)
+            when (playOnce(renderer, url, title)) {
+                Outcome.PLAYING, Outcome.UNKNOWN -> return true
+                Outcome.REJECTED -> return false
+                Outcome.FAILED -> if (attempt < ATTEMPTS) delay(1_500)
+            }
+        }
+        return false
+    }
 
-            val metadata = "<DIDL-Lite xmlns=\"urn:schemas-upnp-org:metadata-1-0/DIDL-Lite/\" " +
-                "xmlns:dc=\"http://purl.org/dc/elements/1.1/\" " +
-                "xmlns:upnp=\"urn:schemas-upnp-org:metadata-1-0/upnp/\">" +
-                "<item id=\"0\" parentID=\"-1\" restricted=\"1\">" +
-                "<dc:title>${escape(title)}</dc:title>" +
-                "<upnp:class>object.item.videoItem.videoBroadcast</upnp:class>" +
-                "<res protocolInfo=\"http-get:*:application/vnd.apple.mpegurl:*\">${escape(url)}</res>" +
-                "</item></DIDL-Lite>"
+    private enum class Outcome {
+        /** التلفزيون أكّد أنه يعرض. */
+        PLAYING,
+        /** لا يجيب عن حاله، أو ما زال يحمّل: نفترض النجاح كما كنا نفعل. */
+        UNKNOWN,
+        /** بدأ ثم توقّف أو أعلن خطأ: تستحق محاولة ثانية. */
+        FAILED,
+        /** رفض الرابط من أصله: إعادة المحاولة لن تغيّر شيئاً. */
+        REJECTED
+    }
 
+    private suspend fun playOnce(renderer: Renderer, url: String, title: String): Outcome {
+        // تلفزيونات كثيرة ترفض رابطاً جديداً وهي تعرض القديم أو عالقة على خطأ
+        io { runCatching { soap(renderer, "Stop", "<InstanceID>0</InstanceID>") } }
+
+        val metadata = "<DIDL-Lite xmlns=\"urn:schemas-upnp-org:metadata-1-0/DIDL-Lite/\" " +
+            "xmlns:dc=\"http://purl.org/dc/elements/1.1/\" " +
+            "xmlns:upnp=\"urn:schemas-upnp-org:metadata-1-0/upnp/\">" +
+            "<item id=\"0\" parentID=\"-1\" restricted=\"1\">" +
+            "<dc:title>${escape(title)}</dc:title>" +
+            "<upnp:class>object.item.videoItem.videoBroadcast</upnp:class>" +
+            "<res protocolInfo=\"http-get:*:application/vnd.apple.mpegurl:*\">${escape(url)}</res>" +
+            "</item></DIDL-Lite>"
+
+        val accepted = io {
             runCatching {
                 soap(
                     renderer, "SetAVTransportURI",
@@ -133,11 +175,57 @@ object Dlna {
                         "<CurrentURI>${escape(url)}</CurrentURI>" +
                         "<CurrentURIMetaData>${escape(metadata)}</CurrentURIMetaData>"
                 )
-                soap(renderer, "Play", "<InstanceID>0</InstanceID><Speed>1</Speed>")
             }.isSuccess
         }
+        if (!accepted) return Outcome.REJECTED
 
-    private fun soap(renderer: Renderer, action: String, arguments: String) {
+        // أمر التشغيل وهو ما زال يقرأ الرابط يضيع أو يُفشل التحميل؛ ننتظره
+        // حتى يهدأ، بحدّ أقصى ثلاث ثوانٍ.
+        for (check in 1..6) {
+            if (transportInfo(renderer)?.state != "TRANSITIONING") break
+            delay(500)
+        }
+        // بعض التلفزيونات تبدأ وحدها فترفض Play؛ الحكم لما نراه بعده لا لردّه.
+        io { runCatching { soap(renderer, "Play", "<InstanceID>0</InstanceID><Speed>1</Speed>") } }
+        return watch(renderer)
+    }
+
+    /**
+     * يراقب التلفزيون بعد أمر التشغيل حتى يحسم أمره.
+     *
+     * TRANSITIONING يعني أنه يحمّل. التوقّف بعد التحميل، أو حالة خطأ، فشلٌ.
+     * التوقّف قبل أن نراه يحمّل نمهله فيه قليلاً: قد يكون الأمر لم يصله بعد.
+     */
+    private suspend fun watch(renderer: Renderer): Outcome {
+        var loading = false
+        for (second in 1..15) {
+            delay(1_000)
+            // تلفزيون لا يجيب عن حاله نعامله كما كنا قبل: أُرسلت وانتهى
+            val info = transportInfo(renderer) ?: return Outcome.UNKNOWN
+            when {
+                info.status == "ERROR_OCCURRED" -> return Outcome.FAILED
+                info.state == "PLAYING" || info.state == "PAUSED_PLAYBACK" -> return Outcome.PLAYING
+                info.state == "TRANSITIONING" -> loading = true
+                info.state == "STOPPED" || info.state == "NO_MEDIA_PRESENT" ->
+                    if (loading || second >= 8) return Outcome.FAILED
+            }
+        }
+        return Outcome.UNKNOWN   // ما زال يحمّل بعد ربع دقيقة: لا نقطع عليه
+    }
+
+    private data class TransportInfo(val state: String?, val status: String?)
+
+    /** حال التلفزيون الآن، أو null إن لم يجب عن السؤال. */
+    private suspend fun transportInfo(renderer: Renderer): TransportInfo? = io {
+        runCatching {
+            val reply = soap(renderer, "GetTransportInfo", "<InstanceID>0</InstanceID>")
+            TransportInfo(tag(reply, "CurrentTransportState"), tag(reply, "CurrentTransportStatus"))
+        }.getOrNull()
+    }
+
+    private suspend fun <T> io(block: () -> T): T = withContext(Dispatchers.IO) { block() }
+
+    private fun soap(renderer: Renderer, action: String, arguments: String): String {
         val body = "<?xml version=\"1.0\" encoding=\"utf-8\"?>" +
             "<s:Envelope xmlns:s=\"http://schemas.xmlsoap.org/soap/envelope/\" " +
             "s:encodingStyle=\"http://schemas.xmlsoap.org/soap/encoding/\"><s:Body>" +
@@ -154,6 +242,7 @@ object Dlna {
             connection.outputStream.use { it.write(body.toByteArray()) }
             val code = connection.responseCode
             if (code !in 200..299) error("$action HTTP $code")
+            return connection.inputStream.bufferedReader().use { it.readText() }
         } finally {
             connection.disconnect()
         }

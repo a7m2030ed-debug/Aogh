@@ -472,10 +472,14 @@ private fun DlnaDialog(model: ChannelsViewModel, channel: Channel, onDismiss: ()
     val scope = rememberCoroutineScope()
     var searching by remember { mutableStateOf(true) }
     var sending by remember { mutableStateOf(false) }
+    var attempt by remember { mutableStateOf(1) }
+    // اسم التلفزيون الذي فشلت معه كل المحاولات، لعرض البديل بدل القائمة
+    var failedOn by remember { mutableStateOf<String?>(null) }
     var renderers by remember { mutableStateOf<List<Dlna.Renderer>>(emptyList()) }
     var searchRound by remember { mutableStateOf(0) }
 
     LaunchedEffect(searchRound) {
+        failedOn = null
         searching = true
         renderers = Dlna.discover(context)
         searching = false
@@ -492,8 +496,19 @@ private fun DlnaDialog(model: ChannelsViewModel, channel: Channel, onDismiss: ()
                         horizontalArrangement = Arrangement.spacedBy(12.dp)
                     ) {
                         CircularProgressIndicator(color = KT.accent, modifier = Modifier.size(22.dp))
-                        Text(stringResource(R.string.dlna_searching), fontSize = 13.sp)
+                        Text(
+                            when {
+                                searching -> stringResource(R.string.dlna_searching)
+                                attempt == 1 -> stringResource(R.string.dlna_starting)
+                                else -> stringResource(R.string.dlna_retrying, attempt, Dlna.ATTEMPTS)
+                            },
+                            fontSize = 13.sp
+                        )
                     }
+                    failedOn != null -> Text(
+                        stringResource(R.string.dlna_failed, failedOn.orEmpty()),
+                        fontSize = 13.sp
+                    )
                     renderers.isEmpty() -> Text(stringResource(R.string.dlna_none), fontSize = 13.sp)
                     else -> renderers.forEach { renderer ->
                         Text(
@@ -506,19 +521,23 @@ private fun DlnaDialog(model: ChannelsViewModel, channel: Channel, onDismiss: ()
                                 .clip(RoundedCornerShape(10.dp))
                                 .clickable(enabled = !sending) {
                                     sending = true
+                                    attempt = 1
+                                    // الجوال يسكت قبل الإرسال لا بعده، حتى لا ينافس التلفزيون
+                                    model.stopForTv()
                                     scope.launch {
-                                        val ok = Dlna.play(renderer, channel.url, channel.name)
+                                        val ok = Dlna.play(renderer, channel.url, channel.name) { attempt = it }
                                         sending = false
-                                        if (ok) model.pausePlayback()
-                                        Toast.makeText(
-                                            context,
-                                            context.getString(
-                                                if (ok) R.string.dlna_sent else R.string.dlna_failed,
-                                                renderer.name
-                                            ),
-                                            Toast.LENGTH_LONG
-                                        ).show()
-                                        if (ok) onDismiss()
+                                        if (ok) {
+                                            Toast.makeText(
+                                                context,
+                                                context.getString(R.string.dlna_sent, renderer.name),
+                                                Toast.LENGTH_LONG
+                                            ).show()
+                                            onDismiss()
+                                        } else {
+                                            model.resumeAfterTv()
+                                            failedOn = renderer.name
+                                        }
                                     }
                                 }
                                 .padding(vertical = 10.dp, horizontal = 6.dp)
@@ -528,11 +547,26 @@ private fun DlnaDialog(model: ChannelsViewModel, channel: Channel, onDismiss: ()
             }
         },
         confirmButton = {
-            TextButton(onClick = onDismiss) { Text(stringResource(R.string.close)) }
+            if (failedOn != null) {
+                TextButton(onClick = {
+                    onDismiss()
+                    val opened = ScreenMirroring.open(context)
+                    Toast.makeText(
+                        context,
+                        if (opened) R.string.mirror_hint else R.string.mirror_manual,
+                        Toast.LENGTH_LONG
+                    ).show()
+                }) { Text(stringResource(R.string.mirror_screen)) }
+            } else {
+                TextButton(onClick = onDismiss) { Text(stringResource(R.string.close)) }
+            }
         },
         dismissButton = {
-            if (!searching && !sending) {
-                TextButton(onClick = { searchRound += 1 }) { Text(stringResource(R.string.search_again)) }
+            when {
+                failedOn != null ->
+                    TextButton(onClick = { failedOn = null }) { Text(stringResource(R.string.dlna_try_again)) }
+                !searching && !sending ->
+                    TextButton(onClick = { searchRound += 1 }) { Text(stringResource(R.string.search_again)) }
             }
         }
     )

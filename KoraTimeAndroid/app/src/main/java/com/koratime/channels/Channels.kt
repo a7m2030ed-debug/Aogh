@@ -482,6 +482,7 @@ class ChannelsViewModel(
         retryJob?.cancel()
         retries = 0
         errorText = null
+        onTv = false
 
         // متصل بشاشة؟ الشاشة هي التي تعرض، والجوال يصمت
         castPlayer?.takeIf { isCasting }?.let { caster ->
@@ -525,9 +526,33 @@ class ChannelsViewModel(
         player.prepare()
     }
 
+    /**
+     * القناة انتقلت إلى التلفزيون فالجوال متوقّف عمداً: لا يعود يشغّلها وحده
+     * عند الرجوع للتبويب، والضغط على القناة نفسها يعيدها للجوال.
+     */
+    private var onTv = false
+
+    /**
+     * يوقف تنزيل البثّ على الجوال قبل نقل القناة للتلفزيون.
+     *
+     * الإيقاف المؤقّت وحده يترك المشغّل ينزّل من المصدر نفسه، فيتزاحم الجوال
+     * والتلفزيون على الشبكة وعلى الخادم لحظة بدء التلفزيون، وبعض الخوادم لا
+     * تقبل اتصالين بالقناة من البيت نفسه.
+     */
+    fun stopForTv() {
+        onTv = true
+        if (lazyPlayer.isInitialized()) player.stop()
+    }
+
+    /** التلفزيون لم يشغّلها: ترجع القناة للجوال كما كانت. */
+    fun resumeAfterTv() {
+        if (!onTv) return
+        current?.let { play(it) }
+    }
+
     /** تُستدعى عند ظهور تبويب القنوات: المخزون جاهز، فيبدأ الصوت فوراً. */
     fun resumePlayback() {
-        if (isCasting || !lazyPlayer.isInitialized()) return
+        if (isCasting || onTv || !lazyPlayer.isInitialized()) return
         player.playWhenReady = true
     }
 
@@ -589,7 +614,7 @@ class ChannelsViewModel(
     val hasUserChannels: Boolean get() = channels.any { !it.isDemo }
 
     fun select(channel: Channel) {
-        if (currentId == channel.id && errorText == null) return
+        if (currentId == channel.id && errorText == null && !onTv) return
         videoModeOverride = null
         currentId = channel.id
         settings.lastChannelId = channel.id
