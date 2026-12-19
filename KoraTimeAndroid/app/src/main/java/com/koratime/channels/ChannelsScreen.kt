@@ -380,8 +380,8 @@ private fun PlayerSurface(
             verticalAlignment = Alignment.CenterVertically,
             modifier = Modifier.align(Alignment.BottomEnd).padding(8.dp)
         ) {
-            // زرّ واحد لكل طرق العرض على التلفزيون، وكل خيار يشرح نفسه بسطر
-            // حتى لا يحتار المستخدم بين Cast وDLNA وعكس الشاشة.
+            // زرّ واحد لكل طرق العرض على التلفزيون، بخيارين قصيرين بلا شرح
+            // تقني: لا Cast ولا DLNA في عين المستخدم.
             Box {
                 var tvMenuOpen by remember { mutableStateOf(false) }
                 // زرّ Cast القياسي باقٍ لكنه مخفي: نضغطه من القائمة فيفتح
@@ -408,15 +408,15 @@ private fun PlayerSurface(
                     onClick = { tvMenuOpen = true }
                 )
                 DropdownMenu(expanded = tvMenuOpen, onDismissRequest = { tvMenuOpen = false }) {
-                    // Chromecast وعكس الشاشة خيار واحد: إن ظهر في الشبكة جهاز Cast
-                    // بثّت القناة له مباشرة، وإلا عُكست شاشة الجوال. المستخدم لا
-                    // يحتاج أن يعرف أي التقنيتين يدعم تلفزيونه.
+                    // اسمه «عكس الشاشة» فقط، وتحته خياران: إن ظهر في الشبكة جهاز
+                    // Chromecast أو Google TV بُثّت القناة له مباشرة، وإلا عُكست شاشة
+                    // الجوال. المستخدم لا يحتاج أن يعرف أي التقنيتين يدعم تلفزيونه.
                     TvMenuItem(
                         title = stringResource(
-                            if (model.isCasting) R.string.tv_cast_manage else R.string.tv_cast_or_mirror
+                            if (model.isCasting) R.string.tv_cast_manage else R.string.mirror_screen
                         ),
-                        hint = model.castDeviceName.takeIf { model.isCasting }
-                            ?: stringResource(R.string.tv_cast_or_mirror_hint),
+                        // اسم الجهاز حالةٌ لا شرح، فيبقى ظاهراً أثناء البثّ وحده
+                        hint = model.castDeviceName.takeIf { model.isCasting },
                         onClick = {
                             tvMenuOpen = false
                             val cast = castButton
@@ -434,7 +434,6 @@ private fun PlayerSurface(
                     )
                     TvMenuItem(
                         title = stringResource(R.string.dlna_option),
-                        hint = stringResource(R.string.dlna_hint),
                         onClick = {
                             tvMenuOpen = false
                             dlnaOpen = true
@@ -565,12 +564,12 @@ private fun PlayerCornerButton(
 
 /** خيار في قائمة العرض على التلفزيون: اسمه، وتحته سطر يشرح متى يناسب. */
 @Composable
-private fun TvMenuItem(title: String, hint: String, onClick: () -> Unit) {
+private fun TvMenuItem(title: String, hint: String? = null, onClick: () -> Unit) {
     DropdownMenuItem(
         text = {
             Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
                 Text(title, fontSize = 14.sp, fontWeight = FontWeight.SemiBold)
-                Text(hint, fontSize = 11.sp, color = KT.textSecondary)
+                if (hint != null) Text(hint, fontSize = 11.sp, color = KT.textSecondary)
             }
         },
         onClick = onClick
