@@ -33,14 +33,14 @@ enum Catalog {
             Team(ar: "التعاون", en: "Al Taawoun"),
             Team(ar: "الفتح", en: "Al Fateh"),
             Team(ar: "الخليج", en: "Al Khaleej"),
-            Team(ar: "النجمة", en: "Al Najma"),
+            Team(ar: "نيوم", en: "Neom"),
             Team(ar: "الرياض", en: "Al Riyadh"),
-            Team(ar: "ضمك", en: "Damac"),
-            Team(ar: "الفيحاء", en: "Al Feiha"),
+            Team(ar: "الفيحاء", en: "Al Fayha"),
             Team(ar: "الحزم", en: "Al Hazem"),
-            Team(ar: "الأخدود", en: "Al Okhdood"),
-            Team(ar: "الوحدة", en: "Al Wehda"),
             Team(ar: "الخلود", en: "Al Kholood"),
+            Team(ar: "الفيصلي", en: "Al Faisaly"),
+            Team(ar: "الدرعية", en: "Al Diriyah"),
+            Team(ar: "أبها", en: "Abha"),
         ]),
         League(id: "epl", ar: "الدوري الإنجليزي الممتاز", en: "English Premier League", teams: [
             Team(ar: "مانشستر سيتي", en: "Manchester City"),
@@ -120,5 +120,104 @@ enum Catalog {
     /// الفرق المتاحة بعد اختيار الدوريات.
     static func teams(in ids: [String]) -> [Team] {
         leagues.filter { ids.contains($0.id) }.flatMap(\.teams)
+    }
+
+    /// الفريق باسمه العربي كما يُحفظ في الإعدادات.
+    static func team(_ ar: String) -> Team? {
+        for league in leagues {
+            if let team = league.teams.first(where: { $0.ar == ar }) { return team }
+        }
+        return nil
+    }
+
+    /// دوري الفريق، ليتصدّر جدول المباريات عند من اختاره.
+    static func league(ofTeam ar: String) -> League? {
+        leagues.first { league in league.teams.contains { $0.ar == ar } }
+    }
+}
+
+/// فرق المستخدم المفضّلة جاهزة للمطابقة: في المباريات بالاسم كما يرسله
+/// المصدر، وفي الأخبار بالاسم داخل العنوان.
+///
+/// من اختار النصر يرى مبارياته وأخباره قبل غيرها، ثم دوريه كاملاً، ثم
+/// الباقي — والترتيب بين الفرق يتبع ترتيب اختيارها.
+struct FavoriteTeams {
+
+    let teams: [Team]
+    /// دوريات هذه الفرق بترتيب اختيارها، بلا تكرار.
+    let leagues: [League]
+
+    private let englishKeys: Set<String>
+    private let mentions: [NSRegularExpression]
+
+    init(_ names: [String]) {
+        teams = names.map { Catalog.team($0) ?? Team(ar: $0, en: $0) }
+        var seen = Set<String>()
+        leagues = names.compactMap { Catalog.league(ofTeam: $0) }.filter { seen.insert($0.id).inserted }
+        englishKeys = Set(teams.map { Self.key($0.en) }.filter { !$0.isEmpty })
+        mentions = teams.flatMap { [Self.arabicMention($0.ar), Self.englishMention($0.en)].compactMap { $0 } }
+    }
+
+    var isEmpty: Bool { teams.isEmpty }
+
+    /// هل الاسم القادم من المصدر لأحد فرق المستخدم؟ يكفي أن يتطابق
+    /// الاسم الإنجليزي بعد التنظيف، أو أن يُعرَّب إلى الاسم العربي نفسه —
+    /// والثاني يلتقط تهجئات المصادر المختلفة ("Al-Nassr" و"Al Nassr FC").
+    func isFavorite(_ sourceName: String) -> Bool {
+        guard !isEmpty, !sourceName.isEmpty else { return false }
+        if englishKeys.contains(Self.key(sourceName)) { return true }
+        let arabic = ArabicNames.team(sourceName, enabled: true)
+        return teams.contains { $0.ar == arabic }
+    }
+
+    /// هل يذكر النصّ أحد فرق المستخدم كاسمٍ مستقلّ لا كجزء من كلمة؟
+    func mentioned(in text: String) -> Bool {
+        guard !text.isEmpty else { return false }
+        let range = NSRange(text.startIndex..., in: text)
+        return mentions.contains { $0.firstMatch(in: text, options: [], range: range) != nil }
+    }
+
+    private static let noise: Set<String> = ["fc", "sc", "cf", "afc", "sfc", "club"]
+
+    private static func key(_ name: String) -> String {
+        let folded = name.folding(options: [.diacriticInsensitive, .caseInsensitive], locale: Locale(identifier: "en_US"))
+            .lowercased()
+        var words: [String] = []
+        var current = ""
+        for character in folded {
+            if character.isASCII, character.isLetter || character.isNumber {
+                current.append(character)
+            } else if !current.isEmpty {
+                words.append(current)
+                current = ""
+            }
+        }
+        if !current.isEmpty { words.append(current) }
+        return words.filter { !noise.contains($0) }.joined(separator: " ")
+    }
+
+    /// العربية تُلصق حروفاً قبل الاسم: «والنصر» و«بالنصر» و«للنصر»
+    /// (اللام تبتلع ألف «ال»). نقبلها، ونرفض ما يلتصق به حرف بعده أو
+    /// قبله غير ذلك، فلا يطابق «الشباب» داخل «الشبابية».
+    private static func arabicMention(_ name: String) -> NSRegularExpression? {
+        let trimmed = name.trimmingCharacters(in: .whitespaces)
+        guard !trimmed.isEmpty else { return nil }
+        let escaped = NSRegularExpression.escapedPattern(for: trimmed)
+        let forms: String
+        if trimmed.hasPrefix("ال"), trimmed.count > 2 {
+            let core = NSRegularExpression.escapedPattern(for: String(trimmed.dropFirst(2)))
+            forms = "(?:[وفبك]?\(escaped)|[وف]?لل\(core))"
+        } else {
+            forms = "(?:[وفبكل]?\(escaped))"
+        }
+        return try? NSRegularExpression(pattern: "(?<![\\p{L}\\p{M}])\(forms)(?![\\p{L}\\p{M}])")
+    }
+
+    private static func englishMention(_ name: String) -> NSRegularExpression? {
+        let trimmed = name.trimmingCharacters(in: .whitespaces)
+        guard trimmed.count >= 4, trimmed.contains(where: { $0.isASCII && $0.isLetter }) else { return nil }
+        let escaped = NSRegularExpression.escapedPattern(for: trimmed)
+        return try? NSRegularExpression(pattern: "(?<![\\p{L}])\(escaped)(?![\\p{L}])",
+                                        options: [.caseInsensitive])
     }
 }

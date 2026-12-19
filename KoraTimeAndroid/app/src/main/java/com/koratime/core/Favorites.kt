@@ -1,5 +1,8 @@
 package com.koratime.core
 
+import java.text.Normalizer
+import java.util.Locale
+
 /**
  * دوريات وفرق يختار منها المستخدم عند أول تشغيل، فتُرتَّب مبارياته
  * وتُبنى أخباره عليها.
@@ -34,10 +37,10 @@ object Catalog {
                 t("الشباب", "Al Shabab"), t("القادسية", "Al Qadsiah"),
                 t("الاتفاق", "Al Ettifaq"), t("التعاون", "Al Taawoun"),
                 t("الفتح", "Al Fateh"), t("الخليج", "Al Khaleej"),
-                t("النجمة", "Al Najma"), t("الرياض", "Al Riyadh"),
-                t("ضمك", "Damac"), t("الفيحاء", "Al Feiha"),
-                t("الحزم", "Al Hazem"), t("الأخدود", "Al Okhdood"),
-                t("الوحدة", "Al Wehda"), t("الخلود", "Al Kholood")
+                t("نيوم", "Neom"), t("الرياض", "Al Riyadh"),
+                t("الفيحاء", "Al Fayha"), t("الحزم", "Al Hazem"),
+                t("الخلود", "Al Kholood"), t("الفيصلي", "Al Faisaly"),
+                t("الدرعية", "Al Diriyah"), t("أبها", "Abha")
             )
         ),
         League(
@@ -124,4 +127,86 @@ object Catalog {
     /** أسماء الدوريات المختارة بالعربية والإنجليزية معاً، لمطابقة المصدر. */
     fun titles(leagueIds: Collection<String>): List<String> =
         leagues.filter { it.id in leagueIds }.flatMap { listOf(it.ar, it.en) }
+
+    /** الفريق باسمه العربي كما يُحفظ في الإعدادات. */
+    fun team(ar: String): Team? = leagues.firstNotNullOfOrNull { league ->
+        league.teams.firstOrNull { it.ar == ar }
+    }
+
+    /** دوري الفريق، ليتصدّر جدول المباريات عند من اختاره. */
+    fun leagueOf(teamAr: String): League? = leagues.firstOrNull { league ->
+        league.teams.any { it.ar == teamAr }
+    }
+}
+
+/**
+ * فرق المستخدم المفضّلة جاهزة للمطابقة: في المباريات بالاسم كما يرسله
+ * المصدر، وفي الأخبار بالاسم داخل العنوان.
+ *
+ * من اختار النصر يرى مبارياته وأخباره قبل غيرها، ثم دوريه كاملاً، ثم
+ * الباقي — والترتيب بين الفرق يتبع ترتيب اختيارها.
+ */
+class FavoriteTeams(names: List<String>) {
+
+    val teams: List<Team> = names.map { Catalog.team(it) ?: Team(it, it) }
+
+    /** دوريات هذه الفرق بترتيب اختيارها، بلا تكرار. */
+    val leagues: List<League> = names.mapNotNull { Catalog.leagueOf(it) }.distinct()
+
+    val isEmpty: Boolean get() = teams.isEmpty()
+
+    private val englishKeys = teams.map { key(it.en) }.filter { it.isNotEmpty() }.toSet()
+    private val mentions = teams.flatMap { listOfNotNull(arabicMention(it.ar), englishMention(it.en)) }
+
+    /**
+     * هل الاسم القادم من المصدر لأحد فرق المستخدم؟ يكفي أن يتطابق
+     * الاسم الإنجليزي بعد التنظيف، أو أن يُعرَّب إلى الاسم العربي نفسه —
+     * والثاني يلتقط تهجئات المصادر المختلفة ("Al-Nassr" و"Al Nassr FC").
+     */
+    fun isFavorite(sourceName: String): Boolean {
+        if (isEmpty || sourceName.isBlank()) return false
+        if (key(sourceName) in englishKeys) return true
+        val arabic = ArabicNames.team(sourceName, enabled = true)
+        return teams.any { it.ar == arabic }
+    }
+
+    /** هل يذكر النصّ أحد فرق المستخدم كاسمٍ مستقلّ لا كجزء من كلمة؟ */
+    fun mentionedIn(text: String): Boolean =
+        text.isNotBlank() && mentions.any { it.containsMatchIn(text) }
+
+    private companion object {
+
+        fun key(name: String): String {
+            var text = Normalizer.normalize(name.lowercase(Locale.US), Normalizer.Form.NFD)
+                .replace(Regex("\\p{M}+"), "")
+            text = text.replace(Regex("[^a-z0-9]+"), " ")
+            return text.split(" ")
+                .filter { it.isNotBlank() && it !in setOf("fc", "sc", "cf", "afc", "sfc", "club") }
+                .joinToString(" ")
+        }
+
+        /**
+         * العربية تُلصق حروفاً قبل الاسم: «والنصر» و«بالنصر» و«للنصر»
+         * (اللام تبتلع ألف «ال»). نقبلها، ونرفض ما يلتصق به حرف بعده أو
+         * قبله غير ذلك، فلا يطابق «الشباب» داخل «الشبابية».
+         */
+        fun arabicMention(name: String): Regex? {
+            val trimmed = name.trim()
+            if (trimmed.isEmpty()) return null
+            val escaped = Regex.escape(trimmed)
+            val forms = if (trimmed.startsWith("ال") && trimmed.length > 2) {
+                val core = Regex.escape(trimmed.removePrefix("ال"))
+                "(?:[وفبك]?$escaped|[وف]?لل$core)"
+            } else {
+                "(?:[وفبكل]?$escaped)"
+            }
+            return Regex("(?<![\\p{L}\\p{M}])$forms(?![\\p{L}\\p{M}])")
+        }
+
+        fun englishMention(name: String): Regex? {
+            val trimmed = name.trim()
+            if (trimmed.length < 4 || trimmed.none { it in 'a'..'z' || it in 'A'..'Z' }) return null
+            return Regex("(?<![\\p{L}])${Regex.escape(trimmed)}(?![\\p{L}])", RegexOption.IGNORE_CASE)
+        }
+    }
 }

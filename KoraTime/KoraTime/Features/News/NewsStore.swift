@@ -46,12 +46,24 @@ final class NewsStore {
         var collected: [NewsItem] = []
         var errors: [String] = []
 
-        await withTaskGroup(of: FeedResult.self) { group in
+        // أخبار فرق المستخدم تتقدّم: ما جاء من خلاصة فريقه، أو ذكر فريقه
+        // في عنوانه. وفي البحث يبقى الترتيب بالتاريخ وحده.
+        let favorites = FavoriteTeams(isSearching ? [] : settings.favoriteTeams)
+        let teamFeeds = Set(favorites.teams.compactMap { GoogleNews.url(for: $0.ar)?.absoluteString })
+
+        await withTaskGroup(of: (String, FeedResult).self) { group in
             for source in sources {
-                group.addTask { await NewsStore.fetch(source) }
+                group.addTask {
+                    let result = await NewsStore.fetch(source)
+                    return (source.urlString, result)
+                }
             }
-            for await result in group {
-                collected.append(contentsOf: result.items)
+            for await (url, result) in group {
+                let fromTeamFeed = teamFeeds.contains(url)
+                for var item in result.items {
+                    if fromTeamFeed || favorites.mentioned(in: item.title) { item.favorite = true }
+                    collected.append(item)
+                }
                 if let error = result.error { errors.append(error) }
             }
         }
@@ -112,12 +124,14 @@ final class NewsStore {
         }
     }
 
-    /// إزالة المكرّر، فصل اسم الموقع عن العنوان، ثم الترتيب بالأحدث.
+    /// إزالة المكرّر، فصل اسم الموقع عن العنوان، ثم الترتيب: أخبار الفريق
+    /// الحديثة أولاً، ثم الأحدث.
     nonisolated private static func merge(_ input: [NewsItem]) -> [NewsItem] {
         var seen = Set<String>()
         var result: [NewsItem] = []
 
-        for item in input {
+        // أخبار الفريق أولاً، فيُحتفظ بنسختها عند التكرار
+        for item in input.filter(\.favorite) + input.filter({ !$0.favorite }) {
             let split = HTMLText.splitSourceSuffix(item.title)
             let cleaned = NewsItem(
                 id: item.id,
@@ -126,7 +140,8 @@ final class NewsStore {
                 link: item.link,
                 imageURL: item.imageURL,
                 source: split.source ?? item.source,
-                date: item.date
+                date: item.date,
+                favorite: item.favorite
             )
 
             let fingerprint = signature(of: cleaned.title)
@@ -134,7 +149,16 @@ final class NewsStore {
             result.append(cleaned)
         }
 
+        // أخبار فرق المستخدم من الأيام الثلاثة الأخيرة في الأعلى، ثم الباقي
+        // بالتاريخ. القديم منها لا يتقدّم: خبر عمره أسبوع لا يسبق خبر اليوم.
+        let recent = Date().addingTimeInterval(-3 * 24 * 60 * 60)
+        func pinned(_ item: NewsItem) -> Bool {
+            guard item.favorite, let date = item.date else { return false }
+            return date >= recent
+        }
+
         result.sort { lhs, rhs in
+            if pinned(lhs) != pinned(rhs) { return pinned(lhs) }
             switch (lhs.date, rhs.date) {
             case let (left?, right?): return left > right
             case (nil, _): return false

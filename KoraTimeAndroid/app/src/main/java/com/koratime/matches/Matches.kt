@@ -10,12 +10,14 @@ import com.koratime.core.AppConfig
 import com.koratime.core.AppText
 import com.koratime.core.ArabicNames
 import com.koratime.core.Catalog
+import com.koratime.core.FavoriteTeams
 import com.koratime.core.Http
 import com.koratime.core.KTDate
 import com.koratime.core.Settings
 import com.koratime.core.ktJson
 import java.util.Date
 import java.util.Locale
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
@@ -253,7 +255,7 @@ class MatchesViewModel(private val settings: Settings) : ViewModel() {
         get() = if (settings.apiFootballKey.isNotBlank() || AppConfig.cachedProxyBase != null) {
             ApiFootballProvider(settings.apiFootballKey).attribution
         } else {
-            SportsDbProvider(settings.sportsDbKey).attribution
+            EspnProvider().attribution
         }
 
     private val dayMatches: List<Match>
@@ -282,9 +284,28 @@ class MatchesViewModel(private val settings: Settings) : ViewModel() {
         return chosen.size + 1
     }
 
+    /** موضع البطولة بين دوريات فرق المستخدم: دوري فريقه يتصدّر. */
+    private fun teamLeagueRank(title: String, favorites: FavoriteTeams): Int {
+        if (favorites.isEmpty) return 0
+        val needle = title.lowercase(Locale.US)
+        favorites.leagues.forEachIndexed { position, league ->
+            if (league.ar == title ||
+                needle.contains(league.ar.lowercase(Locale.US)) ||
+                needle.contains(league.en.lowercase(Locale.US))
+            ) {
+                return position
+            }
+        }
+        return favorites.leagues.size + 1
+    }
+
     val sections: List<MatchSection>
         get() {
             val arabic = settings.arabicNames
+            val favorites = FavoriteTeams(settings.favoriteTeams)
+            fun isFavorite(match: Match) =
+                favorites.isFavorite(match.homeName) || favorites.isFavorite(match.awayName)
+
             val visible = dayMatches.filter {
                 (!liveOnly || it.isLive) && it.matches(query, arabic)
             }
@@ -295,17 +316,22 @@ class MatchesViewModel(private val settings: Settings) : ViewModel() {
                         id = title,
                         title = title,
                         badge = items.firstOrNull()?.competitionBadge,
+                        // مباراة فريق المستخدم أولاً، ثم الجارية، ثم بالموعد
                         matches = items.sortedWith(
-                            compareByDescending<Match> { it.isLive }
+                            compareByDescending<Match> { isFavorite(it) }
+                                .thenByDescending { it.isLive }
                                 .thenBy { it.kickoff?.time ?: Long.MAX_VALUE }
                         )
                     )
                 }
-                // الأهمية قبل «فيها مباراة مباشرة»: كان دوري صغير فيه مباراة
+                // البطولة التي يلعب فيها فريق المستخدم اليوم أولاً، ثم دوري
+                // فريقه كاملاً، ثم دورياته المختارة، ثم الأهمية العامة.
+                // والأهمية قبل «فيها مباراة مباشرة»: كان دوري صغير فيه مباراة
                 // جارية يقفز فوق روشن والدوريات الكبرى، وهذا عكس المطلوب.
-                // ودوريات المستخدم المختارة تسبق الجميع.
                 .sortedWith(
-                    compareBy<MatchSection> { favoriteRank(it.title) }
+                    compareByDescending<MatchSection> { section -> section.matches.any { isFavorite(it) } }
+                        .thenBy { teamLeagueRank(it.title, favorites) }
+                        .thenBy { favoriteRank(it.title) }
                         .thenBy { CompetitionPriority.rank(it.title) }
                         .thenByDescending { it.liveCount > 0 }
                         .thenBy { it.title }
@@ -334,11 +360,12 @@ class MatchesViewModel(private val settings: Settings) : ViewModel() {
 
         loadJob = viewModelScope.launch {
             try {
-                // ثلاثة مسارات بالترتيب:
+                // أربعة مسارات بالترتيب:
                 // ١. مفتاح المستخدم الشخصي إن وضعه — حصّته وحده.
-                // ٢. الوسيط المنشور — يملك المفتاح ويخزّن، فيرى كل مستخدم
-                //    الجدول كاملاً بلا تسجيل. وهذا ما يراه أغلب الناس.
-                // ٣. المصدر القديم بحدوده — شبكة أمان حين يسقط ما قبله.
+                // ٢. الوسيط المنشور إن وُجد — يملك المفتاح ويخزّن.
+                // ٣. ESPN — الجدول كاملاً بلا مفتاح، وفيه روشن وآسيا. وهذا
+                //    ما يراه أغلب الناس ما دام الوسيط غير منشور.
+                // ٤. المصدر القديم بحدوده — شبكة أمان حين يسقط ما قبله.
                 val apiKey = settings.apiFootballKey.trim()
                 var proxy = AppConfig.cachedProxyBase
                 if (proxy == null && apiKey.isBlank()) {
@@ -352,8 +379,20 @@ class MatchesViewModel(private val settings: Settings) : ViewModel() {
                     emptyList()
                 }
                 // يوم فارغ قد يكون حدّ الخطة أو عطباً في الوسيط، لا يوماً بلا
-                // مباريات — فنسأل المصدر القديم قبل إظهار شاشة خالية.
-                val result = primary.ifEmpty { SportsDbProvider(settings.sportsDbKey).matches(day) }
+                // مباريات — فنسأل ESPN ثم المصدر القديم قبل إظهار شاشة خالية.
+                val espn = if (primary.isEmpty()) {
+                    try {
+                        EspnProvider().matches(day)
+                    } catch (error: CancellationException) {
+                        throw error
+                    } catch (error: Exception) {
+                        emptyList()
+                    }
+                } else {
+                    emptyList()
+                }
+                val result = primary.ifEmpty { espn }
+                    .ifEmpty { SportsDbProvider(settings.sportsDbKey).matches(day) }
                 cache[key] = result
                 lastUpdated = Date()
                 errorMessage = null

@@ -45,6 +45,10 @@ final class MatchesStore {
     /// المباريات مرتّبة تحت بطولاتها: البطولة التي فيها مباراة مباشرة أولاً.
     var sections: [MatchSection] {
         let arabic = settings.arabicNames
+        let favorites = FavoriteTeams(settings.favoriteTeams)
+        func isFavorite(_ match: Match) -> Bool {
+            favorites.isFavorite(match.homeName) || favorites.isFavorite(match.awayName)
+        }
         var buckets: [String: MatchSection] = [:]
 
         for match in visibleMatches {
@@ -66,7 +70,10 @@ final class MatchesStore {
         return buckets.values
             .map { section in
                 var sorted = section
+                // مباراة فريق المستخدم أولاً، ثم الجارية، ثم بالموعد
                 sorted.matches.sort { lhs, rhs in
+                    let lhsFavorite = isFavorite(lhs)
+                    if lhsFavorite != isFavorite(rhs) { return lhsFavorite }
                     if lhs.isLive != rhs.isLive { return lhs.isLive }
                     switch (lhs.kickoff, rhs.kickoff) {
                     case let (left?, right?): return left < right
@@ -76,10 +83,17 @@ final class MatchesStore {
                 }
                 return sorted
             }
-            // الأهمية قبل «فيها مباراة مباشرة»: كان دوري صغير فيه مباراة
+            // البطولة التي يلعب فيها فريق المستخدم اليوم أولاً، ثم دوري
+            // فريقه كاملاً، ثم دورياته المختارة، ثم الأهمية العامة.
+            // والأهمية قبل «فيها مباراة مباشرة»: كان دوري صغير فيه مباراة
             // جارية يقفز فوق روشن والدوريات الكبرى، وهذا عكس المطلوب.
-            // ودوريات المستخدم المختارة تسبق الجميع.
             .sorted { lhs, rhs in
+                let lhsHasTeam = lhs.matches.contains(where: isFavorite)
+                let rhsHasTeam = rhs.matches.contains(where: isFavorite)
+                if lhsHasTeam != rhsHasTeam { return lhsHasTeam }
+                let lhsTeamLeague = teamLeagueRank(lhs.title, favorites)
+                let rhsTeamLeague = teamLeagueRank(rhs.title, favorites)
+                if lhsTeamLeague != rhsTeamLeague { return lhsTeamLeague < rhsTeamLeague }
                 let lhsFavorite = favoriteRank(lhs.title)
                 let rhsFavorite = favoriteRank(rhs.title)
                 if lhsFavorite != rhsFavorite { return lhsFavorite < rhsFavorite }
@@ -89,6 +103,20 @@ final class MatchesStore {
                 if (lhs.liveCount > 0) != (rhs.liveCount > 0) { return lhs.liveCount > 0 }
                 return lhs.title < rhs.title
             }
+    }
+
+    /// موضع البطولة بين دوريات فرق المستخدم: دوري فريقه يتصدّر.
+    private func teamLeagueRank(_ title: String, _ favorites: FavoriteTeams) -> Int {
+        guard !favorites.isEmpty else { return 0 }
+        let needle = title.lowercased()
+        for (position, league) in favorites.leagues.enumerated() {
+            if league.ar == title
+                || needle.contains(league.ar.lowercased())
+                || needle.contains(league.en.lowercased()) {
+                return position
+            }
+        }
+        return favorites.leagues.count + 1
     }
 
     /// موضع البطولة في دوريات المستخدم المختارة، ومن لم يختر شيئاً يتساوى
@@ -112,7 +140,7 @@ final class MatchesStore {
         let hasKey = !settings.apiFootballKey
             .trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
         let hasProxy = AppConfig.shared.cachedProxyBase != nil
-        return (hasKey || hasProxy) ? L.s("attribution_apifootball") : fallbackProvider.attribution
+        return (hasKey || hasProxy) ? L.s("attribution_apifootball") : EspnProvider().attribution
     }
 
     /// المصدر القديم بحدوده المعروفة — يعمل بلا مفتاح، ويبقى شبكةَ أمان
@@ -126,12 +154,13 @@ final class MatchesStore {
         }
     }
 
-    /// ثلاثة مسارات بالترتيب:
+    /// أربعة مسارات بالترتيب:
     ///
     /// ١. مفتاح المستخدم الشخصي إن وضعه — حصّته وحده ولا يعتمد على خادمنا.
-    /// ٢. الوسيط المنشور — يملك المفتاح ويخزّن، فيرى كل مستخدم الجدول
-    ///    كاملاً بلا تسجيل. وهذا ما يراه أغلب الناس.
-    /// ٣. المصدر القديم بحدوده المعروفة — شبكة أمان حين يسقط ما قبله.
+    /// ٢. الوسيط المنشور إن وُجد — يملك المفتاح ويخزّن.
+    /// ٣. ESPN — الجدول كاملاً بلا مفتاح، وفيه روشن وآسيا. وهذا ما يراه أغلب
+    ///    الناس ما دام الوسيط غير منشور.
+    /// ٤. المصدر القديم بحدوده المعروفة — شبكة أمان حين يسقط ما قبله.
     ///
     /// تُقرأ الإعدادات هنا قبل بدء المهمّة، فلا تُلمَس من خارج الخيط الرئيسي.
     private var fetchPlan: (key: String, proxy: String?, fallback: MatchesProviding) {
@@ -157,8 +186,16 @@ final class MatchesStore {
             let primary = try await ApiFootballProvider(apiKey: key, proxyBase: proxy)
                 .matches(on: day)
             // يوم بلا مباريات قد يكون حدّ الخطة أو عطباً في الوسيط، لا يوماً
-            // فارغاً — فنسأل المصدر القديم قبل أن نُظهر شاشة خالية.
+            // فارغاً — فنسأل ESPN ثم المصدر القديم قبل أن نُظهر شاشة خالية.
             if !primary.isEmpty { return primary }
+        }
+        do {
+            let espn = try await EspnProvider().matches(on: day)
+            if !espn.isEmpty { return espn }
+        } catch is CancellationError {
+            throw CancellationError()
+        } catch {
+            // ESPN واجهة غير رسمية: إن سقطت ننتقل بصمت إلى المصدر القديم
         }
         return try await fallback.matches(on: day)
     }

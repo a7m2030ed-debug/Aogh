@@ -8,6 +8,8 @@ struct NewsItem: Identifiable, Hashable {
     let imageURL: URL?
     let source: String
     let date: Date?
+    /// عن أحد فرق المستخدم المفضّلة، فيتقدّم على غيره.
+    var favorite: Bool = false
 
     var relativeDate: String {
         guard let date = date else { return "" }

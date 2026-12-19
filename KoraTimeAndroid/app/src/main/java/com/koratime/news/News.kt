@@ -9,6 +9,7 @@ import androidx.lifecycle.viewModelScope
 import com.koratime.core.Http
 import com.koratime.R
 import com.koratime.core.AppText
+import com.koratime.core.FavoriteTeams
 import com.koratime.core.KTDate
 import com.koratime.core.Settings
 import kotlinx.coroutines.Dispatchers
@@ -29,7 +30,9 @@ data class NewsItem(
     val link: String?,
     val imageUrl: String?,
     val source: String,
-    val date: Date?
+    val date: Date?,
+    /** عن أحد فرق المستخدم المفضّلة، فيتقدّم على غيره. */
+    val favorite: Boolean = false
 ) {
     val relativeDate: String get() = date?.let { KTDate.ago(it) }.orEmpty()
 }
@@ -238,13 +241,26 @@ class NewsViewModel(private val settings: Settings) : ViewModel() {
                 return@launch
             }
 
+            // أخبار فرق المستخدم تتقدّم: ما جاء من خلاصة فريقه، أو ذكر
+            // فريقه في عنوانه. وفي البحث يبقى الترتيب بالتاريخ وحده.
+            val favorites = FavoriteTeams(if (isSearching) emptyList() else settings.favoriteTeams)
+            val teamFeeds = favorites.teams.map { Settings.googleNews(it.ar) }.toSet()
+
             // كل خلاصة تُعيد نتيجتها وخطأها معاً بدل الكتابة في قائمة مشتركة
             val outcomes = coroutineScope {
                 sources.map { source ->
                     async(Dispatchers.IO) {
                         val label = source.substringAfter("//").substringBefore('/')
                         try {
-                            FeedParser.parse(Http.text(source, maxAgeSeconds = 300), label) to null
+                            val parsed = FeedParser.parse(Http.text(source, maxAgeSeconds = 300), label)
+                            val fromTeamFeed = source in teamFeeds
+                            parsed.map { item ->
+                                if (fromTeamFeed || favorites.mentionedIn(item.title)) {
+                                    item.copy(favorite = true)
+                                } else {
+                                    item
+                                }
+                            } to null
                         } catch (error: Exception) {
                             emptyList<NewsItem>() to AppText.get(R.string.news_feed_error, label, error.message.orEmpty())
                         }
@@ -266,7 +282,8 @@ class NewsViewModel(private val settings: Settings) : ViewModel() {
         val seen = HashSet<String>()
         val result = mutableListOf<NewsItem>()
 
-        for (item in input) {
+        // أخبار الفريق أولاً، فيُحتفظ بنسختها عند التكرار
+        for (item in input.sortedByDescending { it.favorite }) {
             val (title, source) = HtmlText.splitSource(item.title)
             val cleaned = item.copy(title = title, source = source ?: item.source)
             val fingerprint = cleaned.title.lowercase(Locale.US)
@@ -276,6 +293,16 @@ class NewsViewModel(private val settings: Settings) : ViewModel() {
             result += cleaned
         }
 
-        return result.sortedByDescending { it.date?.time ?: 0L }.take(150)
+        // أخبار فرق المستخدم من الأيام الثلاثة الأخيرة في الأعلى، ثم الباقي
+        // بالتاريخ. القديم منها لا يتقدّم: خبر عمره أسبوع لا يسبق خبر اليوم.
+        val recent = System.currentTimeMillis() - FAVORITE_WINDOW_MS
+        return result.sortedWith(
+            compareByDescending<NewsItem> { it.favorite && (it.date?.time ?: 0L) >= recent }
+                .thenByDescending { it.date?.time ?: 0L }
+        ).take(150)
+    }
+
+    private companion object {
+        const val FAVORITE_WINDOW_MS = 3L * 24 * 60 * 60 * 1000
     }
 }
