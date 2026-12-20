@@ -19,6 +19,7 @@
 
 import argparse
 import concurrent.futures
+import gzip
 import json
 import re
 import sys
@@ -65,6 +66,14 @@ def fetch(url, headers=None):
     try:
         with urllib.request.urlopen(request, timeout=TIMEOUT) as response:
             body = response.read(262144)
+            # بعض الخوادم ترسل القائمة مضغوطة gzip حتى بلا طلب (الكويت
+            # الرياضية بلس مثلاً). المشغّلات تفكّها وحدها، أما urllib فلا،
+            # فكانت القناة تُحذف كل يوم على أنها «ليست قائمة HLS».
+            if body[:2] == b"\x1f\x8b" or response.headers.get("Content-Encoding", "").lower() == "gzip":
+                try:
+                    body = gzip.decompress(body)
+                except (OSError, EOFError):
+                    pass
             return response.status, body.decode("utf-8", errors="replace"), None
     except urllib.error.HTTPError as error:
         return error.code, "", f"HTTP {error.code}"
