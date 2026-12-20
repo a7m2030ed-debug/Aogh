@@ -12,6 +12,8 @@ struct Channel: Identifiable, Hashable {
     var isDemo: Bool
     /// محجوبة عن خارج المنطقة — قد تعمل عند المستخدم ولا تعمل في الفحص الآلي.
     var geoRestricted: Bool
+    /// تصنيف القائمة المنشورة (sports وmovies وnews وgeneral)؛ قوائم المستخدم بلا تصنيف.
+    var category: String?
 
     init(id: String? = nil,
          name: String,
@@ -22,7 +24,8 @@ struct Channel: Identifiable, Hashable {
          referer: String? = nil,
          note: String? = nil,
          isDemo: Bool = false,
-         geoRestricted: Bool = false) {
+         geoRestricted: Bool = false,
+         category: String? = nil) {
         self.name = name
         self.group = group
         self.logo = logo
@@ -32,6 +35,7 @@ struct Channel: Identifiable, Hashable {
         self.note = note
         self.isDemo = isDemo
         self.geoRestricted = geoRestricted
+        self.category = category
         self.id = id ?? Channel.makeID(name: name, url: url)
     }
 
@@ -56,6 +60,13 @@ struct Channel: Identifiable, Hashable {
         return result
     }
 
+    /// رياضية؟ من التصنيف الصريح، وإلا من اسم الفئة كما يفعل أندرويد.
+    var isSports: Bool {
+        if let category = category, !category.isEmpty { return category == "sports" }
+        let lowered = group.lowercased()
+        return ["رياض", "sport", "كرة", "football", "soccer"].contains { lowered.contains($0) }
+    }
+
     var isPlayable: Bool {
         guard let streamURL = streamURL else { return false }
         return streamURL.scheme?.hasPrefix("http") == true
@@ -65,7 +76,7 @@ struct Channel: Identifiable, Hashable {
 extension Channel: Codable {
 
     enum CodingKeys: String, CodingKey {
-        case id, name, group, logo, url, userAgent, referer, note, isDemo, geoRestricted
+        case id, name, group, logo, url, userAgent, referer, note, isDemo, geoRestricted, category
     }
 
     init(from decoder: Decoder) throws {
@@ -82,7 +93,8 @@ extension Channel: Codable {
             referer: try container.decodeIfPresent(String.self, forKey: .referer),
             note: try container.decodeIfPresent(String.self, forKey: .note),
             isDemo: try container.decodeIfPresent(Bool.self, forKey: .isDemo) ?? false,
-            geoRestricted: try container.decodeIfPresent(Bool.self, forKey: .geoRestricted) ?? false
+            geoRestricted: try container.decodeIfPresent(Bool.self, forKey: .geoRestricted) ?? false,
+            category: try container.decodeIfPresent(String.self, forKey: .category)
         )
     }
 }

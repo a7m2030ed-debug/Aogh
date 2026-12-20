@@ -12,7 +12,6 @@ final class ChannelsStore {
     /// أخطاء تحميل قوائم المستخدم، تُعرض في الإعدادات وفي أسفل القائمة.
     private(set) var loadErrors: [String] = []
 
-    var selectedGroup: String?
     var query: String = ""
 
     private var hasLoaded = false
@@ -24,22 +23,12 @@ final class ChannelsStore {
         self.settings = settings
     }
 
-    var groups: [String] {
-        var seen: [String] = []
-        for channel in channels where !seen.contains(channel.group) {
-            seen.append(channel.group)
-        }
-        return seen
-    }
-
     var visibleChannels: [Channel] {
         let trimmed = query.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !trimmed.isEmpty else { return channels }
         return channels.filter { channel in
-            let groupMatches = selectedGroup == nil || channel.group == selectedGroup
-            let queryMatches = trimmed.isEmpty
-                || channel.name.localizedCaseInsensitiveContains(trimmed)
+            channel.name.localizedCaseInsensitiveContains(trimmed)
                 || channel.group.localizedCaseInsensitiveContains(trimmed)
-            return groupMatches && queryMatches
         }
     }
 
@@ -88,9 +77,10 @@ final class ChannelsStore {
 
         var collected: [Channel] = []
         let catalog = await ChannelsStore.catalogChannels()
-        collected.append(contentsOf: settings.showDemoChannels
-                         ? catalog
-                         : catalog.filter { !$0.isDemo })
+        // القنوات الرياضية وحدها؛ التجريبية تبقى لمن فعّلها لاختبار التشغيل.
+        collected.append(contentsOf: catalog.filter {
+            $0.isDemo ? settings.showDemoChannels : $0.isSports
+        })
 
         let sources = settings.playlists.filter { $0.isEnabled && $0.url != nil }
         for source in sources {
@@ -112,10 +102,6 @@ final class ChannelsStore {
         channels = ChannelsStore.deduplicated(collected)
         hasLoaded = true
         isLoading = false
-
-        if let selectedGroup = selectedGroup, !groups.contains(selectedGroup) {
-            self.selectedGroup = nil
-        }
     }
 
     func invalidate() {

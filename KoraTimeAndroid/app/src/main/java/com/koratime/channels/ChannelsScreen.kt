@@ -1,7 +1,5 @@
 package com.koratime.channels
 
-import android.content.Intent
-import android.net.Uri
 import android.view.MotionEvent
 import android.view.ScaleGestureDetector
 import android.widget.Toast
@@ -63,7 +61,6 @@ import androidx.mediarouter.app.MediaRouteButton
 import com.google.android.gms.cast.framework.CastButtonFactory
 import coil.compose.AsyncImage
 import kotlinx.coroutines.launch
-import com.koratime.Broadcasters
 import com.koratime.R
 import com.koratime.cast.Dlna
 import com.koratime.cast.ScreenMirroring
@@ -131,13 +128,9 @@ fun ChannelsScreen(
 
     Row(modifier = Modifier.fillMaxSize()) {
         // أول عنصر في الاتجاه من اليمين لليسار يقع في أقصى اليمين
-        KindBar(model = model, modifier = Modifier.width(60.dp).fillMaxHeight())
-
-        Box(modifier = Modifier.width(1.dp).fillMaxHeight().background(KT.hairline))
-
         ChannelRail(
             model = model,
-            modifier = Modifier.width(104.dp).fillMaxHeight(),
+            modifier = Modifier.width(112.dp).fillMaxHeight(),
             onOpenSettings = onOpenSettings
         )
 
@@ -180,28 +173,6 @@ fun ChannelsScreen(
                                         overflow = TextOverflow.Ellipsis
                                     )
                                 }
-                            }
-                        }
-                    }
-                }
-
-                item {
-                    KTCard(modifier = Modifier.fillMaxWidth()) {
-                        Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                            Text(stringResource(R.string.exclusive_competitions), fontSize = 13.sp, fontWeight = FontWeight.Bold, color = KT.text)
-                            Broadcasters.all.forEach { broadcaster ->
-                                Text(broadcaster.note, fontSize = 12.sp, color = KT.textSecondary)
-                                Text(
-                                    stringResource(R.string.open_broadcaster, broadcaster.name),
-                                    fontSize = 13.sp,
-                                    fontWeight = FontWeight.Bold,
-                                    color = KT.accent,
-                                    modifier = Modifier.clickable {
-                                        context.startActivity(
-                                            Intent(Intent.ACTION_VIEW, Uri.parse(broadcaster.openUrl))
-                                        )
-                                    }
-                                )
                             }
                         }
                     }
@@ -610,95 +581,6 @@ private fun TvMenuItem(title: String, hint: String? = null, onClick: () -> Unit)
     )
 }
 
-/**
- * الشريط الجانبي الأيمن: أربع أيقونات، كل واحدة تعرض تصنيفها وحده —
- * رياضة وأفلام وأخبار وعامة. الرقم تحت كل أيقونة عدد قنواتها.
- */
-@Composable
-private fun KindBar(model: ChannelsViewModel, modifier: Modifier = Modifier) {
-    Column(
-        modifier = modifier.background(KT.bgSoft).padding(vertical = 10.dp),
-        horizontalAlignment = Alignment.CenterHorizontally,
-        verticalArrangement = Arrangement.spacedBy(8.dp)
-    ) {
-        ChannelKind.entries.forEach { kind ->
-            val selected = model.selectedKind == kind
-            val tint = if (selected) KT.accent else KT.textSecondary
-            Column(
-                horizontalAlignment = Alignment.CenterHorizontally,
-                verticalArrangement = Arrangement.spacedBy(3.dp),
-                modifier = Modifier
-                    .padding(horizontal = 5.dp)
-                    .fillMaxWidth()
-                    .clip(RoundedCornerShape(12.dp))
-                    .background(if (selected) KT.accent.copy(alpha = 0.14f) else Color.Transparent)
-                    .clickable { model.selectKind(kind) }
-                    .padding(vertical = 8.dp)
-            ) {
-                Icon(kind.icon, contentDescription = null, tint = tint, modifier = Modifier.size(24.dp))
-                Text(
-                    stringResource(kind.title),
-                    fontSize = 10.sp,
-                    fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium,
-                    color = tint,
-                    maxLines = 1
-                )
-                Text("${model.count(kind)}", fontSize = 9.sp, color = KT.textFaint, maxLines = 1)
-            }
-        }
-    }
-}
-
-@Composable
-private fun OriginChip(
-    title: String,
-    count: Int?,
-    selected: Boolean,
-    modifier: Modifier = Modifier,
-    onClick: () -> Unit
-) {
-    Column(
-        horizontalAlignment = Alignment.CenterHorizontally,
-        modifier = modifier
-            .clip(RoundedCornerShape(10.dp))
-            .background(if (selected) KT.accent.copy(alpha = 0.18f) else KT.card)
-            .border(
-                1.dp,
-                if (selected) KT.accent.copy(alpha = 0.55f) else KT.hairline,
-                RoundedCornerShape(10.dp)
-            )
-            .clickable(onClick = onClick)
-            .padding(vertical = 4.dp)
-    ) {
-        Text(
-            title,
-            fontSize = 9.sp,
-            fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium,
-            color = if (selected) KT.accent else KT.textSecondary,
-            maxLines = 1
-        )
-        if (count != null) {
-            Text("$count", fontSize = 8.sp, color = KT.textFaint, maxLines = 1)
-        }
-    }
-}
-
-private val ChannelKind.icon: androidx.compose.ui.graphics.vector.ImageVector
-    get() = when (this) {
-        ChannelKind.SPORTS -> KTIcons.Ball
-        ChannelKind.MOVIES -> KTIcons.Film
-        ChannelKind.NEWS -> KTIcons.Newspaper
-        ChannelKind.GENERAL -> KTIcons.Tv
-    }
-
-private val ChannelKind.title: Int
-    get() = when (this) {
-        ChannelKind.SPORTS -> R.string.kind_sports
-        ChannelKind.MOVIES -> R.string.kind_movies
-        ChannelKind.NEWS -> R.string.kind_news
-        ChannelKind.GENERAL -> R.string.kind_general
-    }
-
 @Composable
 private fun ChannelRail(
     model: ChannelsViewModel,
@@ -711,37 +593,6 @@ private fun ChannelRail(
                 Text(stringResource(R.string.channels_title), fontSize = 12.sp, fontWeight = FontWeight.ExtraBold, color = KT.text)
                 Box(modifier = Modifier.weight(1f))
                 Text("${model.visibleChannels.size}", fontSize = 10.sp, color = KT.textFaint)
-            }
-
-            // داخل كل أيقونة قسمان فقط: عربية وأجنبية
-            Row(
-                modifier = Modifier.fillMaxWidth().padding(top = 6.dp),
-                horizontalArrangement = Arrangement.spacedBy(3.dp)
-            ) {
-                listOf(null, ChannelOrigin.ARAB, ChannelOrigin.FOREIGN).forEach { origin ->
-                    OriginChip(
-                        title = stringResource(
-                            when (origin) {
-                                null -> R.string.filter_all
-                                ChannelOrigin.ARAB -> R.string.origin_arab
-                                ChannelOrigin.FOREIGN -> R.string.origin_foreign
-                            }
-                        ),
-                        count = model.count(origin),
-                        selected = model.selectedOrigin == origin,
-                        modifier = Modifier.weight(1f)
-                    ) { model.selectedOrigin = origin }
-                }
-            }
-
-            // «عامة» وحدها تفتح على القائمة كاملة بكل التصنيفات
-            if (model.selectedKind == ChannelKind.GENERAL) {
-                OriginChip(
-                    title = stringResource(R.string.full_list),
-                    count = null,
-                    selected = model.showEverything,
-                    modifier = Modifier.fillMaxWidth().padding(top = 4.dp)
-                ) { model.showEverything = !model.showEverything }
             }
         }
 

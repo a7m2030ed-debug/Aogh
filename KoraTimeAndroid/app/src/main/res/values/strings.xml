@@ -60,7 +60,6 @@
     <string name="other_competitions">Other competitions</string>
     <string name="starts_in">Starts %1$s</string>
     <string name="detail_status">Status</string>
-    <string name="detail_broadcaster">Broadcaster</string>
     <string name="detail_competition">Competition</string>
     <string name="detail_venue">Venue</string>
     <string name="detail_kickoff">Kick-off</string>
@@ -96,10 +95,7 @@
 
     <!-- Channels -->
     <string name="channels_title">Channels</string>
-    <string name="exclusive_competitions">Exclusive competitions</string>
-    <string name="open_broadcaster">Open %1$s</string>
     <string name="open_channels">Free-to-air channels</string>
-    <string name="watch_on">Watch on %1$s</string>
     <string name="your_channels">Your own channels</string>
     <string name="your_channels_hint">Add your playlist URL (M3U or JSON) in Settings and it will show up here.</string>
     <string name="add_playlist">Add a channel list</string>
@@ -126,14 +122,6 @@
     <string name="search_again">Search again</string>
     <string name="close">Close</string>
     <string name="fullscreen">Full screen</string>
-    <string name="all_groups">All categories</string>
-    <string name="kind_sports">Sports</string>
-    <string name="kind_movies">Movies</string>
-    <string name="kind_news">News</string>
-    <string name="kind_general">General</string>
-    <string name="full_list">Full list</string>
-    <string name="origin_arab">Arabic</string>
-    <string name="origin_foreign">Foreign</string>
     <string name="no_channels">No channels</string>
     <string name="channel_count">%1$d channels</string>
     <string name="add_list">Add a list</string>

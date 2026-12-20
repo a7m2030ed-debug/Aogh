@@ -184,9 +184,6 @@ private struct SplashView: View {
                 .frame(height: proxy.size.height * 0.5)
 
                 VStack(spacing: 8) {
-                    Image("SplashEmblem")
-                        .resizable()
-                        .frame(width: 92, height: 92)
                     (Text(L.s("brand_first")).foregroundColor(KT.text)
                         + Text(" ")
                         + Text(L.s("brand_second")).foregroundColor(KT.accent))

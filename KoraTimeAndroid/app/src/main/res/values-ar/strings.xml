@@ -56,7 +56,6 @@
     <string name="other_competitions">بطولات أخرى</string>
     <string name="starts_in">تبدأ %1$s</string>
     <string name="detail_status">الحالة</string>
-    <string name="detail_broadcaster">الناقل</string>
     <string name="detail_competition">البطولة</string>
     <string name="detail_venue">الملعب</string>
     <string name="detail_kickoff">الموعد</string>
@@ -92,10 +91,7 @@
 
     <!-- القنوات -->
     <string name="channels_title">القنوات</string>
-    <string name="exclusive_competitions">البطولات الحصرية</string>
-    <string name="open_broadcaster">فتح %1$s</string>
     <string name="open_channels">القنوات المفتوحة</string>
-    <string name="watch_on">شاهد على %1$s</string>
     <string name="your_channels">قنواتك الخاصة</string>
     <string name="your_channels_hint">أضف رابط قائمتك (M3U أو JSON) من الإعدادات وستظهر هنا.</string>
     <string name="add_playlist">إضافة قائمة قنوات</string>
@@ -122,14 +118,6 @@
     <string name="search_again">إعادة البحث</string>
     <string name="close">إغلاق</string>
     <string name="fullscreen">ملء الشاشة</string>
-    <string name="all_groups">كل الفئات</string>
-    <string name="kind_sports">رياضة</string>
-    <string name="kind_movies">أفلام</string>
-    <string name="kind_news">أخبار</string>
-    <string name="kind_general">عامة</string>
-    <string name="full_list">القائمة كاملة</string>
-    <string name="origin_arab">عربية</string>
-    <string name="origin_foreign">أجنبية</string>
     <string name="no_channels">لا قنوات</string>
     <string name="channel_count">%1$d قناة</string>
     <string name="add_list">أضف قائمة</string>

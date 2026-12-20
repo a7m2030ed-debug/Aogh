@@ -119,33 +119,12 @@ struct MatchDetailView: View {
 
     // MARK: - الأزرار
 
-    /// الناقل الرسمي لهذه البطولة، إن عُرف.
-    private var broadcaster: Broadcaster? {
-        Broadcasters.broadcaster(
-            forCompetition: match.competition,
-            match.competitionTitle(arabic: true)
-        )
-    }
-
     private var actions: some View {
         VStack(spacing: 10) {
-            if let broadcaster = broadcaster, let url = broadcaster.openURL {
-                actionButton(title: L.s("watch_on", broadcaster.name),
-                             icon: "play.rectangle.fill",
-                             prominent: true) {
-                    openURL(url)
-                }
-                Text(broadcaster.note)
-                    .font(.system(size: 11))
-                    .foregroundStyle(KT.textFaint)
-                    .multilineTextAlignment(.center)
-                    .frame(maxWidth: .infinity)
-            }
-
             HStack(spacing: 10) {
                 actionButton(title: L.s("open_channels"),
                              icon: "play.tv.fill",
-                             prominent: broadcaster == nil) {
+                             prominent: true) {
                     router.openChannels()
                 }
                 actionButton(title: L.s("match_news"), icon: "newspaper.fill", prominent: false) {
@@ -199,11 +178,6 @@ struct MatchDetailView: View {
             detailRow(icon: "flag.2.crossed", title: L.s("detail_competition"),
                       value: match.competitionTitle(arabic: settings.arabicNames))
             divider
-            if let broadcaster = broadcaster {
-                detailRow(icon: "dot.radiowaves.left.and.right", title: L.s("detail_broadcaster"),
-                          value: broadcaster.name)
-                divider
-            }
             detailRow(icon: "clock.arrow.circlepath", title: L.s("detail_status"), value: match.status.label)
         }
         .ktCard(padding: 4, radius: 18)

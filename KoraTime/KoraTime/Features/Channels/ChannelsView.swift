@@ -292,7 +292,6 @@ struct ChannelsView: View {
                 if let channel = player.channel {
                     nowPlayingCard(channel)
                 }
-                officialBroadcastersCard
                 if !store.hasUserChannels {
                     addChannelsHint
                 }
@@ -326,35 +325,6 @@ struct ChannelsView: View {
             Spacer(minLength: 4)
         }
         .ktCard(padding: 12, radius: 16)
-    }
-
-    /// البطولات التي لا يمكن بثّها هنا، مع زر يفتح تطبيق صاحب الحق.
-    private var officialBroadcastersCard: some View {
-        VStack(alignment: .leading, spacing: 10) {
-            Text(L.s("exclusive_competitions"))
-                .font(.system(size: 13, weight: .bold))
-                .foregroundStyle(KT.text)
-            ForEach(Broadcasters.all) { broadcaster in
-                VStack(alignment: .leading, spacing: 6) {
-                    Text(broadcaster.note)
-                        .font(.system(size: 12))
-                        .foregroundStyle(KT.textSecondary)
-                    if let url = broadcaster.openURL {
-                        Button {
-                            openURL(url)
-                        } label: {
-                            Label(L.s("open_broadcaster", broadcaster.name),
-                                  systemImage: "arrow.up.forward.app.fill")
-                                .font(.system(size: 13, weight: .bold))
-                                .foregroundStyle(KT.accent)
-                        }
-                        .buttonStyle(.plain)
-                    }
-                }
-            }
-        }
-        .frame(maxWidth: .infinity, alignment: .leading)
-        .ktCard(padding: 14, radius: 16)
     }
 
     private var addChannelsHint: some View {
@@ -420,26 +390,6 @@ struct ChannelsView: View {
                     .font(.system(size: 10, weight: .semibold))
                     .foregroundStyle(KT.textFaint)
             }
-
-            Menu {
-                Button(L.s("filter_all")) { store.selectedGroup = nil }
-                ForEach(store.groups, id: \.self) { group in
-                    Button(group) { store.selectedGroup = group }
-                }
-            } label: {
-                HStack(spacing: 4) {
-                    Text(store.selectedGroup ?? L.s("all_groups"))
-                        .font(.system(size: 11, weight: .semibold))
-                        .lineLimit(1)
-                    Image(systemName: "chevron.down")
-                        .font(.system(size: 8, weight: .bold))
-                }
-                .foregroundStyle(KT.accent)
-                .padding(.horizontal, 8)
-                .padding(.vertical, 5)
-                .frame(maxWidth: .infinity)
-                .background(Capsule().fill(KT.accent.opacity(0.12)))
-            }
         }
         .padding(.horizontal, 8)
         .padding(.top, 10)
@@ -473,20 +423,9 @@ struct ChannelsView: View {
         ScrollView {
             LazyVStack(spacing: 8) {
                 HStack {
-                    Menu {
-                        Button(L.s("filter_all")) { store.selectedGroup = nil }
-                        ForEach(store.groups, id: \.self) { group in
-                            Button(group) { store.selectedGroup = group }
-                        }
-                    } label: {
-                        HStack(spacing: 5) {
-                            Text(store.selectedGroup ?? L.s("all_groups"))
-                                .font(.system(size: 12, weight: .bold))
-                            Image(systemName: "chevron.down")
-                                .font(.system(size: 9, weight: .bold))
-                        }
+                    Text(L.s("channels_title"))
+                        .font(.system(size: 12, weight: .bold))
                         .foregroundStyle(KT.accent)
-                    }
                     Spacer()
                     Text("\(store.visibleChannels.count)")
                         .font(.system(size: 11))

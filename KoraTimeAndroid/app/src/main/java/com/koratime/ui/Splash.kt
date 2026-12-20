@@ -18,7 +18,6 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.size
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -44,7 +43,7 @@ import com.koratime.R
 
 /**
  * شاشة البداية: صورة ملعب وجماهير ولاعبين تملأ الشاشة كلها، تقترب ببطء،
- * وفي أسفلها الكرة الصغيرة واسم التطبيق فوق تدرّج داكن. تبقى لحظة ثم تختفي،
+ * وفي أسفلها اسم التطبيق فوق تدرّج داكن. تبقى لحظة ثم تختفي،
  * ولمسة واحدة تتخطّاها. التطبيق يحمّل خلفها في الأثناء.
  */
 @Composable
@@ -130,11 +129,6 @@ fun SplashOverlay(visible: Boolean, onSkip: () -> Unit) {
                         translationY = textLift * density
                     }
             ) {
-                Image(
-                    painter = painterResource(R.drawable.splash_emblem),
-                    contentDescription = null,
-                    modifier = Modifier.size(92.dp)
-                )
                 Text(
                     buildAnnotatedString {
                         withStyle(SpanStyle(color = KT.text)) { append(stringResource(R.string.brand_first)) }
