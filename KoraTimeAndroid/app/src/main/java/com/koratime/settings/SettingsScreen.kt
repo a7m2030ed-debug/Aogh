@@ -30,6 +30,7 @@ import com.koratime.core.Lang
 import com.koratime.core.LangManager
 import com.koratime.core.Settings
 import com.koratime.R
+import com.koratime.channels.PlaylistEntry
 import com.koratime.ui.KT
 import com.koratime.ui.KTCard
 import com.koratime.ui.SectionTitle
@@ -52,6 +53,7 @@ fun SettingsScreen(
     var playlists by remember { mutableStateOf(settings.playlists) }
     var feeds by remember { mutableStateOf(settings.feeds) }
     var newPlaylist by remember { mutableStateOf("") }
+    var newPlaylistName by remember { mutableStateOf("") }
     var newFeed by remember { mutableStateOf("") }
 
     LazyColumn(
@@ -182,6 +184,13 @@ fun SettingsScreen(
                     fontSize = 11.sp,
                     color = KT.textFaint
                 )
+                OutlinedTextField(
+                    value = newPlaylistName,
+                    onValueChange = { newPlaylistName = it },
+                    label = { Text(stringResource(R.string.channel_name_optional)) },
+                    singleLine = true,
+                    modifier = Modifier.fillMaxWidth()
+                )
                 AddRow(
                     value = newPlaylist,
                     label = stringResource(R.string.playlist_url),
@@ -189,16 +198,18 @@ fun SettingsScreen(
                     onAdd = {
                         val url = newPlaylist.trim()
                         if (url.startsWith("http")) {
-                            playlists = playlists + url
+                            val entry = PlaylistEntry(newPlaylistName.trim().ifBlank { null }, url).encode()
+                            playlists = playlists.filterNot { PlaylistEntry.decode(it).url == url } + entry
                             settings.playlists = playlists
                             newPlaylist = ""
+                            newPlaylistName = ""
                             onChannelsChanged()
                         }
                     }
                 )
-                playlists.forEach { url ->
-                    RemovableRow(url) {
-                        playlists = playlists - url
+                playlists.forEach { raw ->
+                    RemovableRow(PlaylistEntry.decode(raw).label) {
+                        playlists = playlists - raw
                         settings.playlists = playlists
                         onChannelsChanged()
                     }

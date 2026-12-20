@@ -85,8 +85,22 @@ final class ChannelsStore {
         let sources = settings.playlists.filter { $0.isEnabled && $0.url != nil }
         for source in sources {
             guard let url = source.url else { continue }
+            // رابط قناة واحدة لا قائمة: يُضاف كما هو باسمه
+            // بلا اسم تحفظه الإعدادات «قائمتي»؛ لقناة واحدة «قناة» أوضح
+            let unnamed = source.name.isEmpty || source.name == L.s("my_list")
+            let single = Channel(name: unnamed ? L.s("default_channel_name") : source.name,
+                                 group: L.s("my_channels"),
+                                 url: source.urlString)
+            if ChannelsStore.isDirectVideo(url) {
+                collected.append(single)
+                continue
+            }
             do {
                 let data = try await HTTPClient.shared.data(from: url, maxAge: 60 * 30)
+                if ChannelsStore.isStream(data) {
+                    collected.append(single)
+                    continue
+                }
                 let parsed = ChannelsStore.parse(data: data, name: source.name)
                 if parsed.isEmpty {
                     loadErrors.append(L.s("playlist_no_channels", source.name))
@@ -143,6 +157,19 @@ final class ChannelsStore {
     }
 
     /// تقبل قوائم M3U وقوائم JSON على السواء.
+    /// ملف فيديو مباشر لا يُقرأ نصّاً: البثّ المتواصل منه لا ينتهي تنزيله.
+    static func isDirectVideo(_ url: URL) -> Bool {
+        ["ts", "mp4", "mkv", "flv", "mpd"].contains(url.pathExtension.lowercased())
+    }
+
+    /// رابط بثّ HLS لقناة واحدة لا قائمة قنوات: فيه وسوم #EXT-X- التي لا
+    /// تكون في القوائم، وقراءته قائمةً كانت تُخرج كل جودة «قناةً» مستقلة.
+    static func isStream(_ data: Data) -> Bool {
+        guard let text = String(data: data.prefix(64 * 1024), encoding: .utf8) else { return false }
+        return ["#EXT-X-STREAM-INF", "#EXT-X-TARGETDURATION", "#EXT-X-MEDIA-SEQUENCE"]
+            .contains { text.contains($0) }
+    }
+
     static func parse(data: Data, name: String) -> [Channel] {
         if let decoded = try? JSONDecoder().decode([Channel].self, from: data), !decoded.isEmpty {
             return decoded.filter { $0.isPlayable }

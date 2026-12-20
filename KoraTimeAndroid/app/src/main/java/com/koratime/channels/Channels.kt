@@ -144,6 +144,43 @@ object VideoFit {
 }
 
 /** قارئ قوائم M3U — الصيغة التي تستعملها معظم مشغّلات البثّ. */
+/**
+ * ما يضيفه المستخدم في الإعدادات: رابط قائمة قنوات، أو رابط بثّ قناة واحدة،
+ * ومعه اسم اختياري. يُحفظ في الإعدادات نصّاً واحداً «الاسم⇥الرابط» فتبقى
+ * الروابط المحفوظة قبل هذا (رابط بلا اسم) صالحة كما هي.
+ */
+data class PlaylistEntry(val name: String?, val url: String) {
+    fun encode(): String = if (name.isNullOrBlank()) url else "${name.trim()}\t$url"
+
+    /** ما يُعرض في الإعدادات. */
+    val label: String get() = name?.takeIf { it.isNotBlank() } ?: url
+
+    companion object {
+        fun decode(raw: String): PlaylistEntry {
+            val tab = raw.indexOf('\t')
+            return if (tab < 0) PlaylistEntry(null, raw)
+            else PlaylistEntry(raw.substring(0, tab).ifBlank { null }, raw.substring(tab + 1))
+        }
+
+        // ملفات فيديو مباشرة لا تُقرأ نصّاً: البثّ المتواصل منها لا ينتهي تنزيله
+        private val videoExtensions = listOf(".ts", ".mp4", ".mkv", ".flv", ".mpd")
+
+        fun isDirectVideo(url: String): Boolean {
+            val path = url.substringBefore('?').substringBefore('#').lowercase()
+            return videoExtensions.any { path.endsWith(it) }
+        }
+
+        /**
+         * رابط بثّ HLS لقناة واحدة، لا قائمة قنوات. الاثنان يبدآن بـ #EXTM3U،
+         * لكن البثّ وحده فيه وسوم #EXT-X-: قراءته قائمةً كانت تُخرج كل جودة
+         * أو كل مقطع «قناةً» مستقلة.
+         */
+        fun isStream(body: String): Boolean =
+            listOf("#EXT-X-STREAM-INF", "#EXT-X-TARGETDURATION", "#EXT-X-MEDIA-SEQUENCE")
+                .any { body.contains(it) }
+    }
+}
+
 object M3UParser {
 
     private val attributeRegex = Regex("([A-Za-z0-9_-]+)=\"([^\"]*)\"")
@@ -635,17 +672,31 @@ class ChannelsViewModel(
                 errors += AppText.get(R.string.channels_read_failed, error.message.orEmpty())
             }
 
-            for (source in settings.playlists) {
+            for (raw in settings.playlists) {
+                val entry = PlaylistEntry.decode(raw)
+                val single = Channel(
+                    name = entry.name ?: AppText.get(R.string.default_channel_name),
+                    group = AppText.get(R.string.my_channels),
+                    url = entry.url
+                )
+                if (PlaylistEntry.isDirectVideo(entry.url)) {
+                    collected += single
+                    continue
+                }
                 try {
-                    val body = Http.text(source, maxAgeSeconds = 1800)
-                    val parsed = parsePlaylist(body, source)
+                    val body = Http.text(entry.url, maxAgeSeconds = 1800)
+                    if (PlaylistEntry.isStream(body)) {
+                        collected += single
+                        continue
+                    }
+                    val parsed = parsePlaylist(body, entry.url)
                     if (parsed.isEmpty()) {
-                        errors += AppText.get(R.string.playlist_no_channels, source)
+                        errors += AppText.get(R.string.playlist_no_channels, entry.label)
                     } else {
                         collected += parsed
                     }
                 } catch (error: Exception) {
-                    errors += AppText.get(R.string.playlist_error, source, error.message.orEmpty())
+                    errors += AppText.get(R.string.playlist_error, entry.label, error.message.orEmpty())
                 }
             }
 

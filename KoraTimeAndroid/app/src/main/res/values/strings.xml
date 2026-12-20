@@ -97,8 +97,8 @@
     <string name="channels_title">Channels</string>
     <string name="open_channels">Free-to-air channels</string>
     <string name="your_channels">Your own channels</string>
-    <string name="your_channels_hint">Add your playlist URL (M3U or JSON) in Settings and it will show up here.</string>
-    <string name="add_playlist">Add a channel list</string>
+    <string name="your_channels_hint">Add a channel link or your playlist (M3U or JSON) in Settings and it will show up here.</string>
+    <string name="add_playlist">Add a channel or a list</string>
     <string name="casting_to">Playing on your screen</string>
     <string name="cast_device">Connected device</string>
     <string name="pick_channel">Pick a channel from the list</string>
@@ -164,10 +164,11 @@
     <string name="rail_side">Beside the player</string>
     <string name="rail_placement">Channel list position</string>
     <string name="show_demo">Show demo channels</string>
-    <string name="channels_hint">The app carries no encrypted channels. Add your own list (M3U or JSON) and it appears in the Channels tab. Lists stay on your device.</string>
+    <string name="channels_hint">The app carries no encrypted channels. Add a channel\'s stream link or your own list (M3U or JSON) and it appears in the Channels tab. Links stay on your device.</string>
     <string name="channels_footer">The app carries no encrypted channels. Add your own stream links or official subscription and they appear in the Channels tab.</string>
-    <string name="playlist_url">Channel list URL</string>
-    <string name="add_playlist_hint">An M3U playlist or a JSON file with your channels. Lists are never uploaded — they stay on your device.</string>
+    <string name="channel_name_optional">Channel name (optional)</string>
+    <string name="playlist_url">Channel or list URL</string>
+    <string name="add_playlist_hint">A single channel\'s stream link (usually ending in m3u8), or an M3U / JSON channel list. The app works out which one it is. Links stay on your device.</string>
     <string name="no_playlists">No lists added</string>
     <string name="feed_url">RSS feed URL</string>
     <string name="feeds_footer">The default feeds gather Arabic sports coverage through Google News, plus direct feeds from known sites.</string>
