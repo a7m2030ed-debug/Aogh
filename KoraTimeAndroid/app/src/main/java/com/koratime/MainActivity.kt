@@ -51,6 +51,7 @@ import androidx.lifecycle.ViewModelProvider
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.koratime.channels.ChannelsScreen
 import com.koratime.channels.ChannelsViewModel
+import com.koratime.clips.ClipsDebug
 import com.koratime.clips.ClipsScreen
 import com.koratime.clips.ClipsViewModel
 import com.koratime.core.AppConfig
@@ -100,6 +101,8 @@ class MainActivity : AppCompatActivity() {
         // والتفضيلات. لا أثر لهما في الاستخدام العادي.
         val startTab = intent.getStringExtra("KTStartTab")
         val skipIntro = intent.getBooleanExtra("KTSkipIntro", false)
+        ClipsDebug.reveal = intent.getBooleanExtra("KTClipsReveal", false)
+        ClipsDebug.testVideo = intent.getStringExtra("KTClipsTestVideo")
 
         setContent {
             KoraTimeTheme {

@@ -7,41 +7,42 @@ set -uo pipefail
 OUT=clips-check
 mkdir -p "$OUT"
 PKG=com.koratime.app
+ACT="$PKG/com.koratime.MainActivity"
 
 adb install -r KoraTime.apk
-adb logcat -c
 START=$(date +%s)
-adb shell am start -n "$PKG/com.koratime.MainActivity" --es KTStartTab CLIPS --ez KTSkipIntro true
 
 shot() {
   adb exec-out screencap -p > "$OUT/$1.png"
   echo "لقطة $1 بعد $(( $(date +%s) - START )) ثانية"
 }
 
-sleep 20; shot 1-first-a
-sleep 4;  shot 2-first-b
-sleep 4;  shot 3-first-c
-
-# السحب للأعلى: المقطع الثاني
+# ١) يوتيوب كما هو، بلا مصغّرة تغطّي المشغّل: يُظهر ما يعرضه يوتيوب فعلاً
+adb logcat -c
+adb shell am start -W -n "$ACT" --es KTStartTab CLIPS --ez KTSkipIntro true --ez KTClipsReveal true
+sleep 20; shot 1-youtube-a
+sleep 5;  shot 2-youtube-b
 adb shell input swipe 540 1600 540 600 200
-sleep 15; shot 4-second-a
-sleep 4;  shot 5-second-b
+sleep 15; shot 3-youtube-next
+adb logcat -d -v time -s KTClips:D chromium:I AndroidRuntime:E > "$OUT/logcat-youtube.txt" || true
+adb shell am force-stop "$PKG"
 
-# مرة ثالثة
-adb shell input swipe 540 1600 540 600 200
-sleep 15; shot 6-third-a
-sleep 4;  shot 7-third-b
+# ٢) فيديو MP4 عادي في نفس المشغّل: هل تُرسم الصورة وتتحرّك داخل التطبيق؟
+adb logcat -c
+adb shell am start -W -n "$ACT" --es KTStartTab CLIPS --ez KTSkipIntro true \
+  --es KTClipsTestVideo "https://storage.googleapis.com/gtv-videos-bucket/sample/ForBiggerBlazes.mp4"
+sleep 15; shot 4-mp4-a
+sleep 3;  shot 5-mp4-b
+sleep 3;  shot 6-mp4-c
+adb logcat -d -v time -s KTClips:D chromium:I AndroidRuntime:E > "$OUT/logcat-mp4.txt" || true
 
-adb logcat -d -v time -s KTClips:D chromium:I AndroidRuntime:E ActivityTaskManager:I > "$OUT/logcat.txt" || true
-echo "::group::سجلّ المشغّل"
-grep -E "KTClips" "$OUT/logcat.txt" | head -60
-echo "::endgroup::"
-echo "::group::انهيار أو خروج"
-grep -E "AndroidRuntime|FATAL|ActivityTaskManager.*(START|Force|died)" "$OUT/logcat.txt" | head -40
-echo "::endgroup::"
-echo "::group::رسائل chromium"
-grep -E "chromium" "$OUT/logcat.txt" | head -40
-echo "::endgroup::"
+for f in "$OUT"/logcat-*.txt; do
+  echo "::group::$f"
+  grep -E "KTClips|AndroidRuntime|FATAL|Uncaught" "$f" | grep -v "progress" | head -40
+  grep -E "progress" "$f" | head -3
+  grep -E "progress" "$f" | tail -3
+  echo "::endgroup::"
+done
 
-# اللقطات المتتابعة لنفس المقطع يجب أن تختلف إن كان الفيديو يتحرّك فعلاً
+# لقطات الفيديو المتتابعة يجب أن تختلف إن كانت الصورة تتحرّك فعلاً
 sha256sum "$OUT"/*.png

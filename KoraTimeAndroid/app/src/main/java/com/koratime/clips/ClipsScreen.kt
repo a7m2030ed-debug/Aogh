@@ -126,7 +126,10 @@ private fun ClipsFeed(model: ClipsViewModel, clips: List<Clip>) {
     val player = remember { ClipPlayerView(context) }
     val currentId by rememberUpdatedState(current?.id)
     DisposableEffect(player) {
-        player.onPlaying = { playing = true; paused = false; playingFor = player.currentVideo }
+        player.onPlaying = {
+            playing = true; paused = false
+            playingFor = if (ClipsDebug.testVideo != null) currentId else player.currentVideo
+        }
         player.onPaused = { paused = true }
         player.onProgress = { now, total -> position = now; duration = total }
         player.onUnplayable = { id -> model.youtubeOnly[id] = true }
@@ -137,7 +140,12 @@ private fun ClipsFeed(model: ClipsViewModel, clips: List<Clip>) {
     LaunchedEffect(current?.id, youtubeOnly) {
         playing = false; paused = false; position = 0f; duration = 0f
         val id = current?.id
-        if (id != null && !youtubeOnly) player.loadVideo(id) else player.stopVideo()
+        val test = ClipsDebug.testVideo
+        when {
+            test != null -> player.loadTestVideo(test)
+            id != null && !youtubeOnly -> player.loadVideo(id)
+            else -> player.stopVideo()
+        }
     }
 
     // السحب يوقف المقطع؛ إن رجع المستخدم لنفس الصفحة يكمل من حيث وقف
@@ -186,7 +194,7 @@ private fun ClipsFeed(model: ClipsViewModel, clips: List<Clip>) {
             Box(modifier = Modifier.fillMaxSize()) {
                 // المصغّرة تغطّي المشغّل حتى تبدأ الصورة فعلاً، فلا يظهر سواد
                 // ولا آخر إطار من المقطع السابق
-                val showing = live && playing && playingFor == clip.id
+                val showing = (live && playing && playingFor == clip.id) || (live && ClipsDebug.reveal)
                 if (!showing) ClipThumbnail(clip)
                 if (live && !showing) {
                     CircularProgressIndicator(color = Color.White, modifier = Modifier.align(Alignment.Center))
@@ -460,6 +468,25 @@ class ClipPlayerView(context: Context) : WebView(context) {
         evaluateJavascript("window.loadClip && loadClip('$id')", null)
     }
 
+    /** فحص المحاكي: فيديو MP4 عادي في نفس المشغّل، بلا يوتيوب. */
+    fun loadTestVideo(url: String) {
+        Log.d(TAG, "test video $url")
+        videoId = null
+        val page = """
+            <html><body style="margin:0;background:#000">
+            <video src="$url" autoplay muted loop playsinline
+              style="position:fixed;top:0;left:0;width:100%;height:100%;object-fit:contain"></video>
+            <script>
+              var v = document.querySelector('video');
+              v.addEventListener('playing', function () { KT.state(1); });
+              v.addEventListener('error', function () { KT.error(-1); });
+              setInterval(function () { KT.progress(v.currentTime || 0, v.duration || 0); }, 500);
+            </script>
+            </body></html>
+        """.trimIndent()
+        loadDataWithBaseURL(ORIGIN, page, "text/html", "utf-8", null)
+    }
+
     fun stopVideo() {
         videoId = null
         if (!released) evaluateJavascript("window.player && player.stopVideo && player.stopVideo()", null)
@@ -505,6 +532,7 @@ class ClipPlayerView(context: Context) : WebView(context) {
 
         @JavascriptInterface
         fun progress(current: Double, total: Double) {
+            if (ClipsDebug.testVideo != null) Log.d(TAG, "progress $current / $total")
             main.post { onProgress(current.toFloat(), total.toFloat()) }
         }
 

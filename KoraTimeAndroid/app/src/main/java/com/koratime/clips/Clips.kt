@@ -76,6 +76,16 @@ object ClipSources {
     fun isGoalClip(title: String): Boolean = goals.containsMatchIn(title) && !offTopic.containsMatchIn(title)
 }
 
+/**
+ * للفحص الآلي على المحاكي فقط، تضبطه وسائط التشغيل في MainActivity:
+ * [reveal] يُظهر المشغّل كما هو بلا مصغّرة تغطّيه، و[testVideo] يشغّل فيديو
+ * MP4 عادياً في نفس المشغّل بدل يوتيوب — ليُعرف هل الصورة تُرسم فعلاً.
+ */
+object ClipsDebug {
+    var reveal = false
+    var testVideo: String? = null
+}
+
 /** قارئ خلاصات يوتيوب (Atom). */
 object YouTubeFeed {
 
