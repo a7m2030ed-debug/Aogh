@@ -61,8 +61,9 @@
     "category": "sports",
     "region": "arab",
     "url": "http://edge01.cdn.omxx.net/live/ar/qa/alkass/alkass_shoof_1/index.m3u8",
-    "note": "قناة مفتوحة — قطر",
-    "logo": "https://shoof.alkass.net/assets/images/shoof.png"
+    "note": "قناة مفتوحة — قطر قد تعمل داخل المنطقة فقط — تعذّر التحقّق من خارجها.",
+    "logo": "https://shoof.alkass.net/assets/images/shoof.png",
+    "geoRestricted": true
   },
   {
     "name": "الكأس شوف ٢",
@@ -70,8 +71,9 @@
     "category": "sports",
     "region": "arab",
     "url": "http://edge01.cdn.omxx.net/live/ar/qa/alkass/alkass_shoof_2/index.m3u8",
-    "note": "قناة مفتوحة — قطر",
-    "logo": "https://shoof.alkass.net/assets/images/shoof2.png"
+    "note": "قناة مفتوحة — قطر قد تعمل داخل المنطقة فقط — تعذّر التحقّق من خارجها.",
+    "logo": "https://shoof.alkass.net/assets/images/shoof2.png",
+    "geoRestricted": true
   },
   {
     "name": "الكأس ١",
@@ -79,8 +81,9 @@
     "category": "sports",
     "region": "arab",
     "url": "http://edge01.cdn.omxx.net/live/ar/qa/alkass/alkass_1/index.m3u8",
-    "note": "قناة مفتوحة — قطر",
-    "logo": "https://i.imgur.com/10mmlha.png"
+    "note": "قناة مفتوحة — قطر قد تعمل داخل المنطقة فقط — تعذّر التحقّق من خارجها.",
+    "logo": "https://i.imgur.com/10mmlha.png",
+    "geoRestricted": true
   },
   {
     "name": "الكأس ٢",
@@ -88,8 +91,9 @@
     "category": "sports",
     "region": "arab",
     "url": "http://edge01.cdn.omxx.net/live/ar/qa/alkass/alkass_2/index.m3u8",
-    "note": "قناة مفتوحة — قطر",
-    "logo": "https://i.imgur.com/8w61kFX.png"
+    "note": "قناة مفتوحة — قطر قد تعمل داخل المنطقة فقط — تعذّر التحقّق من خارجها.",
+    "logo": "https://i.imgur.com/8w61kFX.png",
+    "geoRestricted": true
   },
   {
     "name": "الكأس ٣",
@@ -97,8 +101,9 @@
     "category": "sports",
     "region": "arab",
     "url": "http://edge01.cdn.omxx.net/live/ar/qa/alkass/alkass_3/index.m3u8",
-    "note": "قناة مفتوحة — قطر",
-    "logo": "https://i.imgur.com/d57BdFh.png"
+    "note": "قناة مفتوحة — قطر قد تعمل داخل المنطقة فقط — تعذّر التحقّق من خارجها.",
+    "logo": "https://i.imgur.com/d57BdFh.png",
+    "geoRestricted": true
   },
   {
     "name": "الكأس ٤",
@@ -106,8 +111,9 @@
     "category": "sports",
     "region": "arab",
     "url": "http://edge01.cdn.omxx.net/live/ar/qa/alkass/alkass_4/index.m3u8",
-    "note": "قناة مفتوحة — قطر",
-    "logo": "https://i.imgur.com/iDL65Wu.png"
+    "note": "قناة مفتوحة — قطر قد تعمل داخل المنطقة فقط — تعذّر التحقّق من خارجها.",
+    "logo": "https://i.imgur.com/iDL65Wu.png",
+    "geoRestricted": true
   },
   {
     "name": "الكأس ٥",
@@ -115,8 +121,9 @@
     "category": "sports",
     "region": "arab",
     "url": "http://edge01.cdn.omxx.net/live/ar/qa/alkass/alkass_5/index.m3u8",
-    "note": "قناة مفتوحة — قطر",
-    "logo": "https://i.imgur.com/6RGNGsM.png"
+    "note": "قناة مفتوحة — قطر قد تعمل داخل المنطقة فقط — تعذّر التحقّق من خارجها.",
+    "logo": "https://i.imgur.com/6RGNGsM.png",
+    "geoRestricted": true
   },
   {
     "name": "الكأس ٦",
@@ -124,8 +131,9 @@
     "category": "sports",
     "region": "arab",
     "url": "http://edge01.cdn.omxx.net/live/ar/qa/alkass/alkass_6/index.m3u8",
-    "note": "قناة مفتوحة — قطر",
-    "logo": "https://i.imgur.com/CrPSPSC.png"
+    "note": "قناة مفتوحة — قطر قد تعمل داخل المنطقة فقط — تعذّر التحقّق من خارجها.",
+    "logo": "https://i.imgur.com/CrPSPSC.png",
+    "geoRestricted": true
   },
   {
     "name": "الكأس ٧",
@@ -133,8 +141,9 @@
     "category": "sports",
     "region": "arab",
     "url": "http://edge01.cdn.omxx.net/live/ar/qa/alkass/alkass_7/index.m3u8",
-    "note": "قناة مفتوحة — قطر",
-    "logo": "https://i.imgur.com/3eyHP3S.png"
+    "note": "قناة مفتوحة — قطر قد تعمل داخل المنطقة فقط — تعذّر التحقّق من خارجها.",
+    "logo": "https://i.imgur.com/3eyHP3S.png",
+    "geoRestricted": true
   },
   {
     "name": "الكويت الرياضية",
@@ -153,6 +162,15 @@
     "url": "https://kwtsplta.cdn.mangomolo.com/spl/smil:spl.stream.smil/chunklist.m3u8",
     "note": "قناة مفتوحة — الكويت",
     "logo": "https://i.imgur.com/l4oX0gf.png"
+  },
+  {
+    "name": "الهدّاف",
+    "group": "رياضة عربية",
+    "category": "sports",
+    "region": "arab",
+    "url": "http://edge02.cdn.omxx.net/live/ar/dz/xx/el_heddaf/index.m3u8",
+    "note": "قناة مفتوحة — الجزائر",
+    "logo": "https://i.imgur.com/cDkIDIA.png"
   },
   {
     "name": "ريد بُل",
@@ -196,8 +214,39 @@
     "category": "sports",
     "region": "arab",
     "url": "http://edge01.cdn.omxx.net/live/ar/qa/alkass/alkass_8/index.m3u8",
-    "note": "قناة مفتوحة — قطر",
-    "logo": "https://i.imgur.com/ADQkn9l.png"
+    "note": "قناة مفتوحة — قطر قد تعمل داخل المنطقة فقط — تعذّر التحقّق من خارجها.",
+    "logo": "https://i.imgur.com/ADQkn9l.png",
+    "geoRestricted": true
+  },
+  {
+    "name": "Alkass Nine",
+    "group": "رياضة عربية",
+    "category": "sports",
+    "region": "arab",
+    "url": "http://edge01.cdn.omxx.net/live/ar/qa/alkass/alkass_9/index.m3u8",
+    "note": "قناة مفتوحة — قطر قد تعمل داخل المنطقة فقط — تعذّر التحقّق من خارجها.",
+    "logo": "https://i.imgur.com/HZmyKrS.png",
+    "geoRestricted": true
+  },
+  {
+    "name": "Alkass SHOOF 3",
+    "group": "رياضة عربية",
+    "category": "sports",
+    "region": "arab",
+    "url": "http://edge01.cdn.omxx.net/live/ar/qa/alkass/alkass_shoof_3/index.m3u8",
+    "note": "قناة مفتوحة — قطر قد تعمل داخل المنطقة فقط — تعذّر التحقّق من خارجها.",
+    "logo": "https://shoof.alkass.net/assets/images/shoof3.png",
+    "geoRestricted": true
+  },
+  {
+    "name": "Alkass Ten",
+    "group": "رياضة عربية",
+    "category": "sports",
+    "region": "arab",
+    "url": "http://edge01.cdn.omxx.net/live/ar/qa/alkass/alkass_10/index.m3u8",
+    "note": "قناة مفتوحة — قطر قد تعمل داخل المنطقة فقط — تعذّر التحقّق من خارجها.",
+    "logo": "https://i.imgur.com/zbWYks3.png",
+    "geoRestricted": true
   },
   {
     "name": "Prime",
@@ -214,17 +263,29 @@
     "category": "sports",
     "region": "arab",
     "url": "http://edge01.cdn.omxx.net/live/ar/qa/bein/bein_sport_hd/index.m3u8",
-    "note": "قناة مفتوحة — قطر",
-    "logo": "https://i.imgur.com/RLrMBlm.png"
+    "note": "قناة مفتوحة — قطر قد تعمل داخل المنطقة فقط — تعذّر التحقّق من خارجها.",
+    "logo": "https://i.imgur.com/RLrMBlm.png",
+    "geoRestricted": true
   },
   {
     "name": "beIN Sports 1",
     "group": "رياضة عربية",
     "category": "sports",
     "region": "arab",
-    "url": "http://edge01.cdn.omxx.net/live/ar/qa/bein/bein_sport_1_fhd/index.m3u8",
-    "note": "قناة مفتوحة — قطر",
-    "logo": "https://i.imgur.com/Vtk2cGI.png"
+    "url": "http://edge01.cdn.omxx.net/live/ar/qa/bein/bein_sport_1_fr_hd/index.m3u8",
+    "note": "قناة مفتوحة — قطر قد تعمل داخل المنطقة فقط — تعذّر التحقّق من خارجها.",
+    "logo": "https://i.imgur.com/Vtk2cGI.png",
+    "geoRestricted": true
+  },
+  {
+    "name": "beIN Sports 2",
+    "group": "رياضة عربية",
+    "category": "sports",
+    "region": "arab",
+    "url": "http://edge01.cdn.omxx.net/live/ar/qa/bein/bein_sport_2_fhd/index.m3u8",
+    "note": "قناة مفتوحة — قطر قد تعمل داخل المنطقة فقط — تعذّر التحقّق من خارجها.",
+    "logo": "https://i.imgur.com/vUJZSvs.png",
+    "geoRestricted": true
   },
   {
     "name": "beIN Sports 3",
@@ -232,8 +293,19 @@
     "category": "sports",
     "region": "arab",
     "url": "http://edge01.cdn.omxx.net/live/ar/qa/bein/bein_sport_3_fhd/index.m3u8",
-    "note": "قناة مفتوحة — قطر",
-    "logo": "https://i.imgur.com/UYSMao3.png"
+    "note": "قناة مفتوحة — قطر قد تعمل داخل المنطقة فقط — تعذّر التحقّق من خارجها.",
+    "logo": "https://i.imgur.com/UYSMao3.png",
+    "geoRestricted": true
+  },
+  {
+    "name": "beIN Sports 4",
+    "group": "رياضة عربية",
+    "category": "sports",
+    "region": "arab",
+    "url": "http://edge01.cdn.omxx.net/live/ar/qa/bein/bein_sport_4_fhd/index.m3u8",
+    "note": "قناة مفتوحة — قطر قد تعمل داخل المنطقة فقط — تعذّر التحقّق من خارجها.",
+    "logo": "https://i.imgur.com/vwAgJNi.png",
+    "geoRestricted": true
   },
   {
     "name": "beIN Sports 5",
@@ -241,8 +313,9 @@
     "category": "sports",
     "region": "arab",
     "url": "http://edge01.cdn.omxx.net/live/ar/qa/bein/bein_sport_5_fhd/index.m3u8",
-    "note": "قناة مفتوحة — قطر",
-    "logo": "https://i.imgur.com/2Rha5aY.png"
+    "note": "قناة مفتوحة — قطر قد تعمل داخل المنطقة فقط — تعذّر التحقّق من خارجها.",
+    "logo": "https://i.imgur.com/2Rha5aY.png",
+    "geoRestricted": true
   },
   {
     "name": "beIN Sports 6",
@@ -250,8 +323,9 @@
     "category": "sports",
     "region": "arab",
     "url": "http://edge01.cdn.omxx.net/live/ar/qa/bein/bein_sport_6_fhd/index.m3u8",
-    "note": "قناة مفتوحة — قطر",
-    "logo": "https://i.imgur.com/0wBdLYb.png"
+    "note": "قناة مفتوحة — قطر قد تعمل داخل المنطقة فقط — تعذّر التحقّق من خارجها.",
+    "logo": "https://i.imgur.com/0wBdLYb.png",
+    "geoRestricted": true
   },
   {
     "name": "beIN Sports 7",
@@ -259,8 +333,9 @@
     "category": "sports",
     "region": "arab",
     "url": "http://edge01.cdn.omxx.net/live/ar/qa/bein/bein_sport_7_fhd/index.m3u8",
-    "note": "قناة مفتوحة — قطر",
-    "logo": "https://i.imgur.com/iODFwZi.png"
+    "note": "قناة مفتوحة — قطر قد تعمل داخل المنطقة فقط — تعذّر التحقّق من خارجها.",
+    "logo": "https://i.imgur.com/iODFwZi.png",
+    "geoRestricted": true
   },
   {
     "name": "beIN Sports 8",
@@ -268,8 +343,9 @@
     "category": "sports",
     "region": "arab",
     "url": "http://edge01.cdn.omxx.net/live/ar/qa/bein/bein_sport_8_fhd/index.m3u8",
-    "note": "قناة مفتوحة — قطر",
-    "logo": "https://i.imgur.com/CaFEyVn.png"
+    "note": "قناة مفتوحة — قطر قد تعمل داخل المنطقة فقط — تعذّر التحقّق من خارجها.",
+    "logo": "https://i.imgur.com/CaFEyVn.png",
+    "geoRestricted": true
   },
   {
     "name": "beIN Sports English 1",
@@ -277,8 +353,9 @@
     "category": "sports",
     "region": "arab",
     "url": "http://edge01.cdn.omxx.net/live/ar/qa/bein/bein_sport_1_en_hd/index.m3u8",
-    "note": "قناة مفتوحة — قطر",
-    "logo": "https://i.imgur.com/uqVwDrB.png"
+    "note": "قناة مفتوحة — قطر قد تعمل داخل المنطقة فقط — تعذّر التحقّق من خارجها.",
+    "logo": "https://i.imgur.com/uqVwDrB.png",
+    "geoRestricted": true
   },
   {
     "name": "beIN Sports News",
@@ -286,8 +363,9 @@
     "category": "sports",
     "region": "arab",
     "url": "http://edge01.cdn.omxx.net/live/ar/qa/bein/bein_sports_news/index.m3u8",
-    "note": "قناة مفتوحة — قطر",
-    "logo": "https://i.imgur.com/ZNjQzR5.png"
+    "note": "قناة مفتوحة — قطر قد تعمل داخل المنطقة فقط — تعذّر التحقّق من خارجها.",
+    "logo": "https://i.imgur.com/ZNjQzR5.png",
+    "geoRestricted": true
   },
   {
     "name": "beIN Sports Xtra 1",
@@ -295,8 +373,19 @@
     "category": "sports",
     "region": "arab",
     "url": "http://edge01.cdn.omxx.net/live/ar/qa/bein/bein_sport_xtra_1_hd/index.m3u8",
-    "note": "قناة مفتوحة — قطر",
-    "logo": "https://i.imgur.com/O9lTxQA.png"
+    "note": "قناة مفتوحة — قطر قد تعمل داخل المنطقة فقط — تعذّر التحقّق من خارجها.",
+    "logo": "https://i.imgur.com/O9lTxQA.png",
+    "geoRestricted": true
+  },
+  {
+    "name": "beIN Sports Xtra 2",
+    "group": "رياضة عربية",
+    "category": "sports",
+    "region": "arab",
+    "url": "http://edge01.cdn.omxx.net/live/ar/qa/bein/bein_sport_xtra_2_hd/index.m3u8",
+    "note": "قناة مفتوحة — قطر قد تعمل داخل المنطقة فقط — تعذّر التحقّق من خارجها.",
+    "logo": "https://i.imgur.com/08Y2CW1.png",
+    "geoRestricted": true
   },
   {
     "name": "beIN Sports Xtra 3",
@@ -304,8 +393,29 @@
     "category": "sports",
     "region": "arab",
     "url": "http://edge01.cdn.omxx.net/live/ar/qa/bein/bein_sport_xtra_3_hd/index.m3u8",
-    "note": "قناة مفتوحة — قطر",
-    "logo": "https://beinsportsksa.net/wp-content/themes/bein/assets/images/channels/logos-_beINSPORTSXTRA3.png"
+    "note": "قناة مفتوحة — قطر قد تعمل داخل المنطقة فقط — تعذّر التحقّق من خارجها.",
+    "logo": "https://beinsportsksa.net/wp-content/themes/bein/assets/images/channels/logos-_beINSPORTSXTRA3.png",
+    "geoRestricted": true
+  },
+  {
+    "name": "beIN Sports Xtra 4",
+    "group": "رياضة عربية",
+    "category": "sports",
+    "region": "arab",
+    "url": "http://edge01.cdn.omxx.net/live/ar/qa/bein/bein_sport_xtra_4_hd/index.m3u8",
+    "note": "قناة مفتوحة — قطر قد تعمل داخل المنطقة فقط — تعذّر التحقّق من خارجها.",
+    "logo": "https://encrypted-tbn0.gstatic.com/images?q=tbn:ANd9GcRclZPKBJ19uLwHVtsdzc0a_SMaxHne7MiyG8KRmB-FlkPwiEMF6YXpp5pG&s=10",
+    "geoRestricted": true
+  },
+  {
+    "name": "beIN Sports Xtra 5",
+    "group": "رياضة عربية",
+    "category": "sports",
+    "region": "arab",
+    "url": "http://edge01.cdn.omxx.net/live/ar/qa/bein/bein_sport_xtra_5_hd/index.m3u8",
+    "note": "قناة مفتوحة — قطر قد تعمل داخل المنطقة فقط — تعذّر التحقّق من خارجها.",
+    "logo": "https://encrypted-tbn0.gstatic.com/images?q=tbn:ANd9GcRSkp6IxRtgjtowTSi2Kc4dwr7IQTWeksc74Dhwczn7xmHUdLtK78r_lVA&s=10",
+    "geoRestricted": true
   },
   {
     "name": "beIN Sports Xtra 6",
@@ -313,8 +423,39 @@
     "category": "sports",
     "region": "arab",
     "url": "http://edge01.cdn.omxx.net/live/ar/qa/bein/bein_sport_xtra_6_hd/index.m3u8",
-    "note": "قناة مفتوحة — قطر",
-    "logo": "https://encrypted-tbn0.gstatic.com/images?q=tbn:ANd9GcTTgsn6DAZ83OYm60D1GTM45z_7Gwg3Mj7hz-SXQ7kCF2bZOx2ZrOo4LnE&s=10"
+    "note": "قناة مفتوحة — قطر قد تعمل داخل المنطقة فقط — تعذّر التحقّق من خارجها.",
+    "logo": "https://encrypted-tbn0.gstatic.com/images?q=tbn:ANd9GcTTgsn6DAZ83OYm60D1GTM45z_7Gwg3Mj7hz-SXQ7kCF2bZOx2ZrOo4LnE&s=10",
+    "geoRestricted": true
+  },
+  {
+    "name": "beIN Sports Xtra 7",
+    "group": "رياضة عربية",
+    "category": "sports",
+    "region": "arab",
+    "url": "http://edge01.cdn.omxx.net/live/ar/qa/bein/bein_sport_xtra_7_hd/index.m3u8",
+    "note": "قناة مفتوحة — قطر قد تعمل داخل المنطقة فقط — تعذّر التحقّق من خارجها.",
+    "logo": "https://beinsportsksa.net/wp-content/themes/bein/assets/images/channels/beIN_SPORTS_XTRA_07_bein.com_.png",
+    "geoRestricted": true
+  },
+  {
+    "name": "beIN Sports Xtra 8",
+    "group": "رياضة عربية",
+    "category": "sports",
+    "region": "arab",
+    "url": "http://edge01.cdn.omxx.net/live/ar/qa/bein/bein_sport_xtra_8_hd/index.m3u8",
+    "note": "قناة مفتوحة — قطر قد تعمل داخل المنطقة فقط — تعذّر التحقّق من خارجها.",
+    "logo": "https://beinsportsksa.net/wp-content/themes/bein/assets/images/channels/beIN_SPORTS_XTRA_08_Bein.com_.png",
+    "geoRestricted": true
+  },
+  {
+    "name": "beIN Sports Xtra 9",
+    "group": "رياضة عربية",
+    "category": "sports",
+    "region": "arab",
+    "url": "http://edge01.cdn.omxx.net/live/ar/qa/bein/bein_sport_xtra_9_hd/index.m3u8",
+    "note": "قناة مفتوحة — قطر قد تعمل داخل المنطقة فقط — تعذّر التحقّق من خارجها.",
+    "logo": "https://beinsportsksa.net/wp-content/themes/bein/assets/images/channels/beIN_SPORTS_XTRA_Digital_09_Bein.com_.png",
+    "geoRestricted": true
   },
   {
     "name": "بي إن سبورت إكسترا",
@@ -384,7 +525,7 @@
     "group": "رياضة أجنبية",
     "category": "sports",
     "region": "foreign",
-    "url": "https://live77cdn2.antenaplay.ro/live2_sdi03/live2_sdi03_3000k.m3u8",
+    "url": "https://live77cdn2.antenaplay.ro/live2_sdi09/live2_sdi09_2600k.m3u8",
     "note": "قناة مفتوحة — رومانيا",
     "logo": "https://static.wikia.nocookie.net/logopedia/images/8/87/Antena_Play_symbol_white_2022.svg/revision/latest/scale-to-width-down/1000?cb=20251128201145"
   },
@@ -443,15 +584,6 @@
     "logo": "https://i.imgur.com/QPpbRcZ.png"
   },
   {
-    "name": "Esport3",
-    "group": "رياضة أجنبية",
-    "category": "sports",
-    "region": "foreign",
-    "url": "https://directes-tv-int.3catdirectes.cat/live-content/esport3-hls/master.m3u8",
-    "note": "قناة مفتوحة — إسبانيا",
-    "logo": "https://upload.wikimedia.org/wikipedia/commons/thumb/9/9a/Esport3.svg/960px-Esport3.svg.png"
-  },
-  {
     "name": "Eurovision Sport",
     "group": "رياضة أجنبية",
     "category": "sports",
@@ -468,6 +600,15 @@
     "url": "https://amg12058-c15studio-amg12058c1-lg-us-5787.playouts.now.amagi.tv/playlist.m3u8",
     "note": "قناة مفتوحة — أيرلندا",
     "logo": "https://i.imgur.com/cjXzWsI.png"
+  },
+  {
+    "name": "FB TV",
+    "group": "رياضة أجنبية",
+    "category": "sports",
+    "region": "foreign",
+    "url": "http://1hskrdto.rocketcdn.com/fenerbahcetv.smil/playlist.m3u8",
+    "note": "قناة مفتوحة — تركيا",
+    "logo": "https://i.imgur.com/qBVqtYd.png"
   },
   {
     "name": "FIFA+ Women",
@@ -549,6 +690,15 @@
     "url": "https://ciner.daioncdn.net/ht-spor/ht-spor.m3u8?app=web",
     "note": "قناة مفتوحة — تركيا",
     "logo": "https://www.htspor.com/images/manifest/social-share-logo.png"
+  },
+  {
+    "name": "Horse TV",
+    "group": "رياضة أجنبية",
+    "category": "sports",
+    "region": "foreign",
+    "url": "https://squirrel.cdn.plenitas.pro/hprse-es/hls/master.m3u8",
+    "note": "قناة مفتوحة — إيطاليا",
+    "logo": "https://i.imgur.com/nK4UUX4.png"
   },
   {
     "name": "InTrouble",
@@ -759,6 +909,15 @@
     "logo": "https://i.imgur.com/BURPHzI.png"
   },
   {
+    "name": "Premier Sports 1",
+    "group": "رياضة أجنبية",
+    "category": "sports",
+    "region": "foreign",
+    "url": "http://edge02.cdn.omxx.net/live/en/uk/unit/premier_sports/index.m3u8",
+    "note": "قناة مفتوحة — أيرلندا",
+    "logo": "https://i.imgur.com/eOybZMU.png"
+  },
+  {
     "name": "Premier Sports 2",
     "group": "رياضة أجنبية",
     "category": "sports",
@@ -775,15 +934,6 @@
     "url": "https://amg00378-mavtv-amg00378c2-rakuten-us-1048.playouts.now.amagi.tv/playlist/amg00378-mavtvfast-motorsportsnetwork-rakutenus/playlist.m3u8",
     "note": "قناة مفتوحة — بولندا",
     "logo": "https://provider-static.plex.tv/epg/cms/production/dd4e5871-4347-49e3-9ea1-a8770ea9c518/RACER_Intl_logo_1500x1000.png"
-  },
-  {
-    "name": "RMC Sport 1",
-    "group": "رياضة أجنبية",
-    "category": "sports",
-    "region": "foreign",
-    "url": "http://edge01.cdn.omxx.net/live/fr/fr/unit/rmc_sport_1/index.m3u8",
-    "note": "قناة مفتوحة — فرنسا",
-    "logo": "https://i.imgur.com/NsFTG7u.png"
   },
   {
     "name": "Racer Network",
@@ -920,18 +1070,9 @@
     "group": "رياضة أجنبية",
     "category": "sports",
     "region": "foreign",
-    "url": "https://distribution.sportitalialive.it/sportitalia/sihd_abr2/playlist.m3u8",
+    "url": "https://amg01370-italiansportcom-sportitalia-rakuten-3hmdb.amagi.tv/hls/amagi_hls_data_rakutenAA-sportitalia-rakuten/CDN/master.m3u8",
     "note": "قناة مفتوحة — إيطاليا",
     "logo": "https://i.imgur.com/0CJGGgd.png"
-  },
-  {
-    "name": "Sportitalia Solocalcio",
-    "group": "رياضة أجنبية",
-    "category": "sports",
-    "region": "foreign",
-    "url": "https://distribution.sportitalialive.it/sportitalia/sisolocalcio_abr/playlist.m3u8",
-    "note": "قناة مفتوحة — إيطاليا",
-    "logo": "https://i.imgur.com/hu56Ya5.png"
   },
   {
     "name": "SportsGrid",
@@ -1105,24 +1246,6 @@
     "logo": "https://i.imgur.com/LmkNt3v.png"
   },
   {
-    "name": "V Sport Golf",
-    "group": "رياضة أجنبية",
-    "category": "sports",
-    "region": "foreign",
-    "url": "http://edge01.cdn.omxx.net/live/se/se/unit/v_sport_golf/index.m3u8",
-    "note": "قناة مفتوحة — السويد",
-    "logo": "https://i.imgur.com/wCw8Pmz.png"
-  },
-  {
-    "name": "V Sport Motor",
-    "group": "رياضة أجنبية",
-    "category": "sports",
-    "region": "foreign",
-    "url": "http://edge01.cdn.omxx.net/live/se/se/unit/v_sport_motor/index.m3u8",
-    "note": "قناة مفتوحة — السويد",
-    "logo": "https://i.imgur.com/nNPkqrD.png"
-  },
-  {
     "name": "Vinx TV",
     "group": "رياضة أجنبية",
     "category": "sports",
@@ -1159,31 +1282,49 @@
     "logo": "https://i.imgur.com/lta5Mog.png"
   },
   {
-    "name": "beIN Sports 1 Turk",
+    "name": "Ziggo Sport",
     "group": "رياضة أجنبية",
     "category": "sports",
     "region": "foreign",
-    "url": "http://edge01.cdn.omxx.net/live/tr/tr/unit/beIN_Sports_1/index.m3u8",
-    "note": "قناة مفتوحة — تركيا",
-    "logo": "https://static.wikia.nocookie.net/logopedia/images/2/27/BeinSports1.svg/revision/latest?cb=20230910184457"
+    "url": "http://edge02.cdn.omxx.net/live/nl/nl/unit/ziggo_sport_1/index.m3u8",
+    "note": "قناة مفتوحة — هولندا",
+    "logo": "https://upload.wikimedia.org/wikipedia/commons/thumb/0/0e/Ziggo_Sport_logo.svg/960px-Ziggo_Sport_logo.svg.png"
   },
   {
-    "name": "beIN Sports 2 Turk",
+    "name": "Ziggo Sport 2",
     "group": "رياضة أجنبية",
     "category": "sports",
     "region": "foreign",
-    "url": "http://edge01.cdn.omxx.net/live/tr/tr/unit/beIN_Sports_2/index.m3u8",
-    "note": "قناة مفتوحة — تركيا",
-    "logo": "https://static.wikia.nocookie.net/logopedia/images/4/40/BeinSports2.svg/revision/latest?cb=20230910185720"
+    "url": "http://edge02.cdn.omxx.net/live/nl/nl/unit/ziggo_sport_2/index.m3u8",
+    "note": "قناة مفتوحة — هولندا",
+    "logo": "https://upload.wikimedia.org/wikipedia/commons/thumb/0/0e/Ziggo_Sport_logo.svg/960px-Ziggo_Sport_logo.svg.png"
   },
   {
-    "name": "beIN Sports 3 Turk",
+    "name": "Ziggo Sport 3",
     "group": "رياضة أجنبية",
     "category": "sports",
     "region": "foreign",
-    "url": "http://edge01.cdn.omxx.net/live/tr/tr/unit/beIN_Sports_3/index.m3u8",
-    "note": "قناة مفتوحة — تركيا",
-    "logo": "https://static.wikia.nocookie.net/logopedia/images/5/53/BeIN_Sports_3_2017_Rectangle.png/revision/latest/scale-to-width-down/1000?cb=20251213114000"
+    "url": "http://edge02.cdn.omxx.net/live/nl/nl/unit/ziggo_sport_3/index.m3u8",
+    "note": "قناة مفتوحة — هولندا",
+    "logo": "https://upload.wikimedia.org/wikipedia/commons/thumb/0/0e/Ziggo_Sport_logo.svg/960px-Ziggo_Sport_logo.svg.png"
+  },
+  {
+    "name": "Ziggo Sport 4",
+    "group": "رياضة أجنبية",
+    "category": "sports",
+    "region": "foreign",
+    "url": "http://edge02.cdn.omxx.net/live/nl/nl/unit/ziggo_sport_4/index.m3u8",
+    "note": "قناة مفتوحة — هولندا",
+    "logo": "https://upload.wikimedia.org/wikipedia/commons/thumb/0/0e/Ziggo_Sport_logo.svg/960px-Ziggo_Sport_logo.svg.png"
+  },
+  {
+    "name": "Ziggo Sport 6",
+    "group": "رياضة أجنبية",
+    "category": "sports",
+    "region": "foreign",
+    "url": "http://edge02.cdn.omxx.net/live/nl/nl/unit/ziggo_sport_6/index.m3u8",
+    "note": "قناة مفتوحة — هولندا",
+    "logo": "https://upload.wikimedia.org/wikipedia/commons/thumb/0/0e/Ziggo_Sport_logo.svg/960px-Ziggo_Sport_logo.svg.png"
   },
   {
     "name": "talkSPORT",
@@ -1204,13 +1345,42 @@
     "logo": "https://i.imgur.com/cTLj7Yt.png"
   },
   {
+    "name": "Aflam TV",
+    "group": "أفلام عربية",
+    "category": "movies",
+    "region": "arab",
+    "url": "http://edge02.cdn.omxx.net/live/ar/ma/xx/aflam/index.m3u8",
+    "note": "قناة مفتوحة — المغرب",
+    "logo": "https://i.imgur.com/XqQxO9J.png"
+  },
+  {
+    "name": "Cinema 1",
+    "group": "أفلام عربية",
+    "category": "movies",
+    "region": "arab",
+    "url": "http://edge01.cdn.omxx.net/live/ar/ae/osn/cinema_1/index.m3u8",
+    "note": "قناة مفتوحة — الإمارات قد تعمل داخل المنطقة فقط — تعذّر التحقّق من خارجها.",
+    "logo": "https://i.imgur.com/qvfmqE1.png",
+    "geoRestricted": true
+  },
+  {
     "name": "Cinema 2",
     "group": "أفلام عربية",
     "category": "movies",
     "region": "arab",
     "url": "http://edge01.cdn.omxx.net/live/ar/ae/osn/cinema_2/index.m3u8",
+    "note": "قناة مفتوحة — الإمارات قد تعمل داخل المنطقة فقط — تعذّر التحقّق من خارجها.",
+    "logo": "https://i.imgur.com/rOvgTZf.png",
+    "geoRestricted": true
+  },
+  {
+    "name": "MBC 2",
+    "group": "أفلام عربية",
+    "category": "movies",
+    "region": "arab",
+    "url": "http://185.9.2.18/chid_375/index.m3u8",
     "note": "قناة مفتوحة — الإمارات",
-    "logo": "https://i.imgur.com/rOvgTZf.png"
+    "logo": "https://i.imgur.com/n9mSHuP.png"
   },
   {
     "name": "MBC Bollywood",
@@ -1227,8 +1397,9 @@
     "category": "movies",
     "region": "arab",
     "url": "http://edge01.cdn.omxx.net/live/ar/sa/mbc/mbc_max/index.m3u8",
-    "note": "قناة مفتوحة — السعودية",
-    "logo": "https://i.imgur.com/A02CptP.png"
+    "note": "قناة مفتوحة — السعودية قد تعمل داخل المنطقة فقط — تعذّر التحقّق من خارجها.",
+    "logo": "https://i.imgur.com/A02CptP.png",
+    "geoRestricted": true
   },
   {
     "name": "Movies Action",
@@ -1379,15 +1550,6 @@
     "logo": "https://upload.wikimedia.org/wikipedia/commons/thumb/c/c7/Logo-bom.svg/960px-Logo-bom.svg.png"
   },
   {
-    "name": "Canal Hollywood",
-    "group": "أفلام أجنبية",
-    "category": "movies",
-    "region": "foreign",
-    "url": "http://edge01.cdn.omxx.net/live/ru/ru/unit/hollywood_hd/index.m3u8",
-    "note": "قناة مفتوحة — إسبانيا",
-    "logo": "https://upload.wikimedia.org/wikipedia/commons/thumb/a/ab/HWD_logo.svg/960px-HWD_logo.svg.png"
-  },
-  {
     "name": "Cine Friki",
     "group": "أفلام أجنبية",
     "category": "movies",
@@ -1413,34 +1575,6 @@
     "url": "https://d2nq34q0i1r3la.cloudfront.net/v1/master/3722c60a815c199d9c0ef36c5b73da68a62b09d1/cc-awohw8g217ho8/CineWestern_ES.m3u8",
     "note": "قناة مفتوحة — إسبانيا",
     "logo": "https://i.imgur.com/2UROzSc.png"
-  },
-  {
-    "name": "Cine+ Classic",
-    "group": "أفلام أجنبية",
-    "category": "movies",
-    "region": "foreign",
-    "url": "http://99.27.51.147/CineClassic/index.m3u8",
-    "note": "قناة مفتوحة — فرنسا",
-    "logo": "https://i.imgur.com/y2zeLS3.jpeg",
-    "userAgent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/149.0.0.0 Safari/537.3"
-  },
-  {
-    "name": "Cine+ Emotion",
-    "group": "أفلام أجنبية",
-    "category": "movies",
-    "region": "foreign",
-    "url": "http://edge01.cdn.omxx.net/live/fr/fr/unit/cine_emotion_hd/index.m3u8",
-    "note": "قناة مفتوحة — فرنسا",
-    "logo": "https://i.imgur.com/upYjPvc.jpeg"
-  },
-  {
-    "name": "Cine+ Frisson",
-    "group": "أفلام أجنبية",
-    "category": "movies",
-    "region": "foreign",
-    "url": "http://edge01.cdn.omxx.net/live/fr/fr/unit/cine_frisson_hd/index.m3u8",
-    "note": "قناة مفتوحة — فرنسا",
-    "logo": "https://i.imgur.com/MwFtbnR.jpeg"
   },
   {
     "name": "CineWow",
@@ -1496,6 +1630,15 @@
     "note": "قناة مفتوحة — المجر",
     "logo": "https://i.imgur.com/jaKRnzU.png",
     "userAgent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36"
+  },
+  {
+    "name": "Film Now",
+    "group": "أفلام أجنبية",
+    "category": "movies",
+    "region": "foreign",
+    "url": "https://rundle.tv/proxy5.php?src=https://thor1.syndula001.cfd/df/usergendlg1ks0t2n.m3u8",
+    "note": "قناة مفتوحة — رومانيا",
+    "logo": "https://i.imgur.com/sSoRvGz.png"
   },
   {
     "name": "Film+",
@@ -1596,15 +1739,6 @@
     "url": "https://amg00353-lionsgatestudios-amg00353c3-vizio-us-802.playouts.now.amagi.tv/playlist/amg00353-lionsgatetvfast-hersphere-vizious/playlist.m3u8",
     "note": "قناة مفتوحة — أمريكا",
     "logo": "https://provider-static.plex.tv/epg/cms/production/3ed082aa-5659-4fd0-8775-22613a65f924/HerSphere_1500x1000_Logo_Dark.png"
-  },
-  {
-    "name": "Hero",
-    "group": "أفلام أجنبية",
-    "category": "movies",
-    "region": "foreign",
-    "url": "https://live-fi.tvkaista.net/hero/live.m3u8?hd=true",
-    "note": "قناة مفتوحة — فنلندا",
-    "logo": "https://i.imgur.com/4t5JQLY.png"
   },
   {
     "name": "KCM",
@@ -1746,15 +1880,6 @@
     "logo": "https://provider-static.plex.tv/epg/cms/production/f162df8b-6532-43fe-9202-83a658090651/OuterSphere_1500x1000_Logo_Dark_-_Chris_Connors__1_.png"
   },
   {
-    "name": "Paramount Network",
-    "group": "أفلام أجنبية",
-    "category": "movies",
-    "region": "foreign",
-    "url": "http://edge01.cdn.omxx.net/live/pl/pl/unit/paramount_channel_hd/index.m3u8",
-    "note": "قناة مفتوحة — بولندا",
-    "logo": "https://upload.wikimedia.org/wikipedia/commons/thumb/9/9f/Paramount_Network.svg/960px-Paramount_Network.svg.png"
-  },
-  {
     "name": "Persiana Cinema",
     "group": "أفلام أجنبية",
     "category": "movies",
@@ -1880,24 +2005,6 @@
     "url": "https://squirrel.cdn.plenitas.pro/squirrel-es/hls/master.m3u8",
     "note": "قناة مفتوحة — إسبانيا",
     "logo": "https://upload.wikimedia.org/wikipedia/commons/thumb/8/8a/Squirrel_TV_logo.svg/960px-Squirrel_TV_logo.svg.png"
-  },
-  {
-    "name": "TCM",
-    "group": "أفلام أجنبية",
-    "category": "movies",
-    "region": "foreign",
-    "url": "http://edge01.cdn.omxx.net/live/es/es/unit/tcm/index.m3u8",
-    "note": "قناة مفتوحة — إسبانيا",
-    "logo": "https://i.imgur.com/juCNJxd.png"
-  },
-  {
-    "name": "TCM Cinema",
-    "group": "أفلام أجنبية",
-    "category": "movies",
-    "region": "foreign",
-    "url": "http://edge01.cdn.omxx.net/live/fr/fr/unit/tcm_cinema/index.m3u8",
-    "note": "قناة مفتوحة — فرنسا",
-    "logo": "https://i.imgur.com/fT4XxM6.png"
   },
   {
     "name": "TF1 Series Films",
@@ -2126,8 +2233,9 @@
     "category": "news",
     "region": "arab",
     "url": "http://edge01.cdn.omxx.net/live/ar/jo/xx/almamlaka/index.m3u8",
-    "note": "قناة مفتوحة — الأردن",
-    "logo": "https://i.imgur.com/UeTseMV.png"
+    "note": "قناة مفتوحة — الأردن قد تعمل داخل المنطقة فقط — تعذّر التحقّق من خارجها.",
+    "logo": "https://i.imgur.com/UeTseMV.png",
+    "geoRestricted": true
   },
   {
     "name": "Al Masar TV",
@@ -2148,13 +2256,22 @@
     "logo": "https://i.imgur.com/6G6fxs5.png"
   },
   {
-    "name": "Al Masirah",
+    "name": "Al Masirah Mubacher",
     "group": "أخبار عربية",
     "category": "news",
     "region": "arab",
-    "url": "https://live.cdnbridge.tv/Almasirah/Almasirah_all/playlist.m3u8",
+    "url": "https://live2.cdnbridge.tv/AlmasirahMubasher/Mubasher_All/playlist.m3u8",
     "note": "قناة مفتوحة — اليمن",
-    "logo": "https://i.imgur.com/V055t5e.png"
+    "logo": "https://i.imgur.com/0xHb3XM.jpg"
+  },
+  {
+    "name": "Al Mayadeen TV",
+    "group": "أخبار عربية",
+    "category": "news",
+    "region": "arab",
+    "url": "https://mdnlv.cdn.octivid.com/almdn/smil:mpegts.stream.smil/playlist.m3u8",
+    "note": "قناة مفتوحة — لبنان",
+    "logo": "https://i.imgur.com/GtQOKeW.png"
   },
   {
     "name": "Al Najah News",
@@ -2164,6 +2281,26 @@
     "url": "https://streaming.najah.edu:8443/hls/AlNajah.m3u8",
     "note": "قناة مفتوحة — فلسطين",
     "logo": "https://i.imgur.com/c2bwn4G.png"
+  },
+  {
+    "name": "Al Qahera News",
+    "group": "أخبار عربية",
+    "category": "news",
+    "region": "arab",
+    "url": "http://edge01.cdn.omxx.net/live/ar/eg/xx/alqahera_news/index.m3u8",
+    "note": "قناة مفتوحة — مصر قد تعمل داخل المنطقة فقط — تعذّر التحقّق من خارجها.",
+    "logo": "https://i.imgur.com/37t7yfO.png",
+    "geoRestricted": true
+  },
+  {
+    "name": "Al Safwa",
+    "group": "أخبار عربية",
+    "category": "news",
+    "region": "arab",
+    "url": "http://edge01.cdn.omxx.net/live/ar/ae/osn/safwah/index.m3u8",
+    "note": "قناة مفتوحة — الإمارات قد تعمل داخل المنطقة فقط — تعذّر التحقّق من خارجها.",
+    "logo": "https://i.imgur.com/bMk4O5E.png",
+    "geoRestricted": true
   },
   {
     "name": "Al Sharqiya News",
@@ -2298,8 +2435,9 @@
     "category": "news",
     "region": "arab",
     "url": "http://edge01.cdn.omxx.net/live/ar/dz/xx/echoruk_news/index.m3u8",
-    "note": "قناة مفتوحة — الجزائر",
-    "logo": "https://i.imgur.com/TNtjYcw.png"
+    "note": "قناة مفتوحة — الجزائر قد تعمل داخل المنطقة فقط — تعذّر التحقّق من خارجها.",
+    "logo": "https://i.imgur.com/TNtjYcw.png",
+    "geoRestricted": true
   },
   {
     "name": "Elyssa TV",
@@ -2316,8 +2454,9 @@
     "category": "news",
     "region": "arab",
     "url": "http://edge01.cdn.omxx.net/live/ar/dz/xx/ennahar_tv_algerie/index.m3u8",
-    "note": "قناة مفتوحة — الجزائر",
-    "logo": "https://i.imgur.com/C0TCA1s.png"
+    "note": "قناة مفتوحة — الجزائر قد تعمل داخل المنطقة فقط — تعذّر التحقّق من خارجها.",
+    "logo": "https://i.imgur.com/C0TCA1s.png",
+    "geoRestricted": true
   },
   {
     "name": "Extra Live",
@@ -2325,8 +2464,9 @@
     "category": "news",
     "region": "arab",
     "url": "http://edge01.cdn.omxx.net/live/ar/eg/xx/extra_live/index.m3u8",
-    "note": "قناة مفتوحة — مصر",
-    "logo": "https://i.imgur.com/Cv2O0Cj.png"
+    "note": "قناة مفتوحة — مصر قد تعمل داخل المنطقة فقط — تعذّر التحقّق من خارجها.",
+    "logo": "https://i.imgur.com/Cv2O0Cj.png",
+    "geoRestricted": true
   },
   {
     "name": "Extra News",
@@ -2334,17 +2474,9 @@
     "category": "news",
     "region": "arab",
     "url": "http://edge01.cdn.omxx.net/live/ar/eg/xx/extra_news/index.m3u8",
-    "note": "قناة مفتوحة — مصر",
-    "logo": "https://i.imgur.com/9HREF7o.png"
-  },
-  {
-    "name": "Halab Today TV",
-    "group": "أخبار عربية",
-    "category": "news",
-    "region": "arab",
-    "url": "https://halabtoday-live.lg.mncdn.com/halabtoday/livestream/playlist.m3u8",
-    "note": "قناة مفتوحة — سوريا",
-    "logo": "https://pbs.twimg.com/profile_images/1779495135841075200/aPINrLwe_400x400.png"
+    "note": "قناة مفتوحة — مصر قد تعمل داخل المنطقة فقط — تعذّر التحقّق من خارجها.",
+    "logo": "https://i.imgur.com/9HREF7o.png",
+    "geoRestricted": true
   },
   {
     "name": "I News",
@@ -2442,7 +2574,7 @@
     "group": "أخبار عربية",
     "category": "news",
     "region": "arab",
-    "url": "http://edge01.cdn.omxx.net/live/ar/om/xx/oman_live/index.m3u8",
+    "url": "https://partwota.cdn.mgmlcdn.com/omlive/smil:omlive.stream.smil/chunklist.m3u8",
     "note": "قناة مفتوحة — عُمان",
     "logo": "https://i.imgur.com/UkQTR5b.png"
   },
@@ -2478,10 +2610,9 @@
     "group": "أخبار عربية",
     "category": "news",
     "region": "arab",
-    "url": "https://googlecdn1.alkassdigital.net/livestream/qbc4/main.m3u8",
-    "note": "قناة مفتوحة — قطر قد تعمل داخل المنطقة فقط — تعذّر التحقّق من خارجها.",
-    "logo": "https://www.qbc.news/_next/static/media/logo.0~2x9wpd284~a.svg",
-    "geoRestricted": true
+    "url": "https://live.kwikmotion.com/qbusinesslive/qbusiness.smil/playlist.m3u8",
+    "note": "قناة مفتوحة — قطر",
+    "logo": "https://www.qbc.news/_next/static/media/logo.0~2x9wpd284~a.svg"
   },
   {
     "name": "Red TV Lebanon",
@@ -2543,8 +2674,9 @@
     "category": "news",
     "region": "arab",
     "url": "http://edge01.cdn.omxx.net/live/ar/sy/xx/syria_news/index.m3u8",
-    "note": "قناة مفتوحة — سوريا",
-    "logo": "https://i.imgur.com/G17eCq6.png"
+    "note": "قناة مفتوحة — سوريا قد تعمل داخل المنطقة فقط — تعذّر التحقّق من خارجها.",
+    "logo": "https://i.imgur.com/G17eCq6.png",
+    "geoRestricted": true
   },
   {
     "name": "TV3",
@@ -2552,16 +2684,18 @@
     "category": "news",
     "region": "arab",
     "url": "http://edge01.cdn.omxx.net/live/ar/dz/xx/a3/index.m3u8",
-    "note": "قناة مفتوحة — الجزائر",
-    "logo": "https://i.imgur.com/EQTGCbm.png"
+    "note": "قناة مفتوحة — الجزائر قد تعمل داخل المنطقة فقط — تعذّر التحقّق من خارجها.",
+    "logo": "https://i.imgur.com/EQTGCbm.png",
+    "geoRestricted": true
   },
   {
-    "name": "UNews",
+    "name": "Tele Maroc",
     "group": "أخبار عربية",
     "category": "news",
     "region": "arab",
-    "url": "https://cdn.catiacast.video/abr/9436b5ab3c1171ab04a59af11951292f/playlist.m3u8",
-    "note": "قناة مفتوحة — لبنان"
+    "url": "http://edge02.cdn.omxx.net/live/ar/ma/xx/tele_maroc/index.m3u8",
+    "note": "قناة مفتوحة — المغرب",
+    "logo": "https://freebox.cdn.scw.iliad.fr/medium_Tele_Maroc_900x800_ffdee4d2e4.png"
   },
   {
     "name": "Voice of Lebanon",
@@ -2571,15 +2705,6 @@
     "url": "https://svs.itworkscdn.net/vdltvlive/vdltv.smil/playlist.m3u8",
     "note": "قناة مفتوحة — لبنان",
     "logo": "https://i.imgur.com/f8WcqRY.png"
-  },
-  {
-    "name": "Welat TV",
-    "group": "أخبار عربية",
-    "category": "news",
-    "region": "arab",
-    "url": "https://stream.badinan.xyz/welat/tv/playlist.m3u8",
-    "note": "قناة مفتوحة — سوريا",
-    "logo": "https://avatars.githubusercontent.com/u/213803648?s=400&u=e27c09d39f813b9698de9c6559cbf7f196bf6fce&v=4"
   },
   {
     "name": "100% NEWS",
@@ -2768,9 +2893,10 @@
     "group": "أخبار أجنبية",
     "category": "news",
     "region": "foreign",
-    "url": "https://live77cdn2.antenaplay.ro/live2_aws4_sdi02/live2_aws4_sdi02_5000k.m3u8",
+    "url": "https://live3vox.antenaplay.ro/a3free/a3free.m3u8",
     "note": "قناة مفتوحة — رومانيا",
-    "logo": "https://static.wikia.nocookie.net/logopedia/images/8/82/Antena_3_CNN_2022_v1.png/revision/latest/scale-to-width-down/512"
+    "logo": "https://static.wikia.nocookie.net/logopedia/images/8/82/Antena_3_CNN_2022_v1.png/revision/latest/scale-to-width-down/512",
+    "userAgent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/155.0.0.0 Safari/537.36 Edg/155.0.0.0"
   },
   {
     "name": "Antik Info TV",
@@ -2798,15 +2924,6 @@
     "url": "https://server.gointernet.gr/live/livestream.m3u8",
     "note": "قناة مفتوحة — اليونان",
     "logo": "https://i.imgur.com/oYRPfZm.png"
-  },
-  {
-    "name": "Atlantico Television",
-    "group": "أخبار أجنبية",
-    "category": "news",
-    "region": "foreign",
-    "url": "https://live.atlanticotelevision.com/hls/hi/index.m3u8",
-    "note": "قناة مفتوحة — إسبانيا",
-    "logo": "https://i.imgur.com/JB5QkAw.png"
   },
   {
     "name": "B1",
@@ -3575,15 +3692,6 @@
     "logo": "https://i.imgur.com/LK4pLgT.png"
   },
   {
-    "name": "Monaco Info",
-    "group": "أخبار أجنبية",
-    "category": "news",
-    "region": "foreign",
-    "url": "https://webtv.monacoinfo.com/live/prod/index.m3u8",
-    "note": "قناة مفتوحة — موناكو",
-    "logo": "https://i.imgur.com/dIrKYH7.png"
-  },
-  {
     "name": "NBC News NOW",
     "group": "أخبار أجنبية",
     "category": "news",
@@ -3672,6 +3780,15 @@
     "url": "https://amg00217-newsmax-newsmax-zeasn-022k9.amagi.tv/playlist.m3u8",
     "note": "قناة مفتوحة — أمريكا",
     "logo": "https://provider-static.plex.tv/epg/cms/production/f3f74374-7cf6-4fdc-8056-7ef9e8eb989b/N2_logo_color.png"
+  },
+  {
+    "name": "Newsmax Balkans",
+    "group": "أخبار أجنبية",
+    "category": "news",
+    "region": "foreign",
+    "url": "https://newsmaxadria.mts-si.tv/newsmaxadria/index.m3u8",
+    "note": "قناة مفتوحة — البوسنة",
+    "logo": "https://iab.rs/wp-content/uploads/2026/01/newsmax_logo.png"
   },
   {
     "name": "Newsmax TV",
@@ -3800,6 +3917,15 @@
     "logo": "https://i.imgur.com/PJYTfHi.png"
   },
   {
+    "name": "2M MENA",
+    "group": "قنوات عربية",
+    "category": "general",
+    "region": "arab",
+    "url": "http://edge02.cdn.omxx.net/live/ar/ma/xx/2m/index.m3u8",
+    "note": "قناة مفتوحة — المغرب",
+    "logo": "https://i.imgur.com/PJYTfHi.png"
+  },
+  {
     "name": "2M Monde",
     "group": "قنوات عربية",
     "category": "general",
@@ -3823,8 +3949,9 @@
     "category": "general",
     "region": "arab",
     "url": "http://edge01.cdn.omxx.net/live/ar/ye/xx/aden_almustakilla/index.m3u8",
-    "note": "قناة مفتوحة — اليمن",
-    "logo": "https://i.imgur.com/klCgyAL.png"
+    "note": "قناة مفتوحة — اليمن قد تعمل داخل المنطقة فقط — تعذّر التحقّق من خارجها.",
+    "logo": "https://i.imgur.com/klCgyAL.png",
+    "geoRestricted": true
   },
   {
     "name": "Aden TV",
@@ -3832,8 +3959,9 @@
     "category": "general",
     "region": "arab",
     "url": "http://edge01.cdn.omxx.net/live/ar/ye/xx/aden/index.m3u8",
-    "note": "قناة مفتوحة — اليمن",
-    "logo": "https://i.imgur.com/ut3fI8D.png"
+    "note": "قناة مفتوحة — اليمن قد تعمل داخل المنطقة فقط — تعذّر التحقّق من خارجها.",
+    "logo": "https://i.imgur.com/ut3fI8D.png",
+    "geoRestricted": true
   },
   {
     "name": "Al Iraqia",
@@ -3858,7 +3986,7 @@
     "group": "قنوات عربية",
     "category": "general",
     "region": "arab",
-    "url": "https://r.eu.cdn-redge.media/livehls/oeu/mt/live/al_jadeed/live.livx/playlist.m3u8",
+    "url": "http://185.9.2.18/chid_391/mono.m3u8",
     "note": "قناة مفتوحة — لبنان",
     "logo": "https://i.imgur.com/CfxR8o3.png"
   },
@@ -3917,6 +4045,15 @@
     "logo": "https://i.imgur.com/mJIG5IV.png"
   },
   {
+    "name": "Al Sharqiya Min Kabla",
+    "group": "قنوات عربية",
+    "category": "general",
+    "region": "arab",
+    "url": "https://svs.itworkscdn.net/kablatvlive/kabtv1.smil/playlist.m3u8",
+    "note": "قناة مفتوحة — الإمارات",
+    "logo": "https://i.imgur.com/m4qheI4.png"
+  },
+  {
     "name": "Al Wousta TV",
     "group": "قنوات عربية",
     "category": "general",
@@ -3931,8 +4068,9 @@
     "category": "general",
     "region": "arab",
     "url": "http://edge01.cdn.omxx.net/live/ar/kw/xx/albawadi/index.m3u8",
-    "note": "قناة مفتوحة — الكويت",
-    "logo": "https://i.imgur.com/i3FRml2.png"
+    "note": "قناة مفتوحة — الكويت قد تعمل داخل المنطقة فقط — تعذّر التحقّق من خارجها.",
+    "logo": "https://i.imgur.com/i3FRml2.png",
+    "geoRestricted": true
   },
   {
     "name": "Alawla TV",
@@ -3949,8 +4087,9 @@
     "category": "general",
     "region": "arab",
     "url": "http://edge01.cdn.omxx.net/live/ar/kw/xx/alrai/index.m3u8",
-    "note": "قناة مفتوحة — الكويت",
-    "logo": "https://i.imgur.com/ZohZFuq.png"
+    "note": "قناة مفتوحة — الكويت قد تعمل داخل المنطقة فقط — تعذّر التحقّق من خارجها.",
+    "logo": "https://i.imgur.com/ZohZFuq.png",
+    "geoRestricted": true
   },
   {
     "name": "Althania",
@@ -3976,8 +4115,9 @@
     "category": "general",
     "region": "arab",
     "url": "http://edge01.cdn.omxx.net/live/ar/tn/xx/attessia/index.m3u8",
-    "note": "قناة مفتوحة — تونس",
-    "logo": "https://i.imgur.com/kmfRNVy.png"
+    "note": "قناة مفتوحة — تونس قد تعمل داخل المنطقة فقط — تعذّر التحقّق من خارجها.",
+    "logo": "https://i.imgur.com/kmfRNVy.png",
+    "geoRestricted": true
   },
   {
     "name": "Bab Al Hara",
@@ -3994,8 +4134,9 @@
     "category": "general",
     "region": "arab",
     "url": "http://edge01.cdn.omxx.net/live/ar/dz/xx/bahia/index.m3u8",
-    "note": "قناة مفتوحة — الجزائر",
-    "logo": "https://i.imgur.com/RvfNxIw.png"
+    "note": "قناة مفتوحة — الجزائر قد تعمل داخل المنطقة فقط — تعذّر التحقّق من خارجها.",
+    "logo": "https://i.imgur.com/RvfNxIw.png",
+    "geoRestricted": true
   },
   {
     "name": "Bahrain International",
@@ -4021,8 +4162,9 @@
     "category": "general",
     "region": "arab",
     "url": "http://edge01.cdn.omxx.net/live/ar/eg/cbc/cbc/index.m3u8",
-    "note": "قناة مفتوحة — مصر",
-    "logo": "https://i.imgur.com/8apNaLP.png"
+    "note": "قناة مفتوحة — مصر قد تعمل داخل المنطقة فقط — تعذّر التحقّق من خارجها.",
+    "logo": "https://i.imgur.com/8apNaLP.png",
+    "geoRestricted": true
   },
   {
     "name": "CBC Drama",
@@ -4030,8 +4172,9 @@
     "category": "general",
     "region": "arab",
     "url": "http://edge01.cdn.omxx.net/live/ar/eg/cbc/cbc_drama/index.m3u8",
-    "note": "قناة مفتوحة — مصر",
-    "logo": "https://i.imgur.com/I8YdakH.png"
+    "note": "قناة مفتوحة — مصر قد تعمل داخل المنطقة فقط — تعذّر التحقّق من خارجها.",
+    "logo": "https://i.imgur.com/I8YdakH.png",
+    "geoRestricted": true
   },
   {
     "name": "Chada TV",
@@ -4048,8 +4191,9 @@
     "category": "general",
     "region": "arab",
     "url": "http://edge01.cdn.omxx.net/live/ar/eg/dmc/dmc/index.m3u8",
-    "note": "قناة مفتوحة — مصر",
-    "logo": "https://i.imgur.com/iy70Xxr.png"
+    "note": "قناة مفتوحة — مصر قد تعمل داخل المنطقة فقط — تعذّر التحقّق من خارجها.",
+    "logo": "https://i.imgur.com/iy70Xxr.png",
+    "geoRestricted": true
   },
   {
     "name": "DMC Drama",
@@ -4057,8 +4201,9 @@
     "category": "general",
     "region": "arab",
     "url": "http://edge01.cdn.omxx.net/live/ar/eg/dmc/dmc_drama/index.m3u8",
-    "note": "قناة مفتوحة — مصر",
-    "logo": "https://i.imgur.com/OOXylJI.png"
+    "note": "قناة مفتوحة — مصر قد تعمل داخل المنطقة فقط — تعذّر التحقّق من خارجها.",
+    "logo": "https://i.imgur.com/OOXylJI.png",
+    "geoRestricted": true
   },
   {
     "name": "Echorouk TV",
@@ -4066,8 +4211,9 @@
     "category": "general",
     "region": "arab",
     "url": "http://edge01.cdn.omxx.net/live/ar/dz/xx/echoruk/index.m3u8",
-    "note": "قناة مفتوحة — الجزائر",
-    "logo": "https://i.imgur.com/33rf7KV.png"
+    "note": "قناة مفتوحة — الجزائر قد تعمل داخل المنطقة فقط — تعذّر التحقّق من خارجها.",
+    "logo": "https://i.imgur.com/33rf7KV.png",
+    "geoRestricted": true
   },
   {
     "name": "El Bilad TV",
@@ -4075,8 +4221,9 @@
     "category": "general",
     "region": "arab",
     "url": "http://edge01.cdn.omxx.net/live/ar/dz/xx/el_bilad/index.m3u8",
-    "note": "قناة مفتوحة — الجزائر",
-    "logo": "https://i.imgur.com/7c1JjCd.png"
+    "note": "قناة مفتوحة — الجزائر قد تعمل داخل المنطقة فقط — تعذّر التحقّق من خارجها.",
+    "logo": "https://i.imgur.com/7c1JjCd.png",
+    "geoRestricted": true
   },
   {
     "name": "El Hayat TV",
@@ -4084,26 +4231,18 @@
     "category": "general",
     "region": "arab",
     "url": "http://edge01.cdn.omxx.net/live/ar/dz/xx/el_hayat_algerie/index.m3u8",
-    "note": "قناة مفتوحة — الجزائر",
-    "logo": "https://i.imgur.com/C0s1I8w.png"
+    "note": "قناة مفتوحة — الجزائر قد تعمل داخل المنطقة فقط — تعذّر التحقّق من خارجها.",
+    "logo": "https://i.imgur.com/C0s1I8w.png",
+    "geoRestricted": true
   },
   {
     "name": "El Watania 1",
     "group": "قنوات عربية",
     "category": "general",
     "region": "arab",
-    "url": "https://sw1.tanitweb.net/TunisiaTV/_definst_/watania1/chunklist.m3u8",
+    "url": "https://sw1.tanitweb.net/TunisiaTV/_definst_/watania1/playlist.m3u8?DVR",
     "note": "قناة مفتوحة — تونس",
     "logo": "https://i.imgur.com/gNr2V14.png"
-  },
-  {
-    "name": "El Watania 2",
-    "group": "قنوات عربية",
-    "category": "general",
-    "region": "arab",
-    "url": "https://sw1.tanitweb.net/TunisiaTV/_definst_/watania2/playlist.m3u8?DVR",
-    "note": "قناة مفتوحة — تونس",
-    "logo": "https://i.imgur.com/kgkrD3V.png"
   },
   {
     "name": "Elhiwar Ettounsi TV",
@@ -4111,8 +4250,9 @@
     "category": "general",
     "region": "arab",
     "url": "http://edge01.cdn.omxx.net/live/ar/tn/xx/elhiwar_ettounsi/index.m3u8",
-    "note": "قناة مفتوحة — تونس",
-    "logo": "https://i.imgur.com/qYG1qLO.png"
+    "note": "قناة مفتوحة — تونس قد تعمل داخل المنطقة فقط — تعذّر التحقّق من خارجها.",
+    "logo": "https://i.imgur.com/qYG1qLO.png",
+    "geoRestricted": true
   },
   {
     "name": "Fann",
@@ -4120,8 +4260,9 @@
     "category": "general",
     "region": "arab",
     "url": "http://edge01.cdn.omxx.net/live/ar/ae/osn/fan/index.m3u8",
-    "note": "قناة مفتوحة — الإمارات",
-    "logo": "https://i.imgur.com/bQWhS0W.png"
+    "note": "قناة مفتوحة — الإمارات قد تعمل داخل المنطقة فقط — تعذّر التحقّق من خارجها.",
+    "logo": "https://i.imgur.com/bQWhS0W.png",
+    "geoRestricted": true
   },
   {
     "name": "Fujairah TV",
@@ -4139,8 +4280,9 @@
     "category": "general",
     "region": "arab",
     "url": "http://edge01.cdn.omxx.net/live/ar/tn/xx/hannibal/index.m3u8",
-    "note": "قناة مفتوحة — تونس",
-    "logo": "https://i.imgur.com/sIMmkBo.png"
+    "note": "قناة مفتوحة — تونس قد تعمل داخل المنطقة فقط — تعذّر التحقّق من خارجها.",
+    "logo": "https://i.imgur.com/sIMmkBo.png",
+    "geoRestricted": true
   },
   {
     "name": "Holy Quran Radio",
@@ -4157,8 +4299,9 @@
     "category": "general",
     "region": "arab",
     "url": "http://edge01.cdn.omxx.net/live/ar/eg/xx/hya/index.m3u8",
-    "note": "قناة مفتوحة — مصر",
-    "logo": "https://i.imgur.com/XjBIi0e.png"
+    "note": "قناة مفتوحة — مصر قد تعمل داخل المنطقة فقط — تعذّر التحقّق من خارجها.",
+    "logo": "https://i.imgur.com/XjBIi0e.png",
+    "geoRestricted": true
   },
   {
     "name": "Iraq Future",
@@ -4206,6 +4349,15 @@
     "logo": "https://s3.eu-central-1.amazonaws.com/rotana.website/channels/1688402500.webp"
   },
   {
+    "name": "Laayoune TV",
+    "group": "قنوات عربية",
+    "category": "general",
+    "region": "arab",
+    "url": "http://edge02.cdn.omxx.net/live/ar/ma/xx/laayoune/index.m3u8",
+    "note": "قناة مفتوحة — المغرب",
+    "logo": "https://i.ibb.co/Q3r5D5d0/image-removebg-preview.png"
+  },
+  {
     "name": "Lana TV",
     "group": "قنوات عربية",
     "category": "general",
@@ -4249,6 +4401,15 @@
     "url": "https://shd-gcp-live.edgenextcdn.net/live/bitmovin-mbc-4/24f134f1cd63db9346439e96b86ca6ed/index.m3u8",
     "note": "قناة مفتوحة — الإمارات",
     "logo": "https://i.imgur.com/BcXASJp.png"
+  },
+  {
+    "name": "MBC Action",
+    "group": "قنوات عربية",
+    "category": "general",
+    "region": "arab",
+    "url": "http://185.9.2.18/chid_378/index.m3u8",
+    "note": "قناة مفتوحة — الإمارات",
+    "logo": "https://i.imgur.com/OWZAghw.png"
   },
   {
     "name": "MBC Drama",
@@ -4309,7 +4470,7 @@
     "group": "قنوات عربية",
     "category": "general",
     "region": "arab",
-    "url": "https://shd-gcp-live.edgenextcdn.net/live/bitmovin-mtv-lebanon/b8ebb2a5affb812f1541712adde10e26/index.m3u8",
+    "url": "https://r.eu.cdn-redge.media/livehls/oeu/mt/live/mtv_lebanon/live.livx/playlist.m3u8",
     "note": "قناة مفتوحة — لبنان",
     "logo": "https://upload.wikimedia.org/wikipedia/commons/7/75/Murr_tv.png"
   },
@@ -4328,8 +4489,9 @@
     "category": "general",
     "region": "arab",
     "url": "http://edge01.cdn.omxx.net/live/ar/eg/xx/mix_bel_araby/index.m3u8",
-    "note": "قناة مفتوحة — مصر",
-    "logo": "https://i.imgur.com/KucgM9c.png"
+    "note": "قناة مفتوحة — مصر قد تعمل داخل المنطقة فقط — تعذّر التحقّق من خارجها.",
+    "logo": "https://i.imgur.com/KucgM9c.png",
+    "geoRestricted": true
   },
   {
     "name": "Mix One",
@@ -4337,8 +4499,9 @@
     "category": "general",
     "region": "arab",
     "url": "http://edge01.cdn.omxx.net/live/ar/eg/xx/mix_one/index.m3u8",
-    "note": "قناة مفتوحة — مصر",
-    "logo": "https://scontent.floo1-1.fna.fbcdn.net/v/t39.30808-6/277225837_134631645766228_3889156647454421731_n.jpg?stp=dst-webp_fr_q70&_nc_cat=1&ccb=1-7&_nc_sid=cc3e7e&_nc_ohc=kFRrEz9jc2UQ7kNvwGIAtX_&_nc_oc=AdoHsQx7tz23W4REn45miRcK4oo42U7AMq5U2EBpL9724IBXmEeb2XELQuG5Mng42n0&_nc_zt=23&_nc_ht=scontent.floo1-1.fna&_nc_gid=VmNZ5nyt-Lof-U1DQMyf_A&_nc_ss=7b389&oh=00_AQV0xoPjQzhlEKZ3hlWeevvqvWecFjA4gBqbBdf48z27Iw&oe=6B2A0875"
+    "note": "قناة مفتوحة — مصر قد تعمل داخل المنطقة فقط — تعذّر التحقّق من خارجها.",
+    "logo": "https://scontent.floo1-1.fna.fbcdn.net/v/t39.30808-6/277225837_134631645766228_3889156647454421731_n.jpg?stp=dst-webp_fr_q70&_nc_cat=1&ccb=1-7&_nc_sid=cc3e7e&_nc_ohc=kFRrEz9jc2UQ7kNvwGIAtX_&_nc_oc=AdoHsQx7tz23W4REn45miRcK4oo42U7AMq5U2EBpL9724IBXmEeb2XELQuG5Mng42n0&_nc_zt=23&_nc_ht=scontent.floo1-1.fna&_nc_gid=VmNZ5nyt-Lof-U1DQMyf_A&_nc_ss=7b389&oh=00_AQV0xoPjQzhlEKZ3hlWeevvqvWecFjA4gBqbBdf48z27Iw&oe=6B2A0875",
+    "geoRestricted": true
   },
   {
     "name": "Musawa Channel",
@@ -4364,7 +4527,7 @@
     "group": "قنوات عربية",
     "category": "general",
     "region": "arab",
-    "url": "https://cdn-globecast.akamaized.net/live/eds/oman_tv/hls_roku/index.m3u8",
+    "url": "https://partneta.cdn.mgmlcdn.com/omantv/smil:omantv.stream.smil/chunklist.m3u8",
     "note": "قناة مفتوحة — عُمان",
     "logo": "https://i.imgur.com/rBftT9x.png"
   },
@@ -4374,8 +4537,9 @@
     "category": "general",
     "region": "arab",
     "url": "http://edge01.cdn.omxx.net/live/ar/dz/xx/one/index.m3u8",
-    "note": "قناة مفتوحة — الجزائر",
-    "logo": "https://i.imgur.com/wluVKm3.png"
+    "note": "قناة مفتوحة — الجزائر قد تعمل داخل المنطقة فقط — تعذّر التحقّق من خارجها.",
+    "logo": "https://i.imgur.com/wluVKm3.png",
+    "geoRestricted": true
   },
   {
     "name": "Palestine Mubasher",
@@ -4402,7 +4566,7 @@
     "group": "قنوات عربية",
     "category": "general",
     "region": "arab",
-    "url": "https://qatartv.akamaized.net/hls/live/20000609/qtv1/master.m3u8",
+    "url": "https://live.kwikmotion.com/qtv1live/qtv1.smil/playlist.m3u8",
     "note": "قناة مفتوحة — قطر",
     "logo": "https://i.imgur.com/N5RB4sp.png"
   },
@@ -4414,15 +4578,6 @@
     "url": "https://live.kwikmotion.com/qtv2live/qtv2.smil/playlist.m3u8",
     "note": "قناة مفتوحة — قطر",
     "logo": "https://i.imgur.com/iWJxDUm.png"
-  },
-  {
-    "name": "Radio Albalad TV",
-    "group": "قنوات عربية",
-    "category": "general",
-    "region": "arab",
-    "url": "http://streaming.zaytonatube.com:8080/radioalbalad/radioalbalad/playlist.m3u8",
-    "note": "قناة مفتوحة — فلسطين",
-    "logo": "https://upload.wikimedia.org/wikipedia/commons/7/71/Nothing_whitespace_blank.png"
   },
   {
     "name": "Rojava TV",
@@ -4461,24 +4616,6 @@
     "url": "https://svs.itworkscdn.net/smcradiolive/smcradiolive/playlist.m3u8",
     "note": "قناة مفتوحة — الإمارات",
     "logo": "https://i.imgur.com/q7GGALe.png"
-  },
-  {
-    "name": "TV2",
-    "group": "قنوات عربية",
-    "category": "general",
-    "region": "arab",
-    "url": "http://185.9.2.18/chid_347/index.m3u8",
-    "note": "قناة مفتوحة — الجزائر",
-    "logo": "https://i.imgur.com/VEb631f.png"
-  },
-  {
-    "name": "Tanasuh TV",
-    "group": "قنوات عربية",
-    "category": "general",
-    "region": "arab",
-    "url": "https://kilolink.pulsarstarsolutions.com/live/smil:tanasuhtv.smil/manifest.m3u8",
-    "note": "قناة مفتوحة — ليبيا",
-    "logo": "https://i.imgur.com/iBAhM2v.png"
   },
   {
     "name": "1+1 International",
@@ -4648,6 +4785,15 @@
     "logo": "https://i.imgur.com/CnUhAlK.png"
   },
   {
+    "name": "7TV",
+    "group": "قنوات أجنبية",
+    "category": "general",
+    "region": "foreign",
+    "url": "https://especial7tv.gestec-video.com/hls/regional.m3u8",
+    "note": "قناة مفتوحة — إسبانيا",
+    "logo": "https://i.imgur.com/rnzMR9R.png"
+  },
+  {
     "name": "8 La Marina TV",
     "group": "قنوات أجنبية",
     "category": "general",
@@ -4738,6 +4884,15 @@
     "logo": "https://i.imgur.com/gnkepQJ.png"
   },
   {
+    "name": "AMC Break",
+    "group": "قنوات أجنبية",
+    "category": "general",
+    "region": "foreign",
+    "url": "http://edge02.cdn.omxx.net/live/es/es/unit/blaze/index.m3u8",
+    "note": "قناة مفتوحة — إسبانيا",
+    "logo": "https://static.wikia.nocookie.net/logopedia/images/d/d3/AMC_Break_Print.svg/revision/latest/scale-to-width-down/512"
+  },
+  {
     "name": "AMC en Espanol",
     "group": "قنوات أجنبية",
     "category": "general",
@@ -4819,15 +4974,6 @@
     "logo": "https://i.imgur.com/Gtwk8ic.png"
   },
   {
-    "name": "Acasa",
-    "group": "قنوات أجنبية",
-    "category": "general",
-    "region": "foreign",
-    "url": "http://91.235.165.117:8002/play/a024/index.m3u8",
-    "note": "قناة مفتوحة — رومانيا",
-    "logo": "https://upload.wikimedia.org/wikipedia/commons/thumb/4/49/Acasa_2022_flat.png/960px-Acasa_2022_flat.png"
-  },
-  {
     "name": "Acasa Gold",
     "group": "قنوات أجنبية",
     "category": "general",
@@ -4891,15 +5037,6 @@
     "logo": "https://i.imgur.com/7LfuDJi.png"
   },
   {
-    "name": "Aksu TV",
-    "group": "قنوات أجنبية",
-    "category": "general",
-    "region": "foreign",
-    "url": "https://live.artidijitalmedya.com/artidijital_aksutv/aksutv/playlist.m3u8",
-    "note": "قناة مفتوحة — تركيا",
-    "logo": "https://i.imgur.com/mgDCKiy.png"
-  },
-  {
     "name": "Alacanti TV",
     "group": "قنوات أجنبية",
     "category": "general",
@@ -4925,6 +5062,15 @@
     "url": "http://217.182.77.27/live/alcarriatv-livestream.m3u8",
     "note": "قناة مفتوحة — إسبانيا",
     "logo": "https://i.imgur.com/pzJAYan.png"
+  },
+  {
+    "name": "Alfold TV",
+    "group": "قنوات أجنبية",
+    "category": "general",
+    "region": "foreign",
+    "url": "https://cloudfront41.lexanetwork.com:1344/relay01/livestream006.sdp/playlist.m3u8",
+    "note": "قناة مفتوحة — المجر",
+    "logo": "https://i.imgur.com/W6jg8iM.png"
   },
   {
     "name": "All Reality by WE tv",
@@ -5008,6 +5154,15 @@
     "logo": "https://provider-static.plex.tv/epg/cms/production/5d4ac35c-dd3f-4f56-a272-41ebfe3477a9/american_crime_channel_dark_logo_-_Kam_JeyRDXV2.png"
   },
   {
+    "name": "Anadolu Net TV",
+    "group": "قنوات أجنبية",
+    "category": "general",
+    "region": "foreign",
+    "url": "https://live.artidijitalmedya.com/artidijital_anadolunet/anadolunet/playlist.m3u8",
+    "note": "قناة مفتوحة — تركيا",
+    "logo": "https://www.anadolunettv.com/d/r/logo.png"
+  },
+  {
     "name": "Andorra TV",
     "group": "قنوات أجنبية",
     "category": "general",
@@ -5044,15 +5199,6 @@
     "logo": "https://static.wikia.nocookie.net/logopedia/images/3/38/Antena_Interna%C8%9Bional_2022.png/revision/latest/scale-to-width-down/512"
   },
   {
-    "name": "Antenna 2 TV",
-    "group": "قنوات أجنبية",
-    "category": "general",
-    "region": "foreign",
-    "url": "https://58f12ffd2447a.streamlock.net/Antenna2/livestream/playlist.m3u8",
-    "note": "قناة مفتوحة — إيطاليا",
-    "logo": "https://i.imgur.com/kNrzk3X.png"
-  },
-  {
     "name": "Antenna Sicilia",
     "group": "قنوات أجنبية",
     "category": "general",
@@ -5069,6 +5215,15 @@
     "url": "https://bbc-antiquesroadshowuk-1-us.roku.wurl.tv/playlist.m3u8",
     "note": "قناة مفتوحة — أمريكا",
     "logo": "https://i.imgur.com/rKWLv48.png"
+  },
+  {
+    "name": "Aras TV",
+    "group": "قنوات أجنبية",
+    "category": "general",
+    "region": "foreign",
+    "url": "http://1.rtmp.org/tv217/yayin.stream/playlist.m3u8",
+    "note": "قناة مفتوحة — تركيا",
+    "logo": "https://i.imgur.com/JsDCyWG.png"
   },
   {
     "name": "Ardeal TV",
@@ -5159,42 +5314,6 @@
     "url": "https://live1.ovalcast.com:3916/live/bcngospeltvlive.m3u8",
     "note": "قناة مفتوحة — إسبانيا",
     "logo": "https://bcngospelchannel.com/wp-content/uploads/2025/09/bcn-gospel-channer-favicon.png"
-  },
-  {
-    "name": "BEATTV",
-    "group": "قنوات أجنبية",
-    "category": "general",
-    "region": "foreign",
-    "url": "https://tv.beatfm.nl/live.m3u8",
-    "note": "قناة مفتوحة — هولندا",
-    "logo": "https://i.imgur.com/egK33Dj.png"
-  },
-  {
-    "name": "BNT 1",
-    "group": "قنوات أجنبية",
-    "category": "general",
-    "region": "foreign",
-    "url": "http://edge01.cdn.omxx.net/live/bg/bg/unit/bnt_1/index.m3u8",
-    "note": "قناة مفتوحة — بلغاريا",
-    "logo": "https://i.imgur.com/7JU9b5j.png"
-  },
-  {
-    "name": "BNT 2",
-    "group": "قنوات أجنبية",
-    "category": "general",
-    "region": "foreign",
-    "url": "http://edge01.cdn.omxx.net/live/bg/bg/unit/bnt_2/index.m3u8",
-    "note": "قناة مفتوحة — بلغاريا",
-    "logo": "https://i.imgur.com/FyTUr9Q.png"
-  },
-  {
-    "name": "BNT 4",
-    "group": "قنوات أجنبية",
-    "category": "general",
-    "region": "foreign",
-    "url": "http://edge01.cdn.omxx.net/live/bg/bg/unit/bnt_4/index.m3u8",
-    "note": "قناة مفتوحة — بلغاريا",
-    "logo": "https://i.imgur.com/Lw8b3yu.png"
   },
   {
     "name": "BTB",
@@ -5372,7 +5491,7 @@
     "group": "قنوات أجنبية",
     "category": "general",
     "region": "foreign",
-    "url": "https://amg01438-amg01438c32-vizio-us-10898.playouts.now.amagi.tv/playlist.m3u8",
+    "url": "https://cdn-ue1-prod.tsv2.amagi.tv/linear/amg00327-coxmediagroup-kirobreaking-ono/playlist.m3u8",
     "note": "قناة مفتوحة — أمريكا",
     "logo": "https://thumb.wikimedia.org/wikipedia/commons/thumb/f/f5/KBAK_CBS_29_LOGO_2.svg/1920px-KBAK_CBS_29_LOGO_2.svg.png?utm_source=en.wikipedia.org&utm_campaign=imageinfo&utm_content=thumbnail"
   },
