@@ -117,6 +117,8 @@ private fun ClipsFeed(model: ClipsViewModel, clips: List<Clip>) {
     val youtubeOnly = current != null && model.youtubeOnly[current.id] == true
 
     var playing by remember { mutableStateOf(false) }
+    // المقطع الذي بدأت صورته فعلاً — يمنع وميض آخر إطار من المقطع السابق
+    var playingFor by remember { mutableStateOf<String?>(null) }
     var paused by remember { mutableStateOf(false) }
     var position by remember { mutableFloatStateOf(0f) }
     var duration by remember { mutableFloatStateOf(0f) }
@@ -124,7 +126,7 @@ private fun ClipsFeed(model: ClipsViewModel, clips: List<Clip>) {
     val player = remember { ClipPlayerView(context) }
     val currentId by rememberUpdatedState(current?.id)
     DisposableEffect(player) {
-        player.onPlaying = { playing = true; paused = false }
+        player.onPlaying = { playing = true; paused = false; playingFor = player.currentVideo }
         player.onPaused = { paused = true }
         player.onProgress = { now, total -> position = now; duration = total }
         player.onUnplayable = { id -> model.youtubeOnly[id] = true }
@@ -161,75 +163,76 @@ private fun ClipsFeed(model: ClipsViewModel, clips: List<Clip>) {
     val showVideo = current != null && !youtubeOnly && !scrolling
 
     Box(modifier = Modifier.fillMaxSize().background(Color.Black)) {
-        // الصفحات نفسها مصغّرات وعناوين — هي ما يتحرّك أثناء السحب
-        VerticalPager(
-            state = pager,
-            beyondViewportPageCount = 1,
-            key = { clips[it].id },
-            modifier = Modifier.fillMaxSize()
-        ) { index ->
-            Box(modifier = Modifier.fillMaxSize()) {
-                ClipThumbnail(clips[index])
-                ClipCaption(clips[index], showOpenButton = false, modifier = Modifier.align(Alignment.BottomCenter))
-            }
-        }
-
-        // المشغّل الوحيد فوق الصفحة المستقرّة
+        // المشغّل الوحيد تحت القائمة لا فوقها: الصفحة المستقرّة تصير شفّافة
+        // حين تبدأ الصورة فيظهر من خلالها، واللمس كله يبقى للقائمة — فوقها
+        // كان يبتلع السحب ولا ينتقل المستخدم للمقطع التالي.
         AndroidView(
             factory = { player },
             update = { it.visibility = if (showVideo) View.VISIBLE else View.INVISIBLE },
             modifier = Modifier.fillMaxSize()
         )
 
-        if (!scrolling && current != null) {
-            // المصغّرة تغطّي المشغّل حتى تبدأ الصورة فعلاً، فلا يظهر سواد
-            // ولا آخر إطار من المقطع السابق
-            if (!playing && !youtubeOnly) {
-                ClipThumbnail(current)
-                CircularProgressIndicator(color = Color.White, modifier = Modifier.align(Alignment.Center))
-            }
+        VerticalPager(
+            state = pager,
+            beyondViewportPageCount = 1,
+            key = { clips[it].id },
+            modifier = Modifier.fillMaxSize()
+        ) { index ->
+            val clip = clips[index]
+            val isCurrent = index == pager.settledPage && !scrolling
+            val clipYoutubeOnly = model.youtubeOnly[clip.id] == true
+            val live = isCurrent && showVideo
 
-            // طبقة شفّافة: اللمسة توقف وتكمل، والسحب يروح للقائمة لا للمشغّل
-            Box(
-                modifier = Modifier
-                    .fillMaxSize()
-                    .clickable(
-                        interactionSource = remember { MutableInteractionSource() },
-                        indication = null
-                    ) { player.toggle() }
-            )
+            Box(modifier = Modifier.fillMaxSize()) {
+                // المصغّرة تغطّي المشغّل حتى تبدأ الصورة فعلاً، فلا يظهر سواد
+                // ولا آخر إطار من المقطع السابق
+                val showing = live && playing && playingFor == clip.id
+                if (!showing) ClipThumbnail(clip)
+                if (live && !showing) {
+                    CircularProgressIndicator(color = Color.White, modifier = Modifier.align(Alignment.Center))
+                }
 
-            if (showVideo && paused) {
+                // اللمسة توقف وتكمل؛ السحب يبقى للقائمة
                 Box(
                     modifier = Modifier
-                        .align(Alignment.Center)
-                        .size(72.dp)
-                        .clip(CircleShape)
-                        .background(Color.Black.copy(alpha = 0.45f)),
-                    contentAlignment = Alignment.Center
-                ) {
-                    Icon(Icons.Filled.PlayArrow, contentDescription = null, tint = Color.White, modifier = Modifier.size(44.dp))
+                        .fillMaxSize()
+                        .clickable(
+                            interactionSource = remember { MutableInteractionSource() },
+                            indication = null
+                        ) { if (live) player.toggle() }
+                )
+
+                if (live && paused) {
+                    Box(
+                        modifier = Modifier
+                            .align(Alignment.Center)
+                            .size(72.dp)
+                            .clip(CircleShape)
+                            .background(Color.Black.copy(alpha = 0.45f)),
+                        contentAlignment = Alignment.Center
+                    ) {
+                        Icon(Icons.Filled.PlayArrow, contentDescription = null, tint = Color.White, modifier = Modifier.size(44.dp))
+                    }
                 }
-            }
 
-            if (youtubeOnly) {
-                ClipThumbnail(current)
-                YoutubeOnlyCard(onOpen = { openUrl(context, current.watchUrl) })
-            }
+                if (clipYoutubeOnly) {
+                    YoutubeOnlyCard(onOpen = { openUrl(context, clip.watchUrl) })
+                }
 
-            Column(modifier = Modifier.align(Alignment.BottomCenter).fillMaxWidth()) {
-                ClipCaption(current, showOpenButton = !youtubeOnly)
-                if (showVideo && duration > 0f) {
-                    SeekBar(
-                        position = position,
-                        duration = duration,
-                        onSeek = { seconds ->
-                            position = seconds
-                            player.seekTo(seconds)
-                        }
-                    )
-                } else {
-                    Box(modifier = Modifier.fillMaxWidth().height(14.dp).background(Color.Black.copy(alpha = 0.85f)))
+                Column(modifier = Modifier.align(Alignment.BottomCenter).fillMaxWidth()) {
+                    ClipCaption(clip, showOpenButton = !clipYoutubeOnly)
+                    if (live && duration > 0f) {
+                        SeekBar(
+                            position = position,
+                            duration = duration,
+                            onSeek = { seconds ->
+                                position = seconds
+                                player.seekTo(seconds)
+                            }
+                        )
+                    } else {
+                        Box(modifier = Modifier.fillMaxWidth().height(14.dp).background(Color.Black.copy(alpha = 0.85f)))
+                    }
                 }
             }
         }
@@ -419,7 +422,8 @@ class ClipPlayerView(context: Context) : WebView(context) {
     var onProgress: (Float, Float) -> Unit = { _, _ -> }
     var onUnplayable: (String) -> Unit = {}
 
-    /** الفيديو المطلوب الآن؛ الخطأ يخصّه هو. */
+    /** الفيديو المطلوب الآن؛ الخطأ يخصّه هو. يقرؤه خيط الصفحة أيضاً. */
+    @Volatile
     private var videoId: String? = null
     private var released = false
     private val main = Handler(Looper.getMainLooper())
@@ -442,6 +446,8 @@ class ClipPlayerView(context: Context) : WebView(context) {
         loadDataWithBaseURL(ORIGIN, HTML, "text/html", "utf-8", null)
     }
 
+    val currentVideo: String? get() = videoId
+
     fun loadVideo(id: String) {
         if (released || id == videoId) {
             play()
@@ -449,28 +455,30 @@ class ClipPlayerView(context: Context) : WebView(context) {
         }
         videoId = id
         Log.d(TAG, "load $id")
-        evaluateJavascript("loadClip('$id')", null)
+        // قد تُطلب قبل أن تجهز الصفحة: حينها يسحب المشغّل المعرّف بنفسه
+        // عند جاهزيته (KT.pendingId) بدل أن يضيع الطلب
+        evaluateJavascript("window.loadClip && loadClip('$id')", null)
     }
 
     fun stopVideo() {
         videoId = null
-        if (!released) evaluateJavascript("player && player.stopVideo && player.stopVideo()", null)
+        if (!released) evaluateJavascript("window.player && player.stopVideo && player.stopVideo()", null)
     }
 
     fun play() {
-        if (!released) evaluateJavascript("player && player.playVideo && player.playVideo()", null)
+        if (!released) evaluateJavascript("window.player && player.playVideo && player.playVideo()", null)
     }
 
     fun pause() {
-        if (!released) evaluateJavascript("player && player.pauseVideo && player.pauseVideo()", null)
+        if (!released) evaluateJavascript("window.player && player.pauseVideo && player.pauseVideo()", null)
     }
 
     fun toggle() {
-        if (!released) evaluateJavascript("toggle()", null)
+        if (!released) evaluateJavascript("window.toggle && toggle()", null)
     }
 
     fun seekTo(seconds: Float) {
-        if (!released) evaluateJavascript("player && player.seekTo && player.seekTo($seconds, true)", null)
+        if (!released) evaluateJavascript("window.player && player.seekTo && player.seekTo($seconds, true)", null)
     }
 
     fun release() {
@@ -500,12 +508,24 @@ class ClipPlayerView(context: Context) : WebView(context) {
             main.post { onProgress(current.toFloat(), total.toFloat()) }
         }
 
+        /** المقطع الذي طُلب قبل جاهزية المشغّل. */
+        @JavascriptInterface
+        fun pendingId(): String = videoId.orEmpty()
+
         @JavascriptInterface
         fun error(code: Int) {
-            // ٢ معرّف خاطئ، ١٠٠ محذوف، ١٠١/١٥٠ التضمين ممنوع، ٥ مشكلة HTML5
             Log.d(TAG, "error $code ($videoId)")
             val id = videoId ?: return
-            main.post { onUnplayable(id) }
+            when (code) {
+                // ١٠٠ محذوف، ١٠١/١٥٠ صاحبه منع تشغيله خارج يوتيوب
+                100, 101, 150 -> main.post { onUnplayable(id) }
+                // ٥ تعثّر المشغّل نفسه: محاولة ثانية
+                5 -> main.postDelayed({
+                    if (!released && videoId == id) evaluateJavascript("window.loadClip && loadClip('$id')", null)
+                }, 800)
+                // ٢ وغيره: لا نحكم على المقطع
+                else -> Unit
+            }
         }
     }
 
@@ -527,7 +547,7 @@ class ClipPlayerView(context: Context) : WebView(context) {
             <div id="player"></div>
             <script src="https://www.youtube.com/iframe_api"></script>
             <script>
-              var player, ready = false, pending = null;
+              var player, ready = false;
               function onYouTubeIframeAPIReady() {
                 player = new YT.Player('player', {
                   width: '100%', height: '100%',
@@ -538,7 +558,8 @@ class ClipPlayerView(context: Context) : WebView(context) {
                   events: {
                     onReady: function () {
                       ready = true;
-                      if (pending) { player.loadVideoById(pending); pending = null; }
+                      var id = KT.pendingId();
+                      if (id) player.loadVideoById(id);
                       setInterval(function () {
                         if (player.getPlayerState && player.getPlayerState() === 1) {
                           KT.progress(player.getCurrentTime() || 0, player.getDuration() || 0);
@@ -555,7 +576,7 @@ class ClipPlayerView(context: Context) : WebView(context) {
                 });
               }
               function loadClip(id) {
-                if (ready) player.loadVideoById(id); else pending = id;
+                if (ready) player.loadVideoById(id);
               }
               function toggle() {
                 if (!player || !player.getPlayerState) return;
