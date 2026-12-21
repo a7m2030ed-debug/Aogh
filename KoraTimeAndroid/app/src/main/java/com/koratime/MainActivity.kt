@@ -245,9 +245,9 @@ private fun RootScreen(
     BackHandler(enabled = fullscreen) { fullscreen = false }
     BackHandler(enabled = showSettings && !fullscreen) { showSettings = false }
 
-    // المقاطع تشغّل صوتها، فصوت القناة يسكت ما دام تبويبها ظاهراً
+    // المقاطع تشغّل صوتها وتحتاج سرعة النت، فالقناة تتوقف ما دام تبويبها ظاهراً
     LaunchedEffect(tab, showSettings) {
-        if (tab == Tab.CLIPS && !showSettings) channels.pausePlayback()
+        if (tab == Tab.CLIPS && !showSettings) channels.stopForClips()
     }
 
     // الحجب لا يقع إلا إن رُفع أدنى إصدار مقبول عمداً لعطل حقيقي.

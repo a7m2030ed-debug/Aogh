@@ -94,6 +94,7 @@ fun ChannelsScreen(
     DisposableEffect(Unit) {
         model.initCast()
         model.loadIfNeeded()
+        model.prepareIfStopped()
         if (autoPlay) model.resumePlayback()
         onDispose { }
     }

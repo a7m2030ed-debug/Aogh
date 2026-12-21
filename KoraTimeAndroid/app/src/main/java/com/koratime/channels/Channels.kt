@@ -563,7 +563,29 @@ class ChannelsViewModel(
     /** تُستدعى عند ظهور تبويب القنوات: المخزون جاهز، فيبدأ الصوت فوراً. */
     fun resumePlayback() {
         if (isCasting || onTv || !lazyPlayer.isInitialized()) return
+        prepareIfStopped()
         player.playWhenReady = true
+    }
+
+    private var stoppedForClips = false
+
+    /**
+     * تبويب المقاطع مفتوح: يتوقف تنزيل البثّ كلياً لا الصوت وحده.
+     *
+     * المشغّل الموقوف مؤقتاً يظل ينزّل البثّ حتى يمتلئ مخزونه، فيأخذ من سرعة
+     * النت ما تحتاجه المقاطع — وهذا كان يقطّعها.
+     */
+    fun stopForClips() {
+        if (isCasting || !lazyPlayer.isInitialized()) return
+        player.stop()
+        stoppedForClips = true
+    }
+
+    /** الرجوع لتبويب القنوات بعد المقاطع: القناة تتجهّز من جديد. */
+    fun prepareIfStopped() {
+        if (!stoppedForClips || !lazyPlayer.isInitialized()) return
+        stoppedForClips = false
+        if (!onTv) player.prepare()
     }
 
     /** تُستدعى عند مغادرة التبويب إن أراد المستخدم إيقاف الصوت. */

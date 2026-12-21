@@ -2,6 +2,7 @@ package com.koratime.clips
 
 import android.util.Xml
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateMapOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.lifecycle.ViewModel
@@ -22,28 +23,33 @@ import java.util.Date
 import java.util.Locale
 import java.util.TimeZone
 
-/** مقطع قصير من قناة يوتيوب رسمية. */
+/** مقطع من قناة يوتيوب رسمية: ملخص مباراة أو هدف. */
 data class Clip(
     val id: String,
     val title: String,
     val channel: String,
-    val published: Date?
+    val published: Date?,
+    /** مقطع قصير طولي (Shorts)؛ غيره فيديو عرضي يتوسّط الشاشة. */
+    val vertical: Boolean
 ) {
     val thumbnail: String get() = "https://i.ytimg.com/vi/$id/hqdefault.jpg"
-    val watchUrl: String get() = "https://www.youtube.com/shorts/$id"
+    val watchUrl: String
+        get() = if (vertical) "https://www.youtube.com/shorts/$id" else "https://www.youtube.com/watch?v=$id"
 }
 
 /**
- * قنوات يوتيوب الرسمية للدوريات والأندية. كل قناة تنشر خلاصة RSS علنية
- * فيها آخر ١٥ مقطعاً، فلا مفتاح ولا حساب. نأخذ منها المقاطع القصيرة وحدها
- * (رابطها /shorts/) لأنها طولية تملأ الشاشة، ومعظمها أهداف ولقطات المباريات.
+ * قنوات يوتيوب الرسمية للدوريات والأندية. كل قناة تنشر خلاصة RSS علنية فيها
+ * آخر ١٥ مقطعاً، فلا مفتاح ولا حساب.
  *
- * الدوري الإسباني وفيفا ليسا هنا: يمنعان تشغيل مقاطعهما خارج يوتيوب (خطأ ١٥٠)،
- * فكان المستخدم سيرى كل مقطع منهما يُتخطّى.
+ * أهداف اليوم وملخصاته تُنشر فيديوهات عادية لا Shorts — الـ Shorts عندهم
+ * أغلبها لقطات قديمة وبودكاست — فنأخذ الاثنين ونختار بالعنوان ما كان ملخصاً
+ * أو هدفاً.
  */
 object ClipSources {
     val channels = listOf(
-        "UCj-2hfXdYPPNcLqcBeW3y8g", // رياضة ثمانية — الدوري السعودي
+        "UCJUCcJUeh0Cz2xyKwkw5Q1w", // beIN SPORTS — ملخصات بالعربي
+        "UCqXAWrjSgLb0EPa_icPt-pw", // الدوري السعودي للمحترفين
+        "UCj-2hfXdYPPNcLqcBeW3y8g", // رياضة ثمانية
         "UChM_8YeNCava2-OSbgbpe_w", // الهلال
         "UCivJETAP4VD7rXRgjdpVwNw", // الاتحاد
         "UCG5qGWdu8nIRZqJ_GgDwQ-w", // الدوري الإنجليزي
@@ -54,16 +60,23 @@ object ClipSources {
 
     fun feedUrl(channelId: String) = "https://www.youtube.com/feeds/videos.xml?channel_id=$channelId"
 
-    /** مقاطع الحوارات والبودكاست ليست كورة في الملعب. */
-    private val offTopic = listOf("بودكاست", "podcast", "حلقة", "episode", "مقابلة", "interview")
+    /** ملخص أو هدف. */
+    private val goals = Regex(
+        "ملخص|أهداف|اهداف|هدف|highlights?|\\bgoals?\\b|sintesi|\\bgol\\b|golazo",
+        RegexOption.IGNORE_CASE
+    )
 
-    fun isFootball(title: String): Boolean {
-        val lower = title.lowercase(Locale.ROOT)
-        return offTopic.none { lower.contains(it) }
-    }
+    /** بثّ مباشر، ما قبل المباراة، بودكاست، أو لقطات من الأرشيف. */
+    private val offTopic = Regex(
+        "بث مباشر|🔴|\\blive\\b|pre-?match|award|بودكاست|podcast|حلقة|episode|quiz|fpl|" +
+            "ذاكرة|throwback|classic|on this day|relembre|years ago|retro|nominees|مرشح",
+        RegexOption.IGNORE_CASE
+    )
+
+    fun isGoalClip(title: String): Boolean = goals.containsMatchIn(title) && !offTopic.containsMatchIn(title)
 }
 
-/** قارئ خلاصات يوتيوب (Atom) — يأخذ المقاطع القصيرة فقط. */
+/** قارئ خلاصات يوتيوب (Atom). */
 object YouTubeFeed {
 
     private fun dateFormat() = SimpleDateFormat("yyyy-MM-dd'T'HH:mm:ssXXX", Locale.US).apply {
@@ -110,8 +123,8 @@ object YouTubeFeed {
                     "author" -> inAuthor = false
                     "entry" -> {
                         inEntry = false
-                        if (isShort && id.isNotEmpty() && ClipSources.isFootball(title)) {
-                            clips += Clip(id, title, channel, published)
+                        if (id.isNotEmpty() && ClipSources.isGoalClip(title)) {
+                            clips += Clip(id, title, channel, published, vertical = isShort)
                         }
                     }
                 }
@@ -133,6 +146,9 @@ class ClipsViewModel : ViewModel() {
 
     /** المقطع الظاهر الآن، ليرجع المستخدم إليه إذا عاد للتبويب. */
     var page by mutableStateOf(0)
+
+    /** مقاطع منع أصحابها تشغيلها خارج يوتيوب: تظهر بزرّ «فتح في يوتيوب». */
+    val youtubeOnly = mutableStateMapOf<String, Boolean>()
 
     private var loadedAt = 0L
 
@@ -168,10 +184,12 @@ class ClipsViewModel : ViewModel() {
             }
         }.awaitAll()
 
-        // الأحدث أولاً: أهداف اليوم ثم أمس. ما تجاوز أسبوعين يسقط إن وُجد غيره.
+        // الأحدث أولاً: اليوم ثم أمس ثم قبل أمس. ما هو أقدم من ثلاثة أيام
+        // لا يظهر، إلا إن كانت الأيام الثلاثة شحيحة فنمدّها لأسبوع.
         val all = lists.flatten().distinctBy { it.id }.sortedByDescending { it.published?.time ?: 0L }
-        val cutoff = System.currentTimeMillis() - 14L * 24 * 60 * 60 * 1000
-        val fresh = all.filter { (it.published?.time ?: 0L) >= cutoff }
-        if (fresh.size >= 10) fresh else all
+        val day = 24L * 60 * 60 * 1000
+        val now = System.currentTimeMillis()
+        val recent = all.filter { (it.published?.time ?: 0L) >= now - 3 * day }
+        if (recent.size >= 8) recent else all.filter { (it.published?.time ?: 0L) >= now - 7 * day }
     }
 }

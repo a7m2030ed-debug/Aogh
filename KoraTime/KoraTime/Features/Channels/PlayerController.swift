@@ -127,8 +127,24 @@ final class PlayerController {
         // بلا `play()`: العنصر يملأ مخزنه وحده وتبقى الصورة ساكنة.
     }
 
+    /// أُوقف البثّ كلياً لأجل تبويب المقاطع.
+    private var stoppedForClips = false
+
+    /// تبويب المقاطع مفتوح: يتوقف تنزيل البثّ كلياً لا الصوت وحده، فلا يأخذ
+    /// من سرعة النت ما تحتاجه المقاطع — وهذا كان يقطّعها. AirPlay يُترك.
+    func stopForClips() {
+        guard !isCasting, player.currentItem != nil else { return }
+        stop()
+        stoppedForClips = true
+    }
+
     /// عودة المستخدم إلى تبويب القنوات: يكمل ما كان يُعرض أو يُشغّل المحضَّر.
     func resume() {
+        if stoppedForClips, player.currentItem == nil, let channel = channel {
+            stoppedForClips = false
+            play(channel)
+            return
+        }
         guard player.currentItem != nil, errorText == nil else { return }
         activateAudioSession()
         player.isMuted = isMuted

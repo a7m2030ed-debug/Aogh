@@ -1,23 +1,31 @@
 import Foundation
 import Observation
 
-/// مقطع قصير من قناة يوتيوب رسمية.
+/// مقطع من قناة يوتيوب رسمية: ملخص مباراة أو هدف.
 struct Clip: Identifiable, Hashable {
     let id: String
     let title: String
     let channel: String
     let published: Date?
+    /// مقطع قصير طولي (Shorts)؛ غيره فيديو عرضي يتوسّط الشاشة.
+    let vertical: Bool
 
     var thumbnail: URL? { URL(string: "https://i.ytimg.com/vi/\(id)/hqdefault.jpg") }
-    var watchURL: URL? { URL(string: "https://www.youtube.com/shorts/\(id)") }
+    var watchURL: URL? {
+        URL(string: vertical ? "https://www.youtube.com/shorts/\(id)" : "https://www.youtube.com/watch?v=\(id)")
+    }
 }
 
 /// قنوات يوتيوب الرسمية للدوريات والأندية — نفس قائمة أندرويد.
 /// كل قناة تنشر خلاصة RSS علنية فيها آخر ١٥ مقطعاً، فلا مفتاح ولا حساب.
-/// الدوري الإسباني وفيفا ليسا هنا: يمنعان تشغيل مقاطعهما خارج يوتيوب.
+///
+/// أهداف اليوم وملخصاته تُنشر فيديوهات عادية لا Shorts — الـ Shorts عندهم
+/// أغلبها لقطات قديمة وبودكاست — فنأخذ الاثنين ونختار بالعنوان.
 enum ClipSources {
     static let channels = [
-        "UCj-2hfXdYPPNcLqcBeW3y8g", // رياضة ثمانية — الدوري السعودي
+        "UCJUCcJUeh0Cz2xyKwkw5Q1w", // beIN SPORTS — ملخصات بالعربي
+        "UCqXAWrjSgLb0EPa_icPt-pw", // الدوري السعودي للمحترفين
+        "UCj-2hfXdYPPNcLqcBeW3y8g", // رياضة ثمانية
         "UChM_8YeNCava2-OSbgbpe_w", // الهلال
         "UCivJETAP4VD7rXRgjdpVwNw", // الاتحاد
         "UCG5qGWdu8nIRZqJ_GgDwQ-w", // الدوري الإنجليزي
@@ -30,16 +38,25 @@ enum ClipSources {
         URL(string: "https://www.youtube.com/feeds/videos.xml?channel_id=\(channelID)")
     }
 
-    /// مقاطع الحوارات والبودكاست ليست كورة في الملعب.
-    private static let offTopic = ["بودكاست", "podcast", "حلقة", "episode", "مقابلة", "interview"]
+    /// ملخص أو هدف.
+    private static let goals = try! NSRegularExpression(
+        pattern: "ملخص|أهداف|اهداف|هدف|highlights?|\\bgoals?\\b|sintesi|\\bgol\\b|golazo",
+        options: [.caseInsensitive])
 
-    static func isFootball(_ title: String) -> Bool {
-        let lower = title.lowercased()
-        return !offTopic.contains { lower.contains($0) }
+    /// بثّ مباشر، ما قبل المباراة، بودكاست، أو لقطات من الأرشيف.
+    private static let offTopic = try! NSRegularExpression(
+        pattern: "بث مباشر|🔴|\\blive\\b|pre-?match|award|بودكاست|podcast|حلقة|episode|quiz|fpl|"
+            + "ذاكرة|throwback|classic|on this day|relembre|years ago|retro|nominees|مرشح",
+        options: [.caseInsensitive])
+
+    static func isGoalClip(_ title: String) -> Bool {
+        let range = NSRange(title.startIndex..., in: title)
+        return goals.firstMatch(in: title, range: range) != nil
+            && offTopic.firstMatch(in: title, range: range) == nil
     }
 }
 
-/// قارئ خلاصات يوتيوب (Atom) — يأخذ المقاطع القصيرة فقط (رابطها /shorts/).
+/// قارئ خلاصات يوتيوب (Atom).
 final class YouTubeFeedParser: NSObject, XMLParserDelegate {
 
     private var clips: [Clip] = []
@@ -94,8 +111,8 @@ final class YouTubeFeedParser: NSObject, XMLParserDelegate {
         case "author": inAuthor = false
         case "entry":
             inEntry = false
-            if isShort, !id.isEmpty, ClipSources.isFootball(title) {
-                clips.append(Clip(id: id, title: title, channel: channel, published: published))
+            if !id.isEmpty, ClipSources.isGoalClip(title) {
+                clips.append(Clip(id: id, title: title, channel: channel, published: published, vertical: isShort))
             }
         default:
             break
@@ -112,6 +129,8 @@ final class ClipsStore {
     private(set) var failed = false
     /// المقطع الظاهر الآن، ليرجع المستخدم إليه إذا عاد للتبويب.
     var currentID: String?
+    /// مقاطع منع أصحابها تشغيلها خارج يوتيوب: تظهر بزرّ «فتح في يوتيوب».
+    var youtubeOnly: Set<String> = []
 
     private var loadedAt: Date?
 
@@ -139,14 +158,17 @@ final class ClipsStore {
             for await list in group { collected += list }
         }
 
-        // الأحدث أولاً: أهداف اليوم ثم أمس. ما تجاوز أسبوعين يسقط إن وُجد غيره.
+        // الأحدث أولاً: اليوم ثم أمس ثم قبل أمس. ما هو أقدم من ثلاثة أيام
+        // لا يظهر، إلا إن كانت الأيام الثلاثة شحيحة فنمدّها لأسبوع.
         var seen = Set<String>()
         let all = collected
             .filter { seen.insert($0.id).inserted }
             .sorted { ($0.published ?? .distantPast) > ($1.published ?? .distantPast) }
-        let cutoff = Date().addingTimeInterval(-14 * 24 * 3600)
-        let fresh = all.filter { ($0.published ?? .distantPast) >= cutoff }
-        let result = fresh.count >= 10 ? fresh : all
+        let day: TimeInterval = 24 * 3600
+        let recent = all.filter { ($0.published ?? .distantPast) >= Date().addingTimeInterval(-3 * day) }
+        let result = recent.count >= 8
+            ? recent
+            : all.filter { ($0.published ?? .distantPast) >= Date().addingTimeInterval(-7 * day) }
 
         if !result.isEmpty {
             clips = result

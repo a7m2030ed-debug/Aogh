@@ -16,6 +16,7 @@
     <string name="clips_empty">No clips right now</string>
     <string name="clips_error">Couldn\'t load the clips. Check your connection.</string>
     <string name="clips_open_youtube">Open in YouTube</string>
+    <string name="clips_youtube_only">The channel only allows this clip to be watched on YouTube</string>
 
     <!-- Common -->
     <string name="retry">Try again</string>
