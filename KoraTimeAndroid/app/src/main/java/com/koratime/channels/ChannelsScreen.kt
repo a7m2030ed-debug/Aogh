@@ -166,13 +166,6 @@ fun ChannelsScreen(
                                         maxLines = 1,
                                         overflow = TextOverflow.Ellipsis
                                     )
-                                    Text(
-                                        current.note ?: current.group,
-                                        fontSize = 11.sp,
-                                        color = KT.textFaint,
-                                        maxLines = 2,
-                                        overflow = TextOverflow.Ellipsis
-                                    )
                                 }
                             }
                         }
@@ -648,9 +641,6 @@ private fun ChannelRail(
                             maxLines = 2,
                             overflow = TextOverflow.Ellipsis
                         )
-                        if (channel.geoRestricted) {
-                            Text(stringResource(R.string.may_be_blocked), fontSize = 8.sp, color = KT.gold, maxLines = 1)
-                        }
                     }
                 }
             }

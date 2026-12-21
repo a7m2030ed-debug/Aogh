@@ -96,6 +96,11 @@ class MainActivity : AppCompatActivity() {
         LangManager.apply(settings)
         ArabicNames.load(applicationContext)
 
+        // للفحص الآلي على المحاكي: يفتح على تبويب بعينه ويتخطّى شاشة البداية
+        // والتفضيلات. لا أثر لهما في الاستخدام العادي.
+        val startTab = intent.getStringExtra("KTStartTab")
+        val skipIntro = intent.getBooleanExtra("KTSkipIntro", false)
+
         setContent {
             KoraTimeTheme {
                 // الاتجاه يتبع اللغة: يمين‑يسار للعربية ويسار‑يمين للإنجليزية،
@@ -106,7 +111,7 @@ class MainActivity : AppCompatActivity() {
                 CompositionLocalProvider(LocalLayoutDirection provides direction) {
                     // شاشة البداية مرة واحدة لكل فتح للتطبيق، لا عند تدوير
                     // الجهاز أو تغيير اللغة (rememberSaveable يحفظها عبرهما).
-                    var showSplash by rememberSaveable { mutableStateOf(true) }
+                    var showSplash by rememberSaveable { mutableStateOf(!skipIntro) }
                     val context = LocalContext.current
                     LaunchedEffect(Unit) {
                         // هتاف الجماهير مع الصورة، إلا إن أطفأه المستخدم
@@ -124,7 +129,7 @@ class MainActivity : AppCompatActivity() {
 
                     Box(modifier = Modifier.fillMaxSize()) {
                         // أول تشغيل: تفضيلات الدوريات والفرق قبل دخول التطبيق
-                        var onboarded by remember { mutableStateOf(settings.onboarded) }
+                        var onboarded by remember { mutableStateOf(settings.onboarded || skipIntro) }
                         // النماذج تعيش مع النشاط لا مع الشجرة، فتغيير التفضيلات
                         // لا يُلاحظ إلا إذا أبلغناها. العدّاد هو الإشارة.
                         var favoritesVersion by remember { mutableStateOf(0) }
@@ -133,6 +138,7 @@ class MainActivity : AppCompatActivity() {
                         if (onboarded) {
                             RootScreen(
                                 settings = settings,
+                                startTab = startTab,
                                 favoritesVersion = favoritesVersion,
                                 onEditFavorites = { only ->
                                     matchesOnly = only
@@ -186,6 +192,7 @@ private class KTViewModelFactory(
 @Composable
 private fun RootScreen(
     settings: Settings,
+    startTab: String?,
     favoritesVersion: Int,
     onEditFavorites: (matchesOnly: Boolean) -> Unit
 ) {
@@ -216,7 +223,9 @@ private fun RootScreen(
         }
     }
 
-    var tab by remember { mutableStateOf(Tab.MATCHES) }
+    var tab by remember {
+        mutableStateOf(Tab.entries.firstOrNull { it.name.equals(startTab, ignoreCase = true) } ?: Tab.MATCHES)
+    }
     // الإعدادات صفحة تُفتح من الترس أعلى الشاشة، لا تبويب
     var showSettings by remember { mutableStateOf(false) }
     var fullscreen by remember { mutableStateOf(false) }

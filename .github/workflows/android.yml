@@ -7,6 +7,7 @@ on:
       - "KoraTimeAndroid/**"
       - "KoraTime/KoraTime/Resources/**"
       - ".github/workflows/android.yml"
+      - ".github/scripts/clips_emulator.sh"
   pull_request:
     paths:
       - "KoraTimeAndroid/**"
@@ -119,3 +120,53 @@ jobs:
           fi
           gh release upload "$TAG" KoraTime.apk --clobber
           echo "الرابط: https://github.com/${{ github.repository }}/releases/download/$TAG/KoraTime.apk"
+
+  # تبويب المقاطع على محاكي حقيقي: لقطات متتابعة وسجلّ المشغّل، تُنشر في
+  # إصدار مستقل. لا يمنع نشر الملف إن تعثّر — المحاكي أبطأ من أي جوال.
+  clips-check:
+    name: فحص المقاطع على محاكي
+    needs: build
+    if: github.event_name != 'pull_request'
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    continue-on-error: true
+
+    permissions:
+      contents: write
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/download-artifact@v4
+        with:
+          name: koratime-apk
+
+      - name: تفعيل KVM
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules
+          sudo udevadm trigger --name-match=kvm
+
+      - name: تشغيل المقاطع على المحاكي
+        uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: 34
+          target: google_apis
+          arch: x86_64
+          profile: pixel_6
+          disable-animations: true
+          emulator-options: -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -camera-back none
+          script: bash .github/scripts/clips_emulator.sh
+
+      - name: نشر اللقطات
+        if: always()
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          TAG="android-clips-check"
+          if ! gh release view "$TAG" >/dev/null 2>&1; then
+            gh release create "$TAG" --prerelease --title "فحص المقاطع على المحاكي" \
+              --notes "لقطات تبويب المقاطع وسجلّ المشغّل من آخر بناء."
+          fi
+          gh release upload "$TAG" clips-check/* --clobber

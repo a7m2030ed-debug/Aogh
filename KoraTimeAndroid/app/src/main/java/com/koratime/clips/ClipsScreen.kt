@@ -2,15 +2,15 @@ package com.koratime.clips
 
 import android.annotation.SuppressLint
 import android.content.Context
+import android.graphics.Bitmap
 import android.graphics.Color as AndroidColor
 import android.os.Handler
 import android.os.Looper
+import android.util.Log
+import android.view.View
 import android.webkit.JavascriptInterface
 import android.webkit.WebChromeClient
 import android.webkit.WebView
-import androidx.compose.animation.AnimatedVisibility
-import androidx.compose.animation.fadeIn
-import androidx.compose.animation.fadeOut
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.detectHorizontalDragGestures
@@ -44,6 +44,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -76,9 +77,10 @@ import com.koratime.ui.openUrl
  * أهداف وملخصات المباريات: مقطع يملأ الشاشة، والسحب للأعلى يجيب اللي بعده،
  * الأحدث أولاً — اليوم ثم أمس ثم قبل أمس.
  *
- * التشغيل بمشغّل يوتيوب الرسمي المضمَّن (iframe) لا بتنزيل الفيديو، فتبقى
- * المقاطع على قنواتها الرسمية بإعلاناتها وحقوقها. المقطع الظاهر وحده يُنشأ له
- * مشغّل؛ البقية صور مصغّرة حتى يصل إليها المستخدم.
+ * مشغّل واحد للتبويب كله يبدّل الفيديو فقط. النسخة الأولى كانت تنشئ مشغّلاً
+ * جديداً لكل مقطع، فيعيد يوتيوب تحميل مشغّله كاملاً مع كل سحبة — وهذا كان
+ * يبطّئ البداية ويقطّع. أثناء السحب يختفي المشغّل وتظهر المصغّرات تتحرّك،
+ * وحين تستقرّ الصفحة يرجع فوقها بالمقطع الجديد.
  */
 @Composable
 fun ClipsScreen(model: ClipsViewModel) {
@@ -98,235 +100,253 @@ fun ClipsScreen(model: ClipsViewModel) {
             onAction = { model.reload() }
         )
 
-        else -> {
-            val pager = rememberPagerState(initialPage = model.page.coerceIn(0, clips.size - 1)) { clips.size }
-            LaunchedEffect(pager.settledPage) { model.page = pager.settledPage }
-            // قائمة جديدة بعد التحديث تبدأ من أحدث مقطع
-            LaunchedEffect(clips) { if (model.page == 0 && pager.currentPage != 0) pager.scrollToPage(0) }
-
-            Box(modifier = Modifier.fillMaxSize().background(Color.Black)) {
-                VerticalPager(
-                    state = pager,
-                    beyondViewportPageCount = 1,
-                    key = { clips[it].id },
-                    modifier = Modifier.fillMaxSize()
-                ) { index ->
-                    val clip = clips[index]
-                    ClipPage(
-                        clip = clip,
-                        active = index == pager.settledPage,
-                        youtubeOnly = model.youtubeOnly[clip.id] == true,
-                        onYoutubeOnly = { model.youtubeOnly[clip.id] = true }
-                    )
-                }
-
-                IconButton(
-                    onClick = { model.reload() },
-                    modifier = Modifier.align(Alignment.TopStart).padding(6.dp)
-                ) {
-                    Icon(Icons.Filled.Refresh, contentDescription = stringResource(R.string.refresh), tint = Color.White)
-                }
-            }
-        }
+        else -> ClipsFeed(model, clips)
     }
 }
 
 @Composable
-private fun ClipPage(
-    clip: Clip,
-    active: Boolean,
-    youtubeOnly: Boolean,
-    onYoutubeOnly: () -> Unit
-) {
+private fun ClipsFeed(model: ClipsViewModel, clips: List<Clip>) {
     val context = LocalContext.current
-    var playing by remember(clip.id) { mutableStateOf(false) }
-    var paused by remember(clip.id) { mutableStateOf(false) }
-    var position by remember(clip.id) { mutableFloatStateOf(0f) }
-    var duration by remember(clip.id) { mutableFloatStateOf(0f) }
-    var player by remember(clip.id) { mutableStateOf<ClipPlayerView?>(null) }
-    val showPlayer = active && !youtubeOnly
+    val pager = rememberPagerState(initialPage = model.page.coerceIn(0, clips.size - 1)) { clips.size }
+    LaunchedEffect(pager.settledPage) { model.page = pager.settledPage }
+    // قائمة جديدة بعد التحديث تبدأ من أحدث مقطع
+    LaunchedEffect(clips) { if (model.page == 0 && pager.currentPage != 0) pager.scrollToPage(0) }
+
+    val current = clips.getOrNull(pager.settledPage)
+    val scrolling = pager.isScrollInProgress
+    val youtubeOnly = current != null && model.youtubeOnly[current.id] == true
+
+    var playing by remember { mutableStateOf(false) }
+    var paused by remember { mutableStateOf(false) }
+    var position by remember { mutableFloatStateOf(0f) }
+    var duration by remember { mutableFloatStateOf(0f) }
+
+    val player = remember { ClipPlayerView(context) }
+    val currentId by rememberUpdatedState(current?.id)
+    DisposableEffect(player) {
+        player.onPlaying = { playing = true; paused = false }
+        player.onPaused = { paused = true }
+        player.onProgress = { now, total -> position = now; duration = total }
+        player.onUnplayable = { id -> model.youtubeOnly[id] = true }
+        onDispose { player.release() }
+    }
+
+    // صفحة جديدة استقرّت: يبدّل المشغّل الفيديو بدل أن يُعاد إنشاؤه
+    LaunchedEffect(current?.id, youtubeOnly) {
+        playing = false; paused = false; position = 0f; duration = 0f
+        val id = current?.id
+        if (id != null && !youtubeOnly) player.loadVideo(id) else player.stopVideo()
+    }
+
+    // السحب يوقف المقطع؛ إن رجع المستخدم لنفس الصفحة يكمل من حيث وقف
+    LaunchedEffect(scrolling) {
+        if (scrolling) player.pause()
+        else if (playing && !paused && currentId != null) player.play()
+    }
+
+    // المشغّل يتوقف إذا خرج المستخدم من التطبيق ويكمل إذا رجع
+    val lifecycle = LocalLifecycleOwner.current.lifecycle
+    DisposableEffect(lifecycle) {
+        val observer = LifecycleEventObserver { _, event ->
+            when (event) {
+                Lifecycle.Event.ON_PAUSE -> player.pause()
+                Lifecycle.Event.ON_RESUME -> if (!paused) player.play()
+                else -> Unit
+            }
+        }
+        lifecycle.addObserver(observer)
+        onDispose { lifecycle.removeObserver(observer) }
+    }
+
+    val showVideo = current != null && !youtubeOnly && !scrolling
 
     Box(modifier = Modifier.fillMaxSize().background(Color.Black)) {
-        // المصغّرة تحت المشغّل حتى يبدأ: الطولي يملأ الشاشة، والعرضي يتوسّطها
-        AsyncImage(
-            model = clip.thumbnail,
-            contentDescription = null,
-            contentScale = if (clip.vertical) ContentScale.Crop else ContentScale.Fit,
-            modifier = Modifier.fillMaxSize().align(Alignment.Center)
+        // الصفحات نفسها مصغّرات وعناوين — هي ما يتحرّك أثناء السحب
+        VerticalPager(
+            state = pager,
+            beyondViewportPageCount = 1,
+            key = { clips[it].id },
+            modifier = Modifier.fillMaxSize()
+        ) { index ->
+            Box(modifier = Modifier.fillMaxSize()) {
+                ClipThumbnail(clips[index])
+                ClipCaption(clips[index], showOpenButton = false, modifier = Modifier.align(Alignment.BottomCenter))
+            }
+        }
+
+        // المشغّل الوحيد فوق الصفحة المستقرّة
+        AndroidView(
+            factory = { player },
+            update = { it.visibility = if (showVideo) View.VISIBLE else View.INVISIBLE },
+            modifier = Modifier.fillMaxSize()
         )
 
-        if (showPlayer) {
-            AndroidView(
-                factory = { ctx ->
-                    ClipPlayerView(ctx).also { view ->
-                        view.onPlaying = { playing = true; paused = false }
-                        view.onPaused = { paused = true }
-                        view.onProgress = { current, total -> position = current; duration = total }
-                        view.onUnplayable = onYoutubeOnly
-                        view.load(clip.id)
-                        player = view
-                    }
-                },
-                onRelease = { it.release() },
-                modifier = Modifier.fillMaxSize()
-            )
-
-            // المشغّل يتوقف إذا خرج المستخدم من التطبيق ويكمل إذا رجع
-            val lifecycle = LocalLifecycleOwner.current.lifecycle
-            DisposableEffect(lifecycle, player) {
-                val observer = LifecycleEventObserver { _, event ->
-                    when (event) {
-                        Lifecycle.Event.ON_PAUSE -> player?.pause()
-                        Lifecycle.Event.ON_RESUME -> if (!paused) player?.play()
-                        else -> Unit
-                    }
-                }
-                lifecycle.addObserver(observer)
-                onDispose { lifecycle.removeObserver(observer) }
-            }
-
-            if (!playing) {
+        if (!scrolling && current != null) {
+            // المصغّرة تغطّي المشغّل حتى تبدأ الصورة فعلاً، فلا يظهر سواد
+            // ولا آخر إطار من المقطع السابق
+            if (!playing && !youtubeOnly) {
+                ClipThumbnail(current)
                 CircularProgressIndicator(color = Color.White, modifier = Modifier.align(Alignment.Center))
             }
-        }
-        LaunchedEffect(showPlayer) {
-            if (!showPlayer) {
-                playing = false; paused = false; player = null
-                position = 0f; duration = 0f
-            }
-        }
 
-        // طبقة شفّافة فوق المشغّل: اللمسة توقف وتكمل، والسحب يروح للقائمة
-        // لا للمشغّل — لولاها لابتلع المشغّل السحب وعلق المستخدم في المقطع.
-        Box(
-            modifier = Modifier
-                .fillMaxSize()
-                .clickable(
-                    interactionSource = remember { MutableInteractionSource() },
-                    indication = null
-                ) { player?.toggle() }
-        )
-
-        AnimatedVisibility(
-            visible = showPlayer && paused,
-            enter = fadeIn(),
-            exit = fadeOut(),
-            modifier = Modifier.align(Alignment.Center)
-        ) {
+            // طبقة شفّافة: اللمسة توقف وتكمل، والسحب يروح للقائمة لا للمشغّل
             Box(
-                modifier = Modifier.size(72.dp).clip(CircleShape).background(Color.Black.copy(alpha = 0.45f)),
-                contentAlignment = Alignment.Center
-            ) {
-                Icon(Icons.Filled.PlayArrow, contentDescription = null, tint = Color.White, modifier = Modifier.size(44.dp))
-            }
-        }
-
-        // صاحب المقطع منع تشغيله خارج يوتيوب: بدل أن نقفز عنه، نعرضه بزرّ يفتحه هناك
-        if (youtubeOnly) {
-            Column(
                 modifier = Modifier
                     .fillMaxSize()
-                    .background(Color.Black.copy(alpha = 0.55f))
-                    .clickable { openUrl(context, clip.watchUrl) },
-                horizontalAlignment = Alignment.CenterHorizontally,
-                verticalArrangement = Arrangement.Center
-            ) {
+                    .clickable(
+                        interactionSource = remember { MutableInteractionSource() },
+                        indication = null
+                    ) { player.toggle() }
+            )
+
+            if (showVideo && paused) {
                 Box(
-                    modifier = Modifier.size(72.dp).clip(CircleShape).background(Color(0xFFFF0033)),
+                    modifier = Modifier
+                        .align(Alignment.Center)
+                        .size(72.dp)
+                        .clip(CircleShape)
+                        .background(Color.Black.copy(alpha = 0.45f)),
                     contentAlignment = Alignment.Center
                 ) {
                     Icon(Icons.Filled.PlayArrow, contentDescription = null, tint = Color.White, modifier = Modifier.size(44.dp))
                 }
-                Text(
-                    stringResource(R.string.clips_open_youtube),
-                    color = Color.White,
-                    fontWeight = FontWeight.Bold,
-                    fontSize = 15.sp,
-                    modifier = Modifier.padding(top = 12.dp)
-                )
-                Text(
-                    stringResource(R.string.clips_youtube_only),
-                    color = Color.White.copy(alpha = 0.75f),
-                    fontSize = 12.sp,
-                    textAlign = TextAlign.Center,
-                    modifier = Modifier.padding(horizontal = 40.dp, vertical = 4.dp)
-                )
+            }
+
+            if (youtubeOnly) {
+                ClipThumbnail(current)
+                YoutubeOnlyCard(onOpen = { openUrl(context, current.watchUrl) })
+            }
+
+            Column(modifier = Modifier.align(Alignment.BottomCenter).fillMaxWidth()) {
+                ClipCaption(current, showOpenButton = !youtubeOnly)
+                if (showVideo && duration > 0f) {
+                    SeekBar(
+                        position = position,
+                        duration = duration,
+                        onSeek = { seconds ->
+                            position = seconds
+                            player.seekTo(seconds)
+                        }
+                    )
+                } else {
+                    Box(modifier = Modifier.fillMaxWidth().height(14.dp).background(Color.Black.copy(alpha = 0.85f)))
+                }
             }
         }
 
-        // اليوم، القناة، العنوان — أسفل المقطع على تدرّج يجعل النص مقروءاً
-        Column(
-            modifier = Modifier
-                .align(Alignment.BottomCenter)
-                .fillMaxWidth()
-                .background(Brush.verticalGradient(listOf(Color.Transparent, Color.Black.copy(alpha = 0.85f))))
-                .padding(top = 24.dp)
+        IconButton(
+            onClick = { model.reload() },
+            modifier = Modifier.align(Alignment.TopStart).padding(6.dp)
         ) {
-            Column(
-                modifier = Modifier.padding(horizontal = 16.dp),
-                verticalArrangement = Arrangement.spacedBy(6.dp)
-            ) {
-                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    // شارة اليوم لمقاطع هذا الأسبوع؛ الأقدم يكفيه تاريخه بعد القناة
-                    clip.published?.takeIf { System.currentTimeMillis() - it.time < 6L * 24 * 60 * 60 * 1000 }?.let {
-                        Text(
-                            KTDate.dayLabel(it),
-                            color = Color.Black,
-                            fontWeight = FontWeight.Bold,
-                            fontSize = 11.sp,
-                            modifier = Modifier
-                                .clip(RoundedCornerShape(50))
-                                .background(KT.accent)
-                                .padding(horizontal = 8.dp, vertical = 2.dp)
-                        )
-                    }
-                    Text(
-                        clip.channel,
-                        color = Color.White,
-                        fontWeight = FontWeight.Bold,
-                        fontSize = 14.sp,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis,
-                        modifier = Modifier.weight(1f, fill = false)
-                    )
-                    clip.published?.let {
-                        Text("· " + KTDate.ago(it), color = Color.White.copy(alpha = 0.7f), fontSize = 12.sp)
-                    }
-                }
-                Text(
-                    clip.title,
-                    color = Color.White,
-                    fontSize = 13.sp,
-                    maxLines = 3,
-                    overflow = TextOverflow.Ellipsis
-                )
-                if (!youtubeOnly) {
-                    Text(
-                        stringResource(R.string.clips_open_youtube),
-                        color = Color.White,
-                        fontSize = 12.sp,
-                        fontWeight = FontWeight.SemiBold,
-                        modifier = Modifier
-                            .clip(RoundedCornerShape(50))
-                            .background(Color.White.copy(alpha = 0.18f))
-                            .clickable { openUrl(context, clip.watchUrl) }
-                            .padding(horizontal = 12.dp, vertical = 6.dp)
-                    )
-                }
-            }
+            Icon(Icons.Filled.Refresh, contentDescription = stringResource(R.string.refresh), tint = Color.White)
+        }
+    }
+}
 
-            if (showPlayer && duration > 0f) {
-                SeekBar(
-                    position = position,
-                    duration = duration,
-                    onSeek = { seconds ->
-                        position = seconds
-                        player?.seekTo(seconds)
-                    }
+/** الطولي يملأ الشاشة، والعرضي يتوسّطها. */
+@Composable
+private fun ClipThumbnail(clip: Clip) {
+    Box(modifier = Modifier.fillMaxSize().background(Color.Black)) {
+        AsyncImage(
+            model = clip.thumbnail,
+            contentDescription = null,
+            contentScale = if (clip.vertical) ContentScale.Crop else ContentScale.Fit,
+            modifier = Modifier.fillMaxSize()
+        )
+    }
+}
+
+/** صاحب المقطع منع تشغيله خارج يوتيوب: بدل أن نقفز عنه، نعرضه بزرّ يفتحه هناك. */
+@Composable
+private fun YoutubeOnlyCard(onOpen: () -> Unit) {
+    Column(
+        modifier = Modifier
+            .fillMaxSize()
+            .background(Color.Black.copy(alpha = 0.55f))
+            .clickable(onClick = onOpen),
+        horizontalAlignment = Alignment.CenterHorizontally,
+        verticalArrangement = Arrangement.Center
+    ) {
+        Box(
+            modifier = Modifier.size(72.dp).clip(CircleShape).background(Color(0xFFFF0033)),
+            contentAlignment = Alignment.Center
+        ) {
+            Icon(Icons.Filled.PlayArrow, contentDescription = null, tint = Color.White, modifier = Modifier.size(44.dp))
+        }
+        Text(
+            stringResource(R.string.clips_open_youtube),
+            color = Color.White,
+            fontWeight = FontWeight.Bold,
+            fontSize = 15.sp,
+            modifier = Modifier.padding(top = 12.dp)
+        )
+        Text(
+            stringResource(R.string.clips_youtube_only),
+            color = Color.White.copy(alpha = 0.75f),
+            fontSize = 12.sp,
+            textAlign = TextAlign.Center,
+            modifier = Modifier.padding(horizontal = 40.dp, vertical = 4.dp)
+        )
+    }
+}
+
+/** اليوم، القناة، العنوان — أسفل المقطع على تدرّج يجعل النص مقروءاً. */
+@Composable
+private fun ClipCaption(clip: Clip, showOpenButton: Boolean, modifier: Modifier = Modifier) {
+    val context = LocalContext.current
+    Column(
+        modifier = modifier
+            .fillMaxWidth()
+            .background(Brush.verticalGradient(listOf(Color.Transparent, Color.Black.copy(alpha = 0.85f))))
+            .padding(start = 16.dp, end = 16.dp, top = 24.dp, bottom = 6.dp),
+        verticalArrangement = Arrangement.spacedBy(6.dp)
+    ) {
+        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            // شارة اليوم لمقاطع هذا الأسبوع؛ الأقدم يكفيه تاريخه بعد القناة
+            clip.published?.takeIf { System.currentTimeMillis() - it.time < 6L * 24 * 60 * 60 * 1000 }?.let {
+                Text(
+                    KTDate.dayLabel(it),
+                    color = Color.Black,
+                    fontWeight = FontWeight.Bold,
+                    fontSize = 11.sp,
+                    modifier = Modifier
+                        .clip(RoundedCornerShape(50))
+                        .background(KT.accent)
+                        .padding(horizontal = 8.dp, vertical = 2.dp)
                 )
-            } else {
-                Box(modifier = Modifier.height(14.dp))
             }
+            Text(
+                clip.channel,
+                color = Color.White,
+                fontWeight = FontWeight.Bold,
+                fontSize = 14.sp,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+                modifier = Modifier.weight(1f, fill = false)
+            )
+            clip.published?.let {
+                Text("· " + KTDate.ago(it), color = Color.White.copy(alpha = 0.7f), fontSize = 12.sp)
+            }
+        }
+        Text(
+            clip.title,
+            color = Color.White,
+            fontSize = 13.sp,
+            maxLines = 3,
+            overflow = TextOverflow.Ellipsis
+        )
+        if (showOpenButton) {
+            Text(
+                stringResource(R.string.clips_open_youtube),
+                color = Color.White,
+                fontSize = 12.sp,
+                fontWeight = FontWeight.SemiBold,
+                modifier = Modifier
+                    .clip(RoundedCornerShape(50))
+                    .background(Color.White.copy(alpha = 0.18f))
+                    .clickable { openUrl(context, clip.watchUrl) }
+                    .padding(horizontal = 12.dp, vertical = 6.dp)
+            )
         }
     }
 }
@@ -346,6 +366,7 @@ private fun SeekBar(position: Float, duration: Float, onSeek: (Float) -> Unit) {
             modifier = Modifier
                 .fillMaxWidth()
                 .height(28.dp)
+                .background(Color.Black.copy(alpha = 0.85f))
                 .pointerInput(duration) {
                     detectTapGestures { offset ->
                         onSeek((offset.x / size.width).coerceIn(0f, 1f) * duration)
@@ -384,7 +405,7 @@ private fun SeekBar(position: Float, duration: Float, onSeek: (Float) -> Unit) {
 }
 
 /**
- * مشغّل يوتيوب الرسمي داخل WebView عبر واجهة iframe.
+ * مشغّل يوتيوب الرسمي داخل WebView عبر واجهة iframe — واحد للتبويب كله.
  *
  * الصفحة تُحمَّل بعنوان أساس https://com.koratime ويُرسل نفس العنوان لليوتيوب
  * كـ origin: يوتيوب صار يرفض التضمين بلا مصدر معروف (خطأ ١٥٢/١٥٣)، ويرفض أن
@@ -396,8 +417,11 @@ class ClipPlayerView(context: Context) : WebView(context) {
     var onPlaying: () -> Unit = {}
     var onPaused: () -> Unit = {}
     var onProgress: (Float, Float) -> Unit = { _, _ -> }
-    var onUnplayable: () -> Unit = {}
+    var onUnplayable: (String) -> Unit = {}
 
+    /** الفيديو المطلوب الآن؛ الخطأ يخصّه هو. */
+    private var videoId: String? = null
+    private var released = false
     private val main = Handler(Looper.getMainLooper())
 
     init {
@@ -406,23 +430,52 @@ class ClipPlayerView(context: Context) : WebView(context) {
         settings.javaScriptEnabled = true
         settings.mediaPlaybackRequiresUserGesture = false
         settings.domStorageEnabled = true
-        webChromeClient = WebChromeClient()
+        webChromeClient = object : WebChromeClient() {
+            // بدونها يرسم WebView زرّ تشغيل رمادياً فوق الفيديو قبل أول إطار
+            override fun getDefaultVideoPoster(): Bitmap =
+                Bitmap.createBitmap(1, 1, Bitmap.Config.ARGB_8888)
+        }
         isVerticalScrollBarEnabled = false
         isHorizontalScrollBarEnabled = false
         addJavascriptInterface(Bridge(), "KT")
+        // صفحة المشغّل تُحمَّل مرة واحدة؛ الفيديوهات تتبدّل داخلها
+        loadDataWithBaseURL(ORIGIN, HTML, "text/html", "utf-8", null)
     }
 
-    fun load(videoId: String) {
-        loadDataWithBaseURL(ORIGIN, html(videoId), "text/html", "utf-8", null)
+    fun loadVideo(id: String) {
+        if (released || id == videoId) {
+            play()
+            return
+        }
+        videoId = id
+        Log.d(TAG, "load $id")
+        evaluateJavascript("loadClip('$id')", null)
     }
 
-    fun play() = evaluateJavascript("player && player.playVideo && player.playVideo()", null)
-    fun pause() = evaluateJavascript("player && player.pauseVideo && player.pauseVideo()", null)
-    fun toggle() = evaluateJavascript("toggle()", null)
-    fun seekTo(seconds: Float) =
-        evaluateJavascript("player && player.seekTo && player.seekTo($seconds, true)", null)
+    fun stopVideo() {
+        videoId = null
+        if (!released) evaluateJavascript("player && player.stopVideo && player.stopVideo()", null)
+    }
+
+    fun play() {
+        if (!released) evaluateJavascript("player && player.playVideo && player.playVideo()", null)
+    }
+
+    fun pause() {
+        if (!released) evaluateJavascript("player && player.pauseVideo && player.pauseVideo()", null)
+    }
+
+    fun toggle() {
+        if (!released) evaluateJavascript("toggle()", null)
+    }
+
+    fun seekTo(seconds: Float) {
+        if (!released) evaluateJavascript("player && player.seekTo && player.seekTo($seconds, true)", null)
+    }
 
     fun release() {
+        if (released) return
+        released = true
         main.removeCallbacksAndMessages(null)
         stopLoading()
         loadUrl("about:blank")
@@ -433,6 +486,7 @@ class ClipPlayerView(context: Context) : WebView(context) {
     inner class Bridge {
         @JavascriptInterface
         fun state(value: Int) {
+            Log.d(TAG, "state $value ($videoId)")
             main.post {
                 when (value) {
                     1 -> onPlaying()   // يعمل
@@ -449,45 +503,59 @@ class ClipPlayerView(context: Context) : WebView(context) {
         @JavascriptInterface
         fun error(code: Int) {
             // ٢ معرّف خاطئ، ١٠٠ محذوف، ١٠١/١٥٠ التضمين ممنوع، ٥ مشكلة HTML5
-            main.post { onUnplayable() }
+            Log.d(TAG, "error $code ($videoId)")
+            val id = videoId ?: return
+            main.post { onUnplayable(id) }
         }
     }
 
     private companion object {
+        const val TAG = "KTClips"
         const val ORIGIN = "https://com.koratime"
 
-        fun html(id: String) = """
+        val HTML = """
             <!DOCTYPE html>
             <html><head>
             <meta name="viewport" content="width=device-width, initial-scale=1, user-scalable=no">
+            <link rel="preconnect" href="https://www.youtube.com">
+            <link rel="preconnect" href="https://i.ytimg.com">
             <style>
-              html, body { margin: 0; padding: 0; background: #000; height: 100%; overflow: hidden; }
+              html, body { margin: 0; padding: 0; background: #000; height: 100%; width: 100%; overflow: hidden; position: fixed; }
               #player { position: absolute; top: 0; left: 0; width: 100%; height: 100%; }
             </style>
             </head><body>
             <div id="player"></div>
             <script src="https://www.youtube.com/iframe_api"></script>
             <script>
-              var player;
+              var player, ready = false, pending = null;
               function onYouTubeIframeAPIReady() {
                 player = new YT.Player('player', {
-                  width: '100%', height: '100%', videoId: '$id',
+                  width: '100%', height: '100%',
                   playerVars: {
                     autoplay: 1, playsinline: 1, controls: 0, rel: 0, fs: 0,
-                    iv_load_policy: 3, disablekb: 1, loop: 1, playlist: '$id',
-                    origin: '$ORIGIN'
+                    iv_load_policy: 3, disablekb: 1, origin: '$ORIGIN'
                   },
                   events: {
-                    onReady: function (e) {
-                      e.target.playVideo();
+                    onReady: function () {
+                      ready = true;
+                      if (pending) { player.loadVideoById(pending); pending = null; }
                       setInterval(function () {
-                        if (player.getDuration) KT.progress(player.getCurrentTime() || 0, player.getDuration() || 0);
+                        if (player.getPlayerState && player.getPlayerState() === 1) {
+                          KT.progress(player.getCurrentTime() || 0, player.getDuration() || 0);
+                        }
                       }, 500);
                     },
-                    onStateChange: function (e) { KT.state(e.data); },
+                    onStateChange: function (e) {
+                      KT.state(e.data);
+                      // انتهى المقطع: يعيد من أوّله مثل تيك توك
+                      if (e.data === 0) { player.seekTo(0, true); player.playVideo(); }
+                    },
                     onError: function (e) { KT.error(e.data); }
                   }
                 });
+              }
+              function loadClip(id) {
+                if (ready) player.loadVideoById(id); else pending = id;
               }
               function toggle() {
                 if (!player || !player.getPlayerState) return;
