@@ -160,6 +160,9 @@ class ClipsViewModel : ViewModel() {
     /** مقاطع منع أصحابها تشغيلها خارج يوتيوب: تظهر بزرّ «فتح في يوتيوب». */
     val youtubeOnly = mutableStateMapOf<String, Boolean>()
 
+    /** مقاطع لم تبدأ رغم محاولتين: تظهر بزرّ «أعد المحاولة» و«فتح في يوتيوب». */
+    val stalled = mutableStateMapOf<String, Boolean>()
+
     private var loadedAt = 0L
 
     fun loadIfNeeded() {

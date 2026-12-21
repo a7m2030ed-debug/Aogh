@@ -66,6 +66,7 @@ import androidx.compose.ui.viewinterop.AndroidView
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.compose.LocalLifecycleOwner
+import kotlinx.coroutines.delay
 import coil.compose.AsyncImage
 import com.koratime.R
 import com.koratime.core.KTDate
@@ -115,6 +116,7 @@ private fun ClipsFeed(model: ClipsViewModel, clips: List<Clip>) {
     val current = clips.getOrNull(pager.settledPage)
     val scrolling = pager.isScrollInProgress
     val youtubeOnly = current != null && model.youtubeOnly[current.id] == true
+    val stalled = current != null && model.stalled[current.id] == true
 
     var playing by remember { mutableStateOf(false) }
     // المقطع الذي بدأت صورته فعلاً — يمنع وميض آخر إطار من المقطع السابق
@@ -137,14 +139,38 @@ private fun ClipsFeed(model: ClipsViewModel, clips: List<Clip>) {
     }
 
     // صفحة جديدة استقرّت: يبدّل المشغّل الفيديو بدل أن يُعاد إنشاؤه
-    LaunchedEffect(current?.id, youtubeOnly) {
+    LaunchedEffect(current?.id, youtubeOnly, stalled) {
         playing = false; paused = false; position = 0f; duration = 0f
         val id = current?.id
         val test = ClipsDebug.testVideo
         when {
             test != null -> player.loadTestVideo(test)
-            id != null && !youtubeOnly -> player.loadVideo(id)
+            id != null && !youtubeOnly && !stalled -> player.loadVideo(id)
             else -> player.stopVideo()
+        }
+    }
+
+    // مقطع علِق في التحميل: محاولة ثانية بعد ١٥ ثانية، وبعد ١٥ أخرى بطاقة
+    // «أعد المحاولة» بدل دائرة تحميل لا تنتهي. الوقت يُحسب والتطبيق ظاهر فقط.
+    val lifecycle = LocalLifecycleOwner.current.lifecycle
+    LaunchedEffect(current?.id, youtubeOnly, stalled) {
+        val id = current?.id ?: return@LaunchedEffect
+        if (youtubeOnly || stalled || ClipsDebug.testVideo != null) return@LaunchedEffect
+        var waited = 0
+        var retried = false
+        while (true) {
+            delay(1000)
+            if (playing) return@LaunchedEffect
+            if (!lifecycle.currentState.isAtLeast(Lifecycle.State.RESUMED)) continue
+            if (++waited < 15) continue
+            if (!retried) {
+                retried = true
+                waited = 0
+                player.reload(id)
+            } else {
+                model.stalled[id] = true
+                return@LaunchedEffect
+            }
         }
     }
 
@@ -155,7 +181,6 @@ private fun ClipsFeed(model: ClipsViewModel, clips: List<Clip>) {
     }
 
     // المشغّل يتوقف إذا خرج المستخدم من التطبيق ويكمل إذا رجع
-    val lifecycle = LocalLifecycleOwner.current.lifecycle
     DisposableEffect(lifecycle) {
         val observer = LifecycleEventObserver { _, event ->
             when (event) {
@@ -168,7 +193,7 @@ private fun ClipsFeed(model: ClipsViewModel, clips: List<Clip>) {
         onDispose { lifecycle.removeObserver(observer) }
     }
 
-    val showVideo = current != null && !youtubeOnly && !scrolling
+    val showVideo = current != null && !youtubeOnly && !stalled && !scrolling
 
     Box(modifier = Modifier.fillMaxSize().background(Color.Black)) {
         // المشغّل الوحيد تحت القائمة لا فوقها: الصفحة المستقرّة تصير شفّافة
@@ -189,6 +214,7 @@ private fun ClipsFeed(model: ClipsViewModel, clips: List<Clip>) {
             val clip = clips[index]
             val isCurrent = index == pager.settledPage && !scrolling
             val clipYoutubeOnly = model.youtubeOnly[clip.id] == true
+            val clipStalled = model.stalled[clip.id] == true
             val live = isCurrent && showVideo
 
             Box(modifier = Modifier.fillMaxSize()) {
@@ -224,11 +250,20 @@ private fun ClipsFeed(model: ClipsViewModel, clips: List<Clip>) {
                 }
 
                 if (clipYoutubeOnly) {
-                    YoutubeOnlyCard(onOpen = { openUrl(context, clip.watchUrl) })
+                    YoutubeOnlyCard(
+                        message = stringResource(R.string.clips_youtube_only),
+                        onOpen = { openUrl(context, clip.watchUrl) }
+                    )
+                } else if (clipStalled) {
+                    YoutubeOnlyCard(
+                        message = stringResource(R.string.clips_stalled),
+                        onOpen = { openUrl(context, clip.watchUrl) },
+                        onRetry = { model.stalled.remove(clip.id) }
+                    )
                 }
 
                 Column(modifier = Modifier.align(Alignment.BottomCenter).fillMaxWidth()) {
-                    ClipCaption(clip, showOpenButton = !clipYoutubeOnly)
+                    ClipCaption(clip, showOpenButton = !clipYoutubeOnly && !clipStalled)
                     if (live && duration > 0f) {
                         SeekBar(
                             position = position,
@@ -267,9 +302,12 @@ private fun ClipThumbnail(clip: Clip) {
     }
 }
 
-/** صاحب المقطع منع تشغيله خارج يوتيوب: بدل أن نقفز عنه، نعرضه بزرّ يفتحه هناك. */
+/**
+ * مقطع لا يعمل داخل التطبيق: صاحبه منع تشغيله خارج يوتيوب، أو علِق في التحميل.
+ * بدل أن نقفز عنه نعرضه بزرّ يفتحه في يوتيوب، ومع العالق زرّ «أعد المحاولة».
+ */
 @Composable
-private fun YoutubeOnlyCard(onOpen: () -> Unit) {
+private fun YoutubeOnlyCard(message: String, onOpen: () -> Unit, onRetry: (() -> Unit)? = null) {
     Column(
         modifier = Modifier
             .fillMaxSize()
@@ -292,12 +330,27 @@ private fun YoutubeOnlyCard(onOpen: () -> Unit) {
             modifier = Modifier.padding(top = 12.dp)
         )
         Text(
-            stringResource(R.string.clips_youtube_only),
+            message,
             color = Color.White.copy(alpha = 0.75f),
             fontSize = 12.sp,
             textAlign = TextAlign.Center,
             modifier = Modifier.padding(horizontal = 40.dp, vertical = 4.dp)
         )
+        if (onRetry != null) {
+            Row(
+                modifier = Modifier
+                    .padding(top = 14.dp)
+                    .clip(RoundedCornerShape(50))
+                    .background(Color.White.copy(alpha = 0.18f))
+                    .clickable(onClick = onRetry)
+                    .padding(horizontal = 18.dp, vertical = 9.dp),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(6.dp)
+            ) {
+                Icon(Icons.Filled.Refresh, contentDescription = null, tint = Color.White, modifier = Modifier.size(18.dp))
+                Text(stringResource(R.string.retry), color = Color.White, fontWeight = FontWeight.Bold, fontSize = 13.sp)
+            }
+        }
     }
 }
 
@@ -436,6 +489,9 @@ class ClipPlayerView(context: Context) : WebView(context) {
     private var released = false
     private val main = Handler(Looper.getMainLooper())
 
+    /** مقاطع رفضها يوتيوب مرة؛ الرفض الثاني يحسم أنها لا تعمل هنا. خيط الواجهة فقط. */
+    private val refusedOnce = HashSet<String>()
+
     init {
         // خلفية معتمة: الشفافة تُبطئ رسم الفيديو على بعض الأجهزة فيتقطّع
         setBackgroundColor(AndroidColor.BLACK)
@@ -468,6 +524,14 @@ class ClipPlayerView(context: Context) : WebView(context) {
         evaluateJavascript("window.loadClip && loadClip('$id')", null)
     }
 
+    /** يعيد طلب المقطع من أوّله وإن كان هو نفسه المطلوب (علِق في التحميل). */
+    fun reload(id: String) {
+        if (released) return
+        videoId = id
+        Log.d(TAG, "reload $id")
+        evaluateJavascript("window.loadClip && loadClip('$id')", null)
+    }
+
     /** فحص المحاكي: فيديو MP4 عادي في نفس المشغّل، بلا يوتيوب. */
     fun loadTestVideo(url: String) {
         Log.d(TAG, "test video $url")
@@ -479,8 +543,16 @@ class ClipPlayerView(context: Context) : WebView(context) {
             <script>
               var v = document.querySelector('video');
               v.addEventListener('playing', function () { KT.state(1); });
-              v.addEventListener('error', function () { KT.error(-1); });
-              setInterval(function () { KT.progress(v.currentTime || 0, v.duration || 0); }, 500);
+              v.addEventListener('error', function () {
+                KT.log('video error ' + (v.error ? v.error.code + ' ' + v.error.message : '?'));
+                KT.error(-1);
+              });
+              setInterval(function () {
+                KT.progress(v.currentTime || 0, v.duration || 0);
+                var q = v.getVideoPlaybackQuality ? v.getVideoPlaybackQuality() : null;
+                if (q) KT.log('frames ' + q.totalVideoFrames + ' dropped ' + q.droppedVideoFrames +
+                  ' size ' + v.videoWidth + 'x' + v.videoHeight + ' paused ' + v.paused);
+              }, 1000);
             </script>
             </body></html>
         """.trimIndent()
@@ -536,6 +608,12 @@ class ClipPlayerView(context: Context) : WebView(context) {
             main.post { onProgress(current.toFloat(), total.toFloat()) }
         }
 
+        /** سجلّ فحص المحاكي فقط. */
+        @JavascriptInterface
+        fun log(message: String) {
+            if (ClipsDebug.testVideo != null) Log.d(TAG, message)
+        }
+
         /** المقطع الذي طُلب قبل جاهزية المشغّل. */
         @JavascriptInterface
         fun pendingId(): String = videoId.orEmpty()
@@ -545,8 +623,20 @@ class ClipPlayerView(context: Context) : WebView(context) {
             Log.d(TAG, "error $code ($videoId)")
             val id = videoId ?: return
             when (code) {
-                // ١٠٠ محذوف، ١٠١/١٥٠ صاحبه منع تشغيله خارج يوتيوب
-                100, 101, 150 -> main.post { onUnplayable(id) }
+                // ١٠٠ محذوف
+                100 -> main.post { onUnplayable(id) }
+                // ١٠١/١٥٠ صاحبه منع تشغيله خارج يوتيوب — ويرجعها يوتيوب أحياناً
+                // لتعثّر عابر في الشبكة، فنعيد المحاولة مرة قبل الحكم على المقطع
+                101, 150 -> main.post {
+                    if (released || videoId != id) return@post
+                    if (refusedOnce.add(id)) {
+                        main.postDelayed({
+                            if (!released && videoId == id) evaluateJavascript("window.loadClip && loadClip('$id')", null)
+                        }, 1200)
+                    } else {
+                        onUnplayable(id)
+                    }
+                }
                 // ٥ تعثّر المشغّل نفسه: محاولة ثانية
                 5 -> main.postDelayed({
                     if (!released && videoId == id) evaluateJavascript("window.loadClip && loadClip('$id')", null)
