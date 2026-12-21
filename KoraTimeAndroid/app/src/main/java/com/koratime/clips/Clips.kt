@@ -66,9 +66,9 @@ object ClipSources {
         RegexOption.IGNORE_CASE
     )
 
-    /** بثّ مباشر، ما قبل المباراة، بودكاست، أو لقطات من الأرشيف. */
+    /** بثّ مباشر، ما قبل المباراة، تصديات، بودكاست، أو لقطات من الأرشيف. */
     private val offTopic = Regex(
-        "بث مباشر|🔴|\\blive\\b|pre-?match|award|بودكاست|podcast|حلقة|episode|quiz|fpl|" +
+        "بث مباشر|🔴|\\blive\\b|pre-?match|award|بودكاست|podcast|حلقة|episode|quiz|fpl|\\bsaves?\\b|تصدي|" +
             "ذاكرة|throwback|classic|on this day|relembre|years ago|retro|nominees|مرشح",
         RegexOption.IGNORE_CASE
     )
@@ -184,12 +184,8 @@ class ClipsViewModel : ViewModel() {
             }
         }.awaitAll()
 
-        // الأحدث أولاً: اليوم ثم أمس ثم قبل أمس. ما هو أقدم من ثلاثة أيام
-        // لا يظهر، إلا إن كانت الأيام الثلاثة شحيحة فنمدّها لأسبوع.
-        val all = lists.flatten().distinctBy { it.id }.sortedByDescending { it.published?.time ?: 0L }
-        val day = 24L * 60 * 60 * 1000
-        val now = System.currentTimeMillis()
-        val recent = all.filter { (it.published?.time ?: 0L) >= now - 3 * day }
-        if (recent.size >= 8) recent else all.filter { (it.published?.time ?: 0L) >= now - 7 * day }
+        // الأحدث أولاً: أهداف اليوم، ثم أمس، ثم قبل أمس، وبعدها الأقدم.
+        // كل الدوريات لا دوريات المستخدم وحدها.
+        lists.flatten().distinctBy { it.id }.sortedByDescending { it.published?.time ?: 0L }
     }
 }

@@ -158,7 +158,8 @@ private struct ClipPage: View {
         VStack(alignment: .leading, spacing: 0) {
             VStack(alignment: .leading, spacing: 6) {
                 HStack(spacing: 8) {
-                    if let published = clip.published {
+                    // شارة اليوم لمقاطع هذا الأسبوع؛ الأقدم يكفيه تاريخه بعد القناة
+                    if let published = clip.published, Date().timeIntervalSince(published) < 6 * 24 * 3600 {
                         Text(KTDate.dayLabel(published))
                             .font(.system(size: 11, weight: .bold))
                             .foregroundStyle(.black)

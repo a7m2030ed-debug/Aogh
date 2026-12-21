@@ -43,9 +43,9 @@ enum ClipSources {
         pattern: "ملخص|أهداف|اهداف|هدف|highlights?|\\bgoals?\\b|sintesi|\\bgol\\b|golazo",
         options: [.caseInsensitive])
 
-    /// بثّ مباشر، ما قبل المباراة، بودكاست، أو لقطات من الأرشيف.
+    /// بثّ مباشر، ما قبل المباراة، تصديات، بودكاست، أو لقطات من الأرشيف.
     private static let offTopic = try! NSRegularExpression(
-        pattern: "بث مباشر|🔴|\\blive\\b|pre-?match|award|بودكاست|podcast|حلقة|episode|quiz|fpl|"
+        pattern: "بث مباشر|🔴|\\blive\\b|pre-?match|award|بودكاست|podcast|حلقة|episode|quiz|fpl|\\bsaves?\\b|تصدي|"
             + "ذاكرة|throwback|classic|on this day|relembre|years ago|retro|nominees|مرشح",
         options: [.caseInsensitive])
 
@@ -158,17 +158,12 @@ final class ClipsStore {
             for await list in group { collected += list }
         }
 
-        // الأحدث أولاً: اليوم ثم أمس ثم قبل أمس. ما هو أقدم من ثلاثة أيام
-        // لا يظهر، إلا إن كانت الأيام الثلاثة شحيحة فنمدّها لأسبوع.
+        // الأحدث أولاً: أهداف اليوم، ثم أمس، ثم قبل أمس، وبعدها الأقدم.
+        // كل الدوريات لا دوريات المستخدم وحدها.
         var seen = Set<String>()
-        let all = collected
+        let result = collected
             .filter { seen.insert($0.id).inserted }
             .sorted { ($0.published ?? .distantPast) > ($1.published ?? .distantPast) }
-        let day: TimeInterval = 24 * 3600
-        let recent = all.filter { ($0.published ?? .distantPast) >= Date().addingTimeInterval(-3 * day) }
-        let result = recent.count >= 8
-            ? recent
-            : all.filter { ($0.published ?? .distantPast) >= Date().addingTimeInterval(-7 * day) }
 
         if !result.isEmpty {
             clips = result

@@ -267,7 +267,8 @@ private fun ClipPage(
                 verticalArrangement = Arrangement.spacedBy(6.dp)
             ) {
                 Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    clip.published?.let {
+                    // شارة اليوم لمقاطع هذا الأسبوع؛ الأقدم يكفيه تاريخه بعد القناة
+                    clip.published?.takeIf { System.currentTimeMillis() - it.time < 6L * 24 * 60 * 60 * 1000 }?.let {
                         Text(
                             KTDate.dayLabel(it),
                             color = Color.Black,
