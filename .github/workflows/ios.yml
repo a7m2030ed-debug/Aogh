@@ -106,7 +106,7 @@ jobs:
           # شاشة أول تشغيل تسبق التبويبات، فبدونها كانت اللقطات الأربع كلها
           # لها هي. نتخطّاها بضبط المفتاح في نطاق الوسائط لا في التخزين،
           # فلا يبقى أثر بين اللقطات.
-          for TAB in matches channels news settings; do
+          for TAB in matches channels clips news settings; do
             xcrun simctl terminate "$UDID" com.koratime.app >/dev/null 2>&1 || true
             sleep 1
             xcrun simctl launch "$UDID" com.koratime.app -KTStartTab "$TAB" -general.onboarded YES

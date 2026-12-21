@@ -10,10 +10,14 @@ import androidx.activity.enableEdgeToEdge
 import androidx.appcompat.app.AppCompatActivity
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.Settings
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.NavigationBar
 import androidx.compose.material3.NavigationBarItem
@@ -30,7 +34,10 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.saveable.rememberSaveableStateHolder
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.dp
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalLayoutDirection
@@ -44,6 +51,8 @@ import androidx.lifecycle.ViewModelProvider
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.koratime.channels.ChannelsScreen
 import com.koratime.channels.ChannelsViewModel
+import com.koratime.clips.ClipsScreen
+import com.koratime.clips.ClipsViewModel
 import com.koratime.core.AppConfig
 import com.koratime.core.AppText
 import com.koratime.core.ArabicNames
@@ -148,8 +157,8 @@ class MainActivity : AppCompatActivity() {
 private enum class Tab(val title: Int, val icon: ImageVector) {
     MATCHES(R.string.tab_matches, KTIcons.Ball),
     CHANNELS(R.string.tab_channels, KTIcons.PlayCircle),
-    NEWS(R.string.tab_news, KTIcons.Newspaper),
-    SETTINGS(R.string.tab_settings, Icons.Filled.Settings)
+    CLIPS(R.string.tab_clips, KTIcons.Clips),
+    NEWS(R.string.tab_news, KTIcons.Newspaper)
 }
 
 /** مصنع بسيط يمرّر الإعدادات والسياق إلى النماذج. */
@@ -166,6 +175,8 @@ private class KTViewModelFactory(
             ChannelsViewModel(settings, context) as T
         modelClass.isAssignableFrom(NewsViewModel::class.java) ->
             NewsViewModel(settings) as T
+        modelClass.isAssignableFrom(ClipsViewModel::class.java) ->
+            ClipsViewModel() as T
         modelClass.isAssignableFrom(UpdateViewModel::class.java) ->
             UpdateViewModel(context) as T
         else -> throw IllegalArgumentException(AppText.get(R.string.unknown_model, modelClass.name))
@@ -184,6 +195,7 @@ private fun RootScreen(
     val matches: MatchesViewModel = viewModel(factory = factory)
     val channels: ChannelsViewModel = viewModel(factory = factory)
     val news: NewsViewModel = viewModel(factory = factory)
+    val clips: ClipsViewModel = viewModel(factory = factory)
     val updates: UpdateViewModel = viewModel(factory = factory)
 
     // بوّابة التحديث: نسخة أندرويد تُوزَّع ملفاً مباشراً فلا تحديث تلقائي،
@@ -205,6 +217,8 @@ private fun RootScreen(
     }
 
     var tab by remember { mutableStateOf(Tab.MATCHES) }
+    // الإعدادات صفحة تُفتح من الترس أعلى الشاشة، لا تبويب
+    var showSettings by remember { mutableStateOf(false) }
     var fullscreen by remember { mutableStateOf(false) }
     val stateHolder = rememberSaveableStateHolder()
 
@@ -229,6 +243,12 @@ private fun RootScreen(
     }
 
     BackHandler(enabled = fullscreen) { fullscreen = false }
+    BackHandler(enabled = showSettings && !fullscreen) { showSettings = false }
+
+    // المقاطع تشغّل صوتها، فصوت القناة يسكت ما دام تبويبها ظاهراً
+    LaunchedEffect(tab, showSettings) {
+        if (tab == Tab.CLIPS && !showSettings) channels.pausePlayback()
+    }
 
     // الحجب لا يقع إلا إن رُفع أدنى إصدار مقبول عمداً لعطل حقيقي.
     val blocking = updates.info
@@ -249,8 +269,11 @@ private fun RootScreen(
                 // في الاتجاه من اليمين لليسار يظهر أول عنصر في أقصى اليمين
                 Tab.entries.forEach { entry ->
                     NavigationBarItem(
-                        selected = tab == entry,
-                        onClick = { tab = entry },
+                        selected = tab == entry && !showSettings,
+                        onClick = {
+                            tab = entry
+                            showSettings = false
+                        },
                         icon = {
                             Icon(entry.icon, contentDescription = stringResource(entry.title))
                         },
@@ -280,9 +303,28 @@ private fun RootScreen(
                     )
                 }
 
+                if (!fullscreen) TopBar(
+                    settingsOpen = showSettings,
+                    onToggleSettings = { showSettings = !showSettings }
+                )
+
                 // كل تبويب يحتفظ بموضع تمريره عند العودة إليه بدل أن يبدأ من أوّله
                 Box(modifier = Modifier.weight(1f)) {
-                    stateHolder.SaveableStateProvider(tab.name) {
+                    if (showSettings && !fullscreen) {
+                        SettingsScreen(
+                            settings = settings,
+                            onEditFavorites = onEditFavorites,
+                            onChannelsChanged = {
+                                channels.invalidate()
+                                channels.reload()
+                            },
+                            onNewsChanged = {
+                                news.invalidate()
+                                news.reload()
+                            },
+                            onMatchesChanged = { matches.invalidate() }
+                        )
+                    } else stateHolder.SaveableStateProvider(tab.name) {
                         when (tab) {
                             Tab.MATCHES -> MatchesScreen(
                                 model = matches,
@@ -295,28 +337,43 @@ private fun RootScreen(
                                 autoPlay = settings.autoPlayOnOpen,
                                 isFullscreen = fullscreen,
                                 onToggleFullscreen = { fullscreen = !fullscreen },
-                                onOpenSettings = { tab = Tab.SETTINGS }
+                                onOpenSettings = { showSettings = true }
                             )
+
+                            Tab.CLIPS -> ClipsScreen(model = clips)
 
                             Tab.NEWS -> NewsScreen(model = news, settings = settings)
-
-                            Tab.SETTINGS -> SettingsScreen(
-                                settings = settings,
-                                onEditFavorites = onEditFavorites,
-                                onChannelsChanged = {
-                                    channels.invalidate()
-                                    channels.reload()
-                                },
-                                onNewsChanged = {
-                                    news.invalidate()
-                                    news.reload()
-                                },
-                                onMatchesChanged = { matches.invalidate() }
-                            )
                         }
                     }
                 }
             }
+        }
+    }
+}
+
+/**
+ * شريط علوي نحيل: اسم التطبيق في البداية وترس الإعدادات في النهاية — أي أعلى
+ * اليسار بالعربية. الترس يصير ✕ والإعدادات مفتوحة، فيرجع لنفس التبويب.
+ */
+@Composable
+private fun TopBar(settingsOpen: Boolean, onToggleSettings: () -> Unit) {
+    Box(modifier = Modifier.fillMaxWidth().height(48.dp)) {
+        Text(
+            stringResource(R.string.app_name),
+            color = KT.text,
+            fontSize = 17.sp,
+            fontWeight = FontWeight.ExtraBold,
+            modifier = Modifier.align(Alignment.CenterStart).padding(horizontal = 16.dp)
+        )
+        IconButton(
+            onClick = onToggleSettings,
+            modifier = Modifier.align(Alignment.CenterEnd).padding(horizontal = 4.dp)
+        ) {
+            Icon(
+                if (settingsOpen) Icons.Filled.Close else Icons.Filled.Settings,
+                contentDescription = stringResource(if (settingsOpen) R.string.close else R.string.tab_settings),
+                tint = if (settingsOpen) KT.text else KT.textSecondary
+            )
         }
     }
 }

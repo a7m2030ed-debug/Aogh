@@ -58,6 +58,7 @@ struct ChannelsView: View {
             router.pendingChannelID = nil
         }
         .onChange(of: isFullscreen) { _, full in
+            router.isFullscreen = full
             // ملء الشاشة يبدأ بصورة نظيفة بلا أزرار — لمسة واحدة تُعيدها،
             // ويدور الجهاز عرضياً لأن البثّ أعرض من أن يُعرض طولياً.
             if full {
@@ -72,6 +73,7 @@ struct ChannelsView: View {
         }
         .onDisappear {
             hideControlsWork?.cancel()
+            router.isFullscreen = false
             if isFullscreen { ScreenOrientation.request(.portrait) }
         }
     }

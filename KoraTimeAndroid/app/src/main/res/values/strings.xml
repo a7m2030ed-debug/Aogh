@@ -12,6 +12,10 @@
     <string name="tab_channels">Channels</string>
     <string name="tab_news">News</string>
     <string name="tab_settings">Settings</string>
+    <string name="tab_clips">Clips</string>
+    <string name="clips_empty">No clips right now</string>
+    <string name="clips_error">Couldn\'t load the clips. Check your connection.</string>
+    <string name="clips_open_youtube">Open in YouTube</string>
 
     <!-- Common -->
     <string name="retry">Try again</string>

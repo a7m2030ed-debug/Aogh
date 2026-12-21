@@ -1,7 +1,8 @@
 import SwiftUI
 
-/// شريط التبويبات: المباريات ثم القنوات ثم الأخبار ثم الإعدادات.
+/// شريط التبويبات: المباريات ثم القنوات ثم المقاطع ثم الأخبار.
 /// في الاتجاه من اليمين لليسار يظهر أول عنصر في أقصى اليمين.
+/// الإعدادات ترس في الشريط العلوي — أعلى اليسار بالعربية.
 struct RootView: View {
 
     @Environment(AppRouter.self) private var router
@@ -25,6 +26,10 @@ struct RootView: View {
                 )
             }
 
+            if !router.isFullscreen {
+                topBar
+            }
+
             TabView(selection: $router.tab) {
                 MatchesView()
                     .tabItem { Label(AppRouter.Tab.matches.title, systemImage: AppRouter.Tab.matches.icon) }
@@ -34,17 +39,55 @@ struct RootView: View {
                     .tabItem { Label(AppRouter.Tab.channels.title, systemImage: AppRouter.Tab.channels.icon) }
                     .tag(AppRouter.Tab.channels)
 
+                ClipsView()
+                    .tabItem { Label(AppRouter.Tab.clips.title, systemImage: AppRouter.Tab.clips.icon) }
+                    .tag(AppRouter.Tab.clips)
+
                 NewsView()
                     .tabItem { Label(AppRouter.Tab.news.title, systemImage: AppRouter.Tab.news.icon) }
                     .tag(AppRouter.Tab.news)
-
-                SettingsView()
-                    .tabItem { Label(AppRouter.Tab.settings.title, systemImage: AppRouter.Tab.settings.icon) }
-                    .tag(AppRouter.Tab.settings)
             }
         }
         .animation(.snappy(duration: 0.25), value: updates.showsBanner)
         .tint(KT.accent)
+        .background(KT.bg)
+        .sheet(isPresented: $router.showSettings) {
+            SettingsView()
+                .overlay(alignment: .topTrailing) {
+                    Button {
+                        router.showSettings = false
+                    } label: {
+                        Image(systemName: "xmark.circle.fill")
+                            .font(.system(size: 26))
+                            .symbolRenderingMode(.hierarchical)
+                            .foregroundStyle(KT.textSecondary)
+                            .padding(14)
+                    }
+                    .accessibilityLabel(L.s("close"))
+                }
+        }
+    }
+
+    /// اسم التطبيق في البداية وترس الإعدادات في النهاية (اليسار بالعربية).
+    private var topBar: some View {
+        HStack {
+            Text(L.s("app_name"))
+                .font(.system(size: 17, weight: .heavy))
+                .foregroundStyle(KT.text)
+            Spacer()
+            Button {
+                router.showSettings = true
+            } label: {
+                Image(systemName: "gearshape.fill")
+                    .font(.system(size: 19))
+                    .foregroundStyle(KT.textSecondary)
+                    .frame(width: 44, height: 44)
+            }
+            .accessibilityLabel(L.s("tab_settings"))
+        }
+        .padding(.leading, 16)
+        .padding(.trailing, 4)
+        .frame(height: 44)
         .background(KT.bg)
     }
 }

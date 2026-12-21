@@ -93,6 +93,36 @@ object KTIcons {
         }.build()
     }
 
+    /** مقطع طولي بزرّ تشغيل مفرَّغ — تبويب المقاطع القصيرة. */
+    val Clips: ImageVector by lazy {
+        ImageVector.Builder(
+            name = "KTClips",
+            defaultWidth = 24.dp,
+            defaultHeight = 24.dp,
+            viewportWidth = 24f,
+            viewportHeight = 24f
+        ).apply {
+            path(fill = SolidColor(Color.Black), pathFillType = PathFillType.EvenOdd) {
+                // البطاقة الطولية المصمتة
+                moveTo(8.00f, 2.00f)
+                lineTo(16.00f, 2.00f)
+                arcTo(3.00f, 3.00f, 0.0f, false, true, 19.00f, 5.00f)
+                lineTo(19.00f, 19.00f)
+                arcTo(3.00f, 3.00f, 0.0f, false, true, 16.00f, 22.00f)
+                lineTo(8.00f, 22.00f)
+                arcTo(3.00f, 3.00f, 0.0f, false, true, 5.00f, 19.00f)
+                lineTo(5.00f, 5.00f)
+                arcTo(3.00f, 3.00f, 0.0f, false, true, 8.00f, 2.00f)
+                close()
+                // زرّ التشغيل مفرَّغ في الوسط
+                moveTo(10.20f, 8.60f)
+                lineTo(15.20f, 12.00f)
+                lineTo(10.20f, 15.40f)
+                close()
+            }
+        }.build()
+    }
+
     /** شاشة وسهم خارج منها — إرسال البثّ إلى تطبيق آخر. */
     val SendToScreen: ImageVector by lazy {
         ImageVector.Builder(

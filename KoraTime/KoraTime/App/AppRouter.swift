@@ -9,15 +9,15 @@ final class AppRouter {
     enum Tab: String, Hashable, CaseIterable {
         case matches
         case channels
+        case clips
         case news
-        case settings
 
         var title: String {
             switch self {
             case .matches: return L.s("tab_matches")
             case .channels: return L.s("tab_channels")
+            case .clips: return L.s("tab_clips")
             case .news: return L.s("tab_news")
-            case .settings: return L.s("tab_settings")
             }
         }
 
@@ -25,21 +25,28 @@ final class AppRouter {
             switch self {
             case .matches: return "sportscourt.fill"
             case .channels: return "play.tv.fill"
+            case .clips: return "play.rectangle.on.rectangle.fill"
             case .news: return "newspaper.fill"
-            case .settings: return "gearshape.fill"
             }
         }
     }
 
     var tab: Tab = .matches
+    /// الإعدادات صفحة تُفتح من الترس أعلى الشاشة، لا تبويب.
+    var showSettings = false
+    /// القنوات في ملء الشاشة: يختفي الشريط العلوي مع شريط التبويبات.
+    var isFullscreen = false
 
     init() {
         // يسمح بفتح التطبيق على تبويب محدّد عبر وسيط تشغيل:
         //   xcrun simctl launch <device> com.koratime.app -KTStartTab channels
         // يُستخدم في التقاط صور الشاشة آلياً، ولا أثر له في الاستخدام العادي.
-        if let raw = UserDefaults.standard.string(forKey: "KTStartTab"),
-           let requested = Tab(rawValue: raw) {
-            tab = requested
+        if let raw = UserDefaults.standard.string(forKey: "KTStartTab") {
+            if let requested = Tab(rawValue: raw) {
+                tab = requested
+            } else if raw == "settings" {
+                showSettings = true
+            }
         }
     }
 
@@ -68,6 +75,6 @@ final class AppRouter {
 
     func openSettings(focus: SettingsFocus? = nil) {
         settingsFocus = focus
-        tab = .settings
+        showSettings = true
     }
 }

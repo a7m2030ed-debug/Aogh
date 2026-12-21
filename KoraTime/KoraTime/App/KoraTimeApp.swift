@@ -10,6 +10,7 @@ struct KoraTimeApp: App {
     @State private var matchesStore: MatchesStore
     @State private var channelsStore: ChannelsStore
     @State private var newsStore: NewsStore
+    @State private var clipsStore: ClipsStore
     @State private var player: PlayerController
     @State private var updates: UpdateChecker
     /// شاشة البداية مرة واحدة لكل فتح للتطبيق.
@@ -22,6 +23,7 @@ struct KoraTimeApp: App {
         _matchesStore = State(initialValue: MatchesStore(settings: settings))
         _channelsStore = State(initialValue: ChannelsStore(settings: settings))
         _newsStore = State(initialValue: NewsStore(settings: settings))
+        _clipsStore = State(initialValue: ClipsStore())
         _player = State(initialValue: PlayerController())
         _updates = State(initialValue: UpdateChecker())
         KoraTimeApp.applyBarAppearance()
@@ -60,6 +62,7 @@ struct KoraTimeApp: App {
             .environment(matchesStore)
             .environment(channelsStore)
             .environment(newsStore)
+            .environment(clipsStore)
             .environment(player)
             .environment(updates)
             // الاتجاه يتبع اللغة: يمين‑يسار للعربية ويسار‑يمين للإنجليزية

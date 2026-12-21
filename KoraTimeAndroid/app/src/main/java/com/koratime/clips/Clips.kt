@@ -1,0 +1,177 @@
+package com.koratime.clips
+
+import android.util.Xml
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
+import androidx.lifecycle.ViewModel
+import androidx.lifecycle.viewModelScope
+import com.koratime.R
+import com.koratime.core.AppText
+import com.koratime.core.Http
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.async
+import kotlinx.coroutines.awaitAll
+import kotlinx.coroutines.coroutineScope
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
+import org.xmlpull.v1.XmlPullParser
+import java.io.StringReader
+import java.text.SimpleDateFormat
+import java.util.Date
+import java.util.Locale
+import java.util.TimeZone
+
+/** مقطع قصير من قناة يوتيوب رسمية. */
+data class Clip(
+    val id: String,
+    val title: String,
+    val channel: String,
+    val published: Date?
+) {
+    val thumbnail: String get() = "https://i.ytimg.com/vi/$id/hqdefault.jpg"
+    val watchUrl: String get() = "https://www.youtube.com/shorts/$id"
+}
+
+/**
+ * قنوات يوتيوب الرسمية للدوريات والأندية. كل قناة تنشر خلاصة RSS علنية
+ * فيها آخر ١٥ مقطعاً، فلا مفتاح ولا حساب. نأخذ منها المقاطع القصيرة وحدها
+ * (رابطها /shorts/) لأنها طولية تملأ الشاشة، ومعظمها أهداف ولقطات المباريات.
+ *
+ * الدوري الإسباني وفيفا ليسا هنا: يمنعان تشغيل مقاطعهما خارج يوتيوب (خطأ ١٥٠)،
+ * فكان المستخدم سيرى كل مقطع منهما يُتخطّى.
+ */
+object ClipSources {
+    val channels = listOf(
+        "UCj-2hfXdYPPNcLqcBeW3y8g", // رياضة ثمانية — الدوري السعودي
+        "UChM_8YeNCava2-OSbgbpe_w", // الهلال
+        "UCivJETAP4VD7rXRgjdpVwNw", // الاتحاد
+        "UCG5qGWdu8nIRZqJ_GgDwQ-w", // الدوري الإنجليزي
+        "UCyGa1YEx9ST66rYrJTGIKOw", // يويفا
+        "UC6UL29enLNe4mqwTfAyeNuw", // الدوري الألماني
+        "UCBJeMCIeLQos7wacox4hmLQ"  // الدوري الإيطالي
+    )
+
+    fun feedUrl(channelId: String) = "https://www.youtube.com/feeds/videos.xml?channel_id=$channelId"
+
+    /** مقاطع الحوارات والبودكاست ليست كورة في الملعب. */
+    private val offTopic = listOf("بودكاست", "podcast", "حلقة", "episode", "مقابلة", "interview")
+
+    fun isFootball(title: String): Boolean {
+        val lower = title.lowercase(Locale.ROOT)
+        return offTopic.none { lower.contains(it) }
+    }
+}
+
+/** قارئ خلاصات يوتيوب (Atom) — يأخذ المقاطع القصيرة فقط. */
+object YouTubeFeed {
+
+    private fun dateFormat() = SimpleDateFormat("yyyy-MM-dd'T'HH:mm:ssXXX", Locale.US).apply {
+        timeZone = TimeZone.getTimeZone("UTC")
+    }
+
+    fun parse(xml: String): List<Clip> {
+        val clips = mutableListOf<Clip>()
+        val parser = Xml.newPullParser()
+        parser.setFeature(XmlPullParser.FEATURE_PROCESS_NAMESPACES, false)
+        parser.setInput(StringReader(xml))
+
+        var inEntry = false
+        var inAuthor = false
+        var id = ""
+        var title = ""
+        var channel = ""
+        var published: Date? = null
+        var isShort = false
+        val format = dateFormat()
+
+        var event = parser.eventType
+        while (event != XmlPullParser.END_DOCUMENT) {
+            when (event) {
+                XmlPullParser.START_TAG -> when (parser.name) {
+                    "entry" -> {
+                        inEntry = true
+                        id = ""; title = ""; channel = ""; published = null; isShort = false
+                    }
+                    "author" -> inAuthor = true
+                    "yt:videoId" -> if (inEntry) id = parser.nextText().trim()
+                    "title" -> if (inEntry) title = parser.nextText().trim()
+                    "name" -> if (inEntry && inAuthor) channel = parser.nextText().trim()
+                    "published" -> if (inEntry) published = runCatching {
+                        format.parse(parser.nextText().trim())
+                    }.getOrNull()
+                    "link" -> if (inEntry) {
+                        val href = parser.getAttributeValue(null, "href").orEmpty()
+                        if (href.contains("/shorts/")) isShort = true
+                    }
+                }
+
+                XmlPullParser.END_TAG -> when (parser.name) {
+                    "author" -> inAuthor = false
+                    "entry" -> {
+                        inEntry = false
+                        if (isShort && id.isNotEmpty() && ClipSources.isFootball(title)) {
+                            clips += Clip(id, title, channel, published)
+                        }
+                    }
+                }
+            }
+            event = parser.next()
+        }
+        return clips
+    }
+}
+
+class ClipsViewModel : ViewModel() {
+
+    var clips by mutableStateOf<List<Clip>>(emptyList())
+        private set
+    var isLoading by mutableStateOf(false)
+        private set
+    var errorMessage by mutableStateOf<String?>(null)
+        private set
+
+    /** المقطع الظاهر الآن، ليرجع المستخدم إليه إذا عاد للتبويب. */
+    var page by mutableStateOf(0)
+
+    private var loadedAt = 0L
+
+    fun loadIfNeeded() {
+        // الخلاصات تتجدّد كل ساعة تقريباً عند يوتيوب
+        if (clips.isNotEmpty() && System.currentTimeMillis() - loadedAt < 60 * 60 * 1000L) return
+        reload()
+    }
+
+    fun reload() {
+        if (isLoading) return
+        isLoading = true
+        errorMessage = null
+        viewModelScope.launch {
+            val fetched = withContext(Dispatchers.IO) { fetchAll() }
+            if (fetched.isNotEmpty()) {
+                clips = fetched
+                page = 0
+                loadedAt = System.currentTimeMillis()
+            } else if (clips.isEmpty()) {
+                errorMessage = AppText.get(R.string.clips_error)
+            }
+            isLoading = false
+        }
+    }
+
+    private suspend fun fetchAll(): List<Clip> = coroutineScope {
+        val lists = ClipSources.channels.map { channelId ->
+            async {
+                runCatching {
+                    YouTubeFeed.parse(Http.text(ClipSources.feedUrl(channelId), maxAgeSeconds = 600))
+                }.getOrDefault(emptyList())
+            }
+        }.awaitAll()
+
+        // الأحدث أولاً: أهداف اليوم ثم أمس. ما تجاوز أسبوعين يسقط إن وُجد غيره.
+        val all = lists.flatten().distinctBy { it.id }.sortedByDescending { it.published?.time ?: 0L }
+        val cutoff = System.currentTimeMillis() - 14L * 24 * 60 * 60 * 1000
+        val fresh = all.filter { (it.published?.time ?: 0L) >= cutoff }
+        if (fresh.size >= 10) fresh else all
+    }
+}

@@ -26,6 +26,8 @@
 		F5FDF4BD40804F1BF5CA2193 /* PlayerController.swift in Sources */ = {isa = PBXBuildFile; fileRef = C5934DE7403A14BECDCFF77C /* PlayerController.swift */; };
 		844C3FFBA251AFBEAAA26ACE /* RoutePickerButton.swift in Sources */ = {isa = PBXBuildFile; fileRef = 73C8ADFE2346B1A0D3F5775F /* RoutePickerButton.swift */; };
 		003C1CC074CE13900DCF7ED3 /* VideoSurface.swift in Sources */ = {isa = PBXBuildFile; fileRef = 5C64A23E288422A723A95FB4 /* VideoSurface.swift */; };
+		3E0F139B623C4EE885578407 /* ClipsStore.swift in Sources */ = {isa = PBXBuildFile; fileRef = 14B4BC6F64AF62B672F47E3B /* ClipsStore.swift */; };
+		E73577C3512A99B243B2B885 /* ClipsView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 75247E4E27D3E2CB532669EF /* ClipsView.swift */; };
 		943C7DA74C2D6C1B90326798 /* ApiFootballProvider.swift in Sources */ = {isa = PBXBuildFile; fileRef = 73C3DD4E0CADD6D0E40DAF1A /* ApiFootballProvider.swift */; };
 		514B31F67EBA1A5EFD384BFA /* Match.swift in Sources */ = {isa = PBXBuildFile; fileRef = 6C7019B1ECF26D20A128C7BB /* Match.swift */; };
 		C20ECCDE443DF27540855340 /* MatchDetailView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 6AD85485638010C84F5039B0 /* MatchDetailView.swift */; };
@@ -67,6 +69,8 @@
 		C5934DE7403A14BECDCFF77C /* PlayerController.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "PlayerController.swift"; sourceTree = "<group>"; };
 		73C8ADFE2346B1A0D3F5775F /* RoutePickerButton.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "RoutePickerButton.swift"; sourceTree = "<group>"; };
 		5C64A23E288422A723A95FB4 /* VideoSurface.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "VideoSurface.swift"; sourceTree = "<group>"; };
+		14B4BC6F64AF62B672F47E3B /* ClipsStore.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "ClipsStore.swift"; sourceTree = "<group>"; };
+		75247E4E27D3E2CB532669EF /* ClipsView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "ClipsView.swift"; sourceTree = "<group>"; };
 		73C3DD4E0CADD6D0E40DAF1A /* ApiFootballProvider.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "ApiFootballProvider.swift"; sourceTree = "<group>"; };
 		6C7019B1ECF26D20A128C7BB /* Match.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "Match.swift"; sourceTree = "<group>"; };
 		6AD85485638010C84F5039B0 /* MatchDetailView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "MatchDetailView.swift"; sourceTree = "<group>"; };
@@ -160,6 +164,15 @@
 			path = Channels;
 			sourceTree = "<group>";
 		};
+		01BF29982DB35EEF98BB4110 /* Clips */ = {
+			isa = PBXGroup;
+			children = (
+				14B4BC6F64AF62B672F47E3B /* ClipsStore.swift */,
+				75247E4E27D3E2CB532669EF /* ClipsView.swift */,
+			);
+			path = Clips;
+			sourceTree = "<group>";
+		};
 		900A6A62D630135708914591 /* Matches */ = {
 			isa = PBXGroup;
 			children = (
@@ -212,6 +225,7 @@
 			isa = PBXGroup;
 			children = (
 				72650A9D3CA4BBF66F606991 /* Channels */,
+				01BF29982DB35EEF98BB4110 /* Clips */,
 				900A6A62D630135708914591 /* Matches */,
 				38B233CBE4435DF46C14DBBD /* News */,
 				5342F16EC4FF1A32C962B76E /* Onboarding */,
@@ -336,6 +350,8 @@
 				F5FDF4BD40804F1BF5CA2193 /* PlayerController.swift in Sources */,
 				844C3FFBA251AFBEAAA26ACE /* RoutePickerButton.swift in Sources */,
 				003C1CC074CE13900DCF7ED3 /* VideoSurface.swift in Sources */,
+				3E0F139B623C4EE885578407 /* ClipsStore.swift in Sources */,
+				E73577C3512A99B243B2B885 /* ClipsView.swift in Sources */,
 				943C7DA74C2D6C1B90326798 /* ApiFootballProvider.swift in Sources */,
 				514B31F67EBA1A5EFD384BFA /* Match.swift in Sources */,
 				C20ECCDE443DF27540855340 /* MatchDetailView.swift in Sources */,
