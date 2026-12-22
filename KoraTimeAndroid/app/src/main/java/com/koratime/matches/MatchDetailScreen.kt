@@ -972,7 +972,9 @@ private fun DrawScope.drawHalfPitch() {
 @Composable
 private fun PlayerChip(player: LineupPlayer, color: Color, modifier: Modifier, size: Dp = 42.dp, showPosition: Boolean = false) {
     val info by produceState(PlayerPhotos.cached(player), player.id) { value = PlayerPhotos.info(player) }
-    val photo = info?.photo
+    // صورة لم تُحمَّل (رابط معطوب أو خادم رفض): الرقم في دائرة الفريق بدل دائرة فارغة
+    var failed by remember(info?.photo) { mutableStateOf(false) }
+    val photo = info?.photo?.takeUnless { failed }
     val numberColor = if (color.luminance() > 0.55f) Color(0xFF0B0F18) else Color.White
     Column(modifier = modifier, horizontalAlignment = Alignment.CenterHorizontally) {
         Box(modifier = Modifier.size(size + 14.dp)) {
@@ -991,6 +993,7 @@ private fun PlayerChip(player: LineupPlayer, color: Color, modifier: Modifier, s
                         contentDescription = player.name,
                         contentScale = ContentScale.Crop,
                         alignment = Alignment.TopCenter,
+                        onError = { failed = true },
                         modifier = Modifier.fillMaxSize()
                     )
                 } else {

@@ -748,19 +748,26 @@ private struct PlayerChip: View {
     private var circle: some View {
         ZStack {
             if let photo = info?.photo {
-                Circle().fill(Color(red: 0.902, green: 0.910, blue: 0.925))
-                RemoteImage(url: photo, contentMode: .fill) { Color.clear }
+                // حتى تصل الصورة، أو إن لم تُحمَّل: الرقم في دائرة الفريق بدل دائرة فارغة
+                RemoteImage(url: photo, contentMode: .fill) { numberCircle }
                     .frame(width: size, height: size, alignment: .top)
+                    .background(Color(red: 0.902, green: 0.910, blue: 0.925))
                     .clipShape(Circle())
             } else {
-                Circle().fill(color.color)
-                Text(player.number ?? "")
-                    .font(.system(size: 14, weight: .bold))
-                    .foregroundStyle(color.isLight ? Color(red: 0.043, green: 0.059, blue: 0.094) : Color.white)
+                numberCircle
             }
         }
         .frame(width: size, height: size)
         .overlay(Circle().stroke(Color.white, lineWidth: 2))
+    }
+
+    private var numberCircle: some View {
+        ZStack {
+            Circle().fill(color.color)
+            Text(player.number ?? "")
+                .font(.system(size: 14, weight: .bold))
+                .foregroundStyle(color.isLight ? Color(red: 0.043, green: 0.059, blue: 0.094) : Color.white)
+        }
     }
 }
 

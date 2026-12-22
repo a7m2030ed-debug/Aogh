@@ -53,7 +53,34 @@ object PlayerPhotos {
 
     fun init(context: Context) {
         sharedFile = File(context.applicationContext.cacheDir, "players.json")
+        if (!loaderSet) {
+            loaderSet = true
+            coil.Coil.setImageLoader(imageLoader(context.applicationContext))
+        }
     }
+
+    private var loaderSet = false
+
+    /**
+     * محمّل الصور للتطبيق كله. خوادم صور ويكيبيديا ترفض الطلبات بلا اسم برنامج
+     * (اسم OkHttp الافتراضي)، فكانت صور لاعبين كثيرين تظهر دوائر فارغة، فنرسل
+     * اسم التطبيق لتلك الخوادم وحدها.
+     */
+    private fun imageLoader(context: Context): coil.ImageLoader =
+        coil.ImageLoader.Builder(context)
+            .okHttpClient {
+                okhttp3.OkHttpClient.Builder()
+                    .addInterceptor { chain ->
+                        val request = chain.request()
+                        val wiki = request.url.host.let { it == "wikimedia.org" || it.endsWith(".wikimedia.org") }
+                        chain.proceed(
+                            if (wiki) request.newBuilder().header("User-Agent", "KoraTime/1.0 (Android; football app)").build()
+                            else request
+                        )
+                    }
+                    .build()
+            }
+            .build()
 
     fun cached(player: LineupPlayer): PlayerInfo? = cache[player.id]
 
