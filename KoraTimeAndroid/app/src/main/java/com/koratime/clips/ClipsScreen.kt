@@ -8,6 +8,7 @@ import android.os.Handler
 import android.os.Looper
 import android.util.Log
 import android.view.View
+import android.view.ViewGroup
 import android.webkit.JavascriptInterface
 import android.webkit.WebChromeClient
 import android.webkit.WebView
@@ -51,6 +52,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
@@ -75,8 +77,8 @@ import com.koratime.ui.KTMessage
 import com.koratime.ui.openUrl
 
 /**
- * أهداف وملخصات المباريات: مقطع يملأ الشاشة، والسحب للأعلى يجيب اللي بعده،
- * الأحدث أولاً — اليوم ثم أمس ثم قبل أمس.
+ * أهداف ولقاءات قصيرة من قنوات عربية: مقطع يملأ الشاشة، والسحب للأعلى يجيب
+ * اللي بعده، الأحدث أولاً — اليوم ثم أمس ثم قبل أمس.
  *
  * مشغّل واحد للتبويب كله يبدّل الفيديو فقط. النسخة الأولى كانت تنشئ مشغّلاً
  * جديداً لكل مقطع، فيعيد يوتيوب تحميل مشغّله كاملاً مع كل سحبة — وهذا كان
@@ -86,6 +88,9 @@ import com.koratime.ui.openUrl
 @Composable
 fun ClipsScreen(model: ClipsViewModel) {
     LaunchedEffect(Unit) { model.loadIfNeeded() }
+    // المشغّل يبدأ تحميل يوتيوب الآن، والقائمة ما زالت تُجلب
+    val context = LocalContext.current
+    val player = remember(model) { model.player(context) }
 
     val clips = model.clips
     when {
@@ -101,12 +106,12 @@ fun ClipsScreen(model: ClipsViewModel) {
             onAction = { model.reload() }
         )
 
-        else -> ClipsFeed(model, clips)
+        else -> ClipsFeed(model, clips, player)
     }
 }
 
 @Composable
-private fun ClipsFeed(model: ClipsViewModel, clips: List<Clip>) {
+private fun ClipsFeed(model: ClipsViewModel, clips: List<Clip>, player: ClipPlayerView) {
     val context = LocalContext.current
     val pager = rememberPagerState(initialPage = model.page.coerceIn(0, clips.size - 1)) { clips.size }
     LaunchedEffect(pager.settledPage) { model.page = pager.settledPage }
@@ -125,17 +130,22 @@ private fun ClipsFeed(model: ClipsViewModel, clips: List<Clip>) {
     var position by remember { mutableFloatStateOf(0f) }
     var duration by remember { mutableFloatStateOf(0f) }
 
-    val player = remember { ClipPlayerView(context) }
     val currentId by rememberUpdatedState(current?.id)
+    // يُسمح بالتشغيل: مقطع ظاهر يعمل هنا، ولم يوقفه المستخدم بلمسة
+    val canPlay by rememberUpdatedState(current != null && !youtubeOnly && !stalled && !paused)
     DisposableEffect(player) {
         player.onPlaying = {
             playing = true; paused = false
             playingFor = if (ClipsDebug.testVideo != null) currentId else player.currentVideo
         }
-        player.onPaused = { paused = true }
         player.onProgress = { now, total -> position = now; duration = total }
         player.onUnplayable = { id -> model.youtubeOnly[id] = true }
-        onDispose { player.release() }
+        // الخروج من التبويب يوقف المقطع ويُبقي المشغّل جاهزاً للرجوع
+        onDispose {
+            player.pause()
+            player.onPlaying = {}
+            player.onProgress = { _, _ -> }; player.onUnplayable = {}
+        }
     }
 
     // صفحة جديدة استقرّت: يبدّل المشغّل الفيديو بدل أن يُعاد إنشاؤه
@@ -161,7 +171,8 @@ private fun ClipsFeed(model: ClipsViewModel, clips: List<Clip>) {
         while (true) {
             delay(1000)
             if (playing) return@LaunchedEffect
-            if (!lifecycle.currentState.isAtLeast(Lifecycle.State.RESUMED)) continue
+            // أوقفه المستخدم قبل أن يبدأ، أو التطبيق في الخلفية: لا يُحسب الوقت
+            if (paused || !lifecycle.currentState.isAtLeast(Lifecycle.State.RESUMED)) continue
             if (++waited < 15) continue
             if (!retried) {
                 retried = true
@@ -177,7 +188,7 @@ private fun ClipsFeed(model: ClipsViewModel, clips: List<Clip>) {
     // السحب يوقف المقطع؛ إن رجع المستخدم لنفس الصفحة يكمل من حيث وقف
     LaunchedEffect(scrolling) {
         if (scrolling) player.pause()
-        else if (playing && !paused && currentId != null) player.play()
+        else if (canPlay) player.play()
     }
 
     // المشغّل يتوقف إذا خرج المستخدم من التطبيق ويكمل إذا رجع
@@ -185,7 +196,7 @@ private fun ClipsFeed(model: ClipsViewModel, clips: List<Clip>) {
         val observer = LifecycleEventObserver { _, event ->
             when (event) {
                 Lifecycle.Event.ON_PAUSE -> player.pause()
-                Lifecycle.Event.ON_RESUME -> if (!paused) player.play()
+                Lifecycle.Event.ON_RESUME -> if (canPlay) player.play()
                 else -> Unit
             }
         }
@@ -199,10 +210,17 @@ private fun ClipsFeed(model: ClipsViewModel, clips: List<Clip>) {
         // المشغّل الوحيد تحت القائمة لا فوقها: الصفحة المستقرّة تصير شفّافة
         // حين تبدأ الصورة فيظهر من خلالها، واللمس كله يبقى للقائمة — فوقها
         // كان يبتلع السحب ولا ينتقل المستخدم للمقطع التالي.
+        //
+        // طبقة رسم خاصة بالمشغّل: كل إطار فيديو يعيد رسم هذه الطبقة وحدها، لا
+        // الشاشة كلها بصورها ونصوصها — وهذا كان يثقل التبويب ويبطّئه.
         AndroidView(
-            factory = { player },
+            factory = {
+                // المشغّل نفسه يرجع مع كل فتح للتبويب: يُفصل عن أبيه القديم أولاً
+                (player.parent as? ViewGroup)?.removeView(player)
+                player
+            },
             update = { it.visibility = if (showVideo) View.VISIBLE else View.INVISIBLE },
-            modifier = Modifier.fillMaxSize()
+            modifier = Modifier.fillMaxSize().graphicsLayer { }
         )
 
         VerticalPager(
@@ -233,7 +251,13 @@ private fun ClipsFeed(model: ClipsViewModel, clips: List<Clip>) {
                         .clickable(
                             interactionSource = remember { MutableInteractionSource() },
                             indication = null
-                        ) { if (live) player.toggle() }
+                        ) {
+                            // «موقوف» نيّة المستخدم وحده: إيقاف السحب والخروج لا يُحسب
+                            if (live) {
+                                paused = !paused
+                                if (paused) player.pause() else player.play()
+                            }
+                        }
                 )
 
                 if (live && paused) {
@@ -479,7 +503,6 @@ private fun SeekBar(position: Float, duration: Float, onSeek: (Float) -> Unit) {
 class ClipPlayerView(context: Context) : WebView(context) {
 
     var onPlaying: () -> Unit = {}
-    var onPaused: () -> Unit = {}
     var onProgress: (Float, Float) -> Unit = { _, _ -> }
     var onUnplayable: (String) -> Unit = {}
 
@@ -561,19 +584,16 @@ class ClipPlayerView(context: Context) : WebView(context) {
 
     fun stopVideo() {
         videoId = null
-        if (!released) evaluateJavascript("window.player && player.stopVideo && player.stopVideo()", null)
+        if (!released) evaluateJavascript("window.stopClip && stopClip()", null)
     }
 
     fun play() {
-        if (!released) evaluateJavascript("window.player && player.playVideo && player.playVideo()", null)
+        if (!released) evaluateJavascript("window.playClip && playClip()", null)
     }
 
+    /** يوقف المقطع، ويمنعه أن يبدأ وحده إن كان ما زال يُحمَّل. */
     fun pause() {
-        if (!released) evaluateJavascript("window.player && player.pauseVideo && player.pauseVideo()", null)
-    }
-
-    fun toggle() {
-        if (!released) evaluateJavascript("window.toggle && toggle()", null)
+        if (!released) evaluateJavascript("window.pauseClip && pauseClip()", null)
     }
 
     fun seekTo(seconds: Float) {
@@ -595,10 +615,7 @@ class ClipPlayerView(context: Context) : WebView(context) {
         fun state(value: Int) {
             Log.d(TAG, "state $value ($videoId)")
             main.post {
-                when (value) {
-                    1 -> onPlaying()   // يعمل
-                    2 -> onPaused()    // موقوف
-                }
+                if (value == 1) onPlaying()   // يعمل
             }
         }
 
@@ -665,7 +682,7 @@ class ClipPlayerView(context: Context) : WebView(context) {
             <div id="player"></div>
             <script src="https://www.youtube.com/iframe_api"></script>
             <script>
-              var player, ready = false;
+              var player, ready = false, hold = false;
               function onYouTubeIframeAPIReady() {
                 player = new YT.Player('player', {
                   width: '100%', height: '100%',
@@ -685,6 +702,8 @@ class ClipPlayerView(context: Context) : WebView(context) {
                       }, 500);
                     },
                     onStateChange: function (e) {
+                      // أوقفه التطبيق وهو يُحمَّل (سحب أو خروج من التبويب): لا يبدأ وحده
+                      if (hold && e.data === 1) { player.pauseVideo(); return; }
                       KT.state(e.data);
                       // انتهى المقطع: يعيد من أوّله مثل تيك توك
                       if (e.data === 0) { player.seekTo(0, true); player.playVideo(); }
@@ -694,11 +713,20 @@ class ClipPlayerView(context: Context) : WebView(context) {
                 });
               }
               function loadClip(id) {
+                hold = false;
                 if (ready) player.loadVideoById(id);
               }
-              function toggle() {
-                if (!player || !player.getPlayerState) return;
-                if (player.getPlayerState() === 1) player.pauseVideo(); else player.playVideo();
+              function playClip() {
+                hold = false;
+                if (ready) player.playVideo();
+              }
+              function pauseClip() {
+                hold = true;
+                if (ready) player.pauseVideo();
+              }
+              function stopClip() {
+                hold = true;
+                if (ready) player.stopVideo();
               }
             </script>
             </body></html>

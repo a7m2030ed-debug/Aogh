@@ -1,11 +1,11 @@
 import Foundation
 import Observation
 
-/// مقطع من قناة يوتيوب رسمية: ملخص مباراة أو هدف.
+/// مقطع قصير من قناة يوتيوب عربية رسمية: هدف أو لقاء تلفزيوني.
 struct Clip: Identifiable, Hashable {
     let id: String
     let title: String
-    let channel: String
+    var channel: String
     let published: Date?
     /// مقطع قصير طولي (Shorts)؛ غيره فيديو عرضي يتوسّط الشاشة.
     let vertical: Bool
@@ -16,43 +16,86 @@ struct Clip: Identifiable, Hashable {
     }
 }
 
-/// قنوات يوتيوب الرسمية للدوريات والأندية — نفس قائمة أندرويد.
-/// كل قناة تنشر خلاصة RSS علنية فيها آخر ١٥ مقطعاً، فلا مفتاح ولا حساب.
+/// قناة يوتيوب رسمية بالعربي. `shorts`: نقرأ قائمة مقاطعها القصيرة أيضاً.
+/// `checkEmbed`: القناة تمنع تشغيل بعض مقاطعها خارج يوتيوب، فنسأل عن كل مقطع.
+struct ClipSource {
+    let id: String
+    let name: String
+    var shorts = true
+    var checkEmbed = false
+}
+
+/// مصادر عربية فقط — تعليقاً وعرضاً — وكلها قنوات رسمية، نفس قائمة أندرويد.
+/// كل قناة تنشر خلاصة RSS علنية فيها آخر ١٥ مقطعاً، وقائمة Shorts لها خلاصة
+/// مثلها، فلا مفتاح ولا حساب.
 ///
-/// أهداف اليوم وملخصاته تُنشر فيديوهات عادية لا Shorts — الـ Shorts عندهم
-/// أغلبها لقطات قديمة وبودكاست — فنأخذ الاثنين ونختار بالعنوان.
+/// المطلوب أهداف ولقاءات تلفزيونية قصيرة، لا ملخصات ولا حلقات كاملة: نختار
+/// بالعنوان، ونفضّل الـ Shorts لأنها لا تتجاوز ثلاث دقائق.
 enum ClipSources {
     static let channels = [
-        "UCJUCcJUeh0Cz2xyKwkw5Q1w", // beIN SPORTS — ملخصات بالعربي
-        "UCqXAWrjSgLb0EPa_icPt-pw", // الدوري السعودي للمحترفين
-        "UCj-2hfXdYPPNcLqcBeW3y8g", // رياضة ثمانية
-        "UChM_8YeNCava2-OSbgbpe_w", // الهلال
-        "UCivJETAP4VD7rXRgjdpVwNw", // الاتحاد
-        "UCG5qGWdu8nIRZqJ_GgDwQ-w", // الدوري الإنجليزي
-        "UCyGa1YEx9ST66rYrJTGIKOw", // يويفا
-        "UC6UL29enLNe4mqwTfAyeNuw", // الدوري الألماني
-        "UCBJeMCIeLQos7wacox4hmLQ"  // الدوري الإيطالي
+        ClipSource(id: "UCJUCcJUeh0Cz2xyKwkw5Q1w", name: "بي إن سبورت", checkEmbed: true),
+        ClipSource(id: "UCj-2hfXdYPPNcLqcBeW3y8g", name: "رياضة ثمانية"),
+        ClipSource(id: "UCqXAWrjSgLb0EPa_icPt-pw", name: "الدوري السعودي"),
+        ClipSource(id: "UCLo2xigvxv9ksxp78AyCBTw", name: "الرياضية السعودية", shorts: false),
+        ClipSource(id: "UCGiyusn7vizuy25UE3kAPRQ", name: "صدى الملاعب"),
+        ClipSource(id: "UCdWP6ebWm71hPoCjh81wVeg", name: "MBC SPORTS"),
+        ClipSource(id: "UCF8Fpc7bPHC8Jrflci-mUiQ", name: "أبوظبي الرياضية", shorts: false),
+        ClipSource(id: "UC3mQCPDzpRstR58t9nfQ_Ew", name: "دوري المحترفين الإماراتي", shorts: false),
+        ClipSource(id: "UCmJr9VRnC8Q1TCIrf2G8bcg", name: "دبي الرياضية", shorts: false),
+        ClipSource(id: "UChM_8YeNCava2-OSbgbpe_w", name: "الهلال"),
+        ClipSource(id: "UCHEQtltsiDd3p8ga-5nC-ow", name: "النصر"),
+        ClipSource(id: "UCivJETAP4VD7rXRgjdpVwNw", name: "الاتحاد"),
+        ClipSource(id: "UCg4uM3Tqu9y-VDQKev3g-7Q", name: "الأهلي")
     ]
 
-    static func feedURL(_ channelID: String) -> URL? {
+    static func uploadsURL(_ channelID: String) -> URL? {
         URL(string: "https://www.youtube.com/feeds/videos.xml?channel_id=\(channelID)")
     }
 
-    /// ملخص أو هدف.
-    private static let goals = try! NSRegularExpression(
-        pattern: "ملخص|أهداف|اهداف|هدف|highlights?|\\bgoals?\\b|sintesi|\\bgol\\b|golazo",
-        options: [.caseInsensitive])
+    /// قائمة الـ Shorts التي يولّدها يوتيوب لكل قناة: UUSH + المعرّف بلا UC.
+    static func shortsURL(_ channelID: String) -> URL? {
+        URL(string: "https://www.youtube.com/feeds/videos.xml?playlist_id=UUSH\(channelID.dropFirst(2))")
+    }
 
-    /// بثّ مباشر، ما قبل المباراة، تصديات، بودكاست، أو لقطات من الأرشيف.
-    private static let offTopic = try! NSRegularExpression(
-        pattern: "بث مباشر|🔴|\\blive\\b|pre-?match|award|بودكاست|podcast|حلقة|episode|quiz|fpl|\\bsaves?\\b|تصدي|"
-            + "ذاكرة|throwback|classic|on this day|relembre|years ago|retro|nominees|مرشح",
-        options: [.caseInsensitive])
+    private static func regex(_ pattern: String) -> NSRegularExpression {
+        try! NSRegularExpression(pattern: pattern, options: [.caseInsensitive])
+    }
 
-    static func isGoalClip(_ title: String) -> Bool {
+    private static let arabic = regex("[\\u0600-\\u06FF]")
+
+    /// هدف: تسجيل، أهداف مباراة، هزّ الشباك.
+    private static let goal = regex(
+        "هدف|أهداف|اهداف|يسجل|يسجّل|سجّل|تسجيل|الشباك|شباك|يهز(?!م)|تهز(?!م)|ثنائية|ثلاثية|هاتريك|⚽")
+
+    /// لقاء أو تصريح: «اقتباس»، «فلان: كلام»، يتحدث، بعد المباراة…
+    private static let talk = regex(
+        "تصريح|يتحدث|يتحدّث|تتحدث|حديث|لقاء|مقابلة|حوار|بعد المباراة|بعد الفوز|بعد الانتصار|"
+            + "في_90|في 90|برنامج_|«|^\\S+(?:\\s\\S+){0,2}\\s?:\\s|يرد|يعلق|يعلّق|رسالة")
+
+    /// ما لا نريده: ملخصات، مباريات وحلقات كاملة، بث مباشر، بودكاست، أرشيف،
+    /// تصديات، وكواليس الأندية (وصول، إحماء، تدريب).
+    private static let unwanted = regex(
+        "ملخص|ملخّص|highlights?|المباراة كاملة|الحلقة كاملة|بث مباشر|البث|^\\W*مباشر|مباشر \\||مباشر -|🔴|\\blive\\b|حلقة|بودكاست|podcast|ذاكرة|أرشيف|"
+            + "relembre|throwback|years ago|إحماء|الإحماء|وصول|مغادرة|تدريب|تصدي|كواليس|تخمين|قرعة|"
+            + "تذاكر|تكريم|اختبار|تحدي|المنصة|خارج التغطية|المؤتمر الصحفي|حفل|الحصاد|نعود إلى|عام \\d{4}")
+
+    static func isWanted(_ title: String) -> Bool {
         let range = NSRange(title.startIndex..., in: title)
-        return goals.firstMatch(in: title, range: range) != nil
-            && offTopic.firstMatch(in: title, range: range) == nil
+        func has(_ re: NSRegularExpression) -> Bool { re.firstMatch(in: title, range: range) != nil }
+        return has(arabic) && !has(unwanted) && (has(goal) || has(talk))
+    }
+
+    /// يوتيوب يجيب ٤٠١ على oEmbed للمقطع الذي منع صاحبه تشغيله خارج يوتيوب.
+    /// أي خطأ آخر (شبكة، مهلة) لا يُسقط المقطع.
+    static func embeddable(_ id: String) async -> Bool {
+        guard let url = URL(string: "https://www.youtube.com/oembed?format=json&url=https://www.youtube.com/watch?v=\(id)")
+        else { return true }
+        var request = URLRequest(url: url)
+        request.timeoutInterval = 6
+        guard let (_, response) = try? await URLSession.shared.data(for: request),
+              let status = (response as? HTTPURLResponse)?.statusCode
+        else { return true }
+        return status != 401 && status != 403
     }
 }
 
@@ -111,7 +154,7 @@ final class YouTubeFeedParser: NSObject, XMLParserDelegate {
         case "author": inAuthor = false
         case "entry":
             inEntry = false
-            if !id.isEmpty, ClipSources.isGoalClip(title) {
+            if !id.isEmpty, ClipSources.isWanted(title) {
                 clips.append(Clip(id: id, title: title, channel: channel, published: published, vertical: isShort))
             }
         default:
@@ -147,19 +190,33 @@ final class ClipsStore {
 
         var collected: [Clip] = []
         await withTaskGroup(of: [Clip].self) { group in
-            for channelID in ClipSources.channels {
+            for source in ClipSources.channels {
                 group.addTask {
-                    guard let url = ClipSources.feedURL(channelID),
-                          let data = try? await HTTPClient.shared.data(from: url, maxAge: 600)
-                    else { return [] }
-                    return YouTubeFeedParser.parse(data)
+                    let urls = [ClipSources.uploadsURL(source.id)]
+                        + (source.shorts ? [ClipSources.shortsURL(source.id)] : [])
+                    var found: [Clip] = []
+                    var ids = Set<String>()
+                    for case let url? in urls {
+                        guard let data = try? await HTTPClient.shared.data(from: url, maxAge: 600) else { continue }
+                        for clip in YouTubeFeedParser.parse(data) {
+                            guard ids.insert(clip.id).inserted else { continue }
+                            var named = clip
+                            named.channel = source.name
+                            found.append(named)
+                        }
+                    }
+                    guard source.checkEmbed else { return found }
+                    var playable: [Clip] = []
+                    for clip in found {
+                        if await ClipSources.embeddable(clip.id) { playable.append(clip) }
+                    }
+                    return playable
                 }
             }
             for await list in group { collected += list }
         }
 
-        // الأحدث أولاً: أهداف اليوم، ثم أمس، ثم قبل أمس، وبعدها الأقدم.
-        // كل الدوريات لا دوريات المستخدم وحدها.
+        // الأحدث أولاً: اليوم، ثم أمس، ثم قبل أمس، وبعدها الأقدم.
         var seen = Set<String>()
         let result = collected
             .filter { seen.insert($0.id).inserted }

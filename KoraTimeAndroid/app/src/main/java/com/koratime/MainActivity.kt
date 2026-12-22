@@ -217,6 +217,13 @@ private fun RootScreen(
     // سلسلة الطلبات كاملة عند الضغط.
     LaunchedEffect(Unit) { channels.loadIfNeeded() }
 
+    // قائمة المقاطع تُجلب بعد ثوانٍ من البداية — بعد القنوات والمباريات —
+    // فيفتح تبويبها جاهزاً بدل انتظار خلاصات يوتيوب كلها عند الضغط.
+    LaunchedEffect(Unit) {
+        delay(4_000)
+        clips.loadIfNeeded()
+    }
+
     // تفضيلات جديدة تعني ترتيب مباريات مختلفاً وخلاصات أخبار مختلفة
     LaunchedEffect(favoritesVersion) {
         if (favoritesVersion > 0) {
