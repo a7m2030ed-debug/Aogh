@@ -60,21 +60,27 @@ object PlayerPhotos {
     suspend fun info(player: LineupPlayer): PlayerInfo {
         cache[player.id]?.let { return it }
         // أولاً الملف المُعدّ مسبقاً: فيه لاعبو الدوريات الكبرى ومباريات الأيام القريبة
-        fromShared(player)?.let {
-            cache[player.id] = it
-            return it
+        val ready = fromShared(player)
+        if (ready != null && !ready.second) {
+            cache[player.id] = ready.first
+            return ready.first
         }
+        // في الملف بلا صورة وTheSportsDB لم يُسأل عنه بعد: نسأله وحده، والعلم
+        // والمركز من الملف
+        val base = ready?.first
         return gate.withPermit {
             cache[player.id] ?: withContext(Dispatchers.IO) {
                 val espn = "$ESPN_HEADSHOT${player.id}.png"
-                val hasEspn = player.id.isNotEmpty() && player.id.all { it.isDigit() } && exists(espn)
+                val hasEspn = base == null && player.id.isNotEmpty() && player.id.all { it.isDigit() } && exists(espn)
                 val db = runCatching { sportsDb(player.name) }.getOrNull()
                 // ثالثاً صورة صفحته في ويكيبيديا، وفيها كثير من لاعبي الدوريات العربية
-                val photo = if (hasEspn) espn else db?.photo ?: runCatching { wikipedia(player.name) }.getOrNull()
+                val photo = if (hasEspn) espn else db?.photo
+                    ?: if (base != null) null else runCatching { wikipedia(player.name) }.getOrNull()
                 val info = PlayerInfo(
                     photo = photo,
-                    flag = db?.nationality?.let(::flagOf),
+                    flag = db?.nationality?.let(::flagOf) ?: base?.flag,
                     position = db?.position?.let(::positionLabel)
+                        ?: base?.position
                         ?: positionFromEspn(player.position)
                 )
                 // خطأ شبكة عابر لا يُحفظ، ليُعاد السؤال في المرة القادمة
@@ -84,7 +90,8 @@ object PlayerPhotos {
         }
     }
 
-    private suspend fun fromShared(player: LineupPlayer): PlayerInfo? {
+    /** ما في الملف عن اللاعب، ومعه «يحتاج سؤال TheSportsDB من الجهاز؟». */
+    private suspend fun fromShared(player: LineupPlayer): Pair<PlayerInfo, Boolean>? {
         val entry = sharedPlayers()?.get(player.id) as? JsonArray ?: return null
         fun at(index: Int): String =
             ((entry.getOrNull(index) as? JsonPrimitive)?.takeIf { it.isString }?.content ?: "").trim()
@@ -100,7 +107,7 @@ object PlayerPhotos {
             position = at(2).takeIf { it.isNotEmpty() }?.let(::positionLabel)
                 ?: positionFromEspn(player.position)
                 ?: at(3).takeIf { it.isNotEmpty() }?.let(::positionLabel)
-        )
+        ) to (photo.isEmpty() && at(5) == "db")
     }
 
     /** الملف المنشور: من الجهاز إن كان عمره أقل من ١٢ ساعة، وإلا من الشبكة. */

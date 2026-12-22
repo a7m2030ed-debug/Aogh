@@ -2,21 +2,27 @@
 """
 صور اللاعبين وجنسياتهم ومراكزهم، مُعدّة مسبقاً لكل التطبيقات.
 
-التشكيلة تطلب أربعين لاعباً دفعة واحدة، ومصدر الصور المجاني لا يقبل أكثر من
-نحو ثلاثين طلباً في الدقيقة من الجهاز الواحد ثم يوقفه دقيقتين. فلو سأل كل
-جوال وحده لظهرت نصف الصور فقط. هنا يسأل GitHub ببطء وبالترتيب، مرة واحدة
-لكل لاعب، ويحفظ الجواب في ملف واحد يحمّله التطبيق بطلب واحد.
+التشكيلة تطلب أربعين لاعباً دفعة واحدة، ولو سأل كل جوال مصادر الصور وحده
+لظهرت نصف الصور فقط. هنا يُسأل كل مصدر مرة واحدة لكل لاعب وبالتمهّل الذي
+يطلبه، ويُحفظ الجواب في ملف واحد يحمّله التطبيق بطلب واحد.
 
-الملف: {"v": 1, "updated": "...", "players": {"<ESPN id>": [صورة, جنسية, مركز, مركز ESPN, يوم الفحص]}}
+ترتيب المصادر لكل لاعب:
+  ١) صورة ESPN برقم اللاعب (مفرّغة الخلفية، قليلة في كرة القدم)
+  ٢) صفحته في ويكيبيديا بالاسم، خمسون لاعباً في الطلب الواحد
+  ٣) البحث في ويكيبيديا عمّن بقي، طلب في الثانية
+  ٤) TheSportsDB لمن بقي بعد ذلك، بتمهّل شديد: يقبل نحو اثني عشر طلباً ثم
+     يوقف دقيقتين، فنسأله طلباً كل ١٢ ثانية ونحترم ما يطلبه من انتظار
+ويكيبيديا تُقبل صفحتها بشرط أن يكون وصفها «لاعب كرة» وألا تذكر جنسية غير
+جنسيته، فلا تظهر صورة شخص آخر بالاسم نفسه.
+
+الملف: {"v": 1, "updated": "...", "players": {"<ESPN id>": [صورة, جنسية, مركز, مركز ESPN, يوم الفحص, ("db")]}}
 الصورة: "" لا صورة، "e" صورة ESPN برقم اللاعب، "~..." صورة TheSportsDB بعد
-البادئة، وغير ذلك رابط كامل.
+البادئة، وغير ذلك رابط كامل. "db" في الآخر: ويكيبيديا فُحصت وTheSportsDB لم يُسأل بعد.
 
 الاستعمال: player_photos.py <الملف الحالي> <ملف الناتج>
-
-جهاز واحد، وطلب كل ٢٫٢ ثانية تحت حد المصدر. ما لا يتّسع له وقت الجولة
-يبقى للجولة التالية.
 """
 
+import concurrent.futures
 import datetime
 import json
 import os
@@ -38,14 +44,21 @@ UA = "KoraTime/1.0 (football app)"
 # الدوريات التي نملأ فرقها كاملة، بعد فرق مباريات الأيام القريبة
 LEAGUES = ["ksa.1", "eng.1", "esp.1", "ita.1", "ger.1", "fra.1",
            "uefa.champions", "por.1", "ned.1", "tur.1", "eng.2", "usa.1"]
+# من مباريات الأيام القريبة نترك فرق السيدات والناشئين
+SKIP_SLUGS = re.compile(r"\.w\.|women|\.u\d\d|_u\d\d|youth")
 WINDOW = range(-2, 4)          # من أول أمس إلى بعد ثلاثة أيام
 RECHECK_DAYS = 14              # من لم نجد صورته نعيد البحث عنه بعد أسبوعين
+CHUNK = 200                    # لاعبون يُنهَون معاً قبل الانتقال لمن بعدهم
 BUDGET = float(os.environ.get("BUDGET_MINUTES", "45")) * 60
 START = time.time()
 
 
 def log(*args):
     print(*args, flush=True)
+
+
+def elapsed():
+    return time.time() - START
 
 
 def fetch(url, method="GET", timeout=20):
@@ -84,29 +97,31 @@ class Pacer:
         self.last = time.time()
 
 
-db_pacer = Pacer(2.2)     # نحو ٢٧ طلباً في الدقيقة، تحت حد الثلاثين
+db_pacer = Pacer(12.0)
 wiki_pacer = Pacer(1.0)
 
 
-def paced_fetch(url, pacer):
+class SourceDown(Exception):
+    """المصدر لم يُجب (حدّ طلبات أو انقطاع): لا نسجّل اللاعب «بلا صورة»."""
+
+
+def paced_fetch(url, pacer, name):
     """طلب بفاصل، وإذا ردّ «طلبات كثيرة» انتظر ما يطلبه وأعاد مرتين."""
     for _ in range(3):
         pacer.wait()
         status, headers, body = fetch(url)
+        if status == 200:
+            return body
         if status != 429:
-            return status, body
+            raise SourceDown(f"{name} {status}")
         try:
             pause = int((headers or {}).get("Retry-After", "30"))
         except ValueError:
             pause = 30
         pause = min(max(pause, 5), 150)
-        log(f"  ⏸ 429 — انتظار {pause} ثانية")
+        log(f"  ⏸ {name} 429 — انتظار {pause} ثانية")
         time.sleep(pause)
-    return 429, b""
-
-
-class SourceDown(Exception):
-    """المصدر لم يُجب (حدّ طلبات أو انقطاع): لا نسجّل اللاعب «بلا صورة»."""
+    raise SourceDown(f"{name} 429")
 
 
 def tokens(text):
@@ -116,28 +131,118 @@ def tokens(text):
     return {part for part in re.split(r"[^a-z0-9]+", folded) if part}
 
 
-# ————— المصادر —————
+# ————— ESPN —————
 
 def espn_headshot(athlete_id):
     status, headers, _ = fetch(ESPN_HEADSHOT.format(athlete_id), method="HEAD")
     return status == 200 and (headers.get("Content-Type") or "").startswith("image")
 
 
-def sportsdb(name, team):
+# ————— ويكيبيديا —————
+
+# الجنسية كما تكتبها ESPN ← الصفة كما تكتبها أوصاف ويكيبيديا
+DEMONYMS = {
+    "saudi arabia": "saudi", "england": "english", "scotland": "scottish", "wales": "welsh",
+    "northern ireland": "northern irish", "republic of ireland": "irish", "ireland": "irish",
+    "spain": "spanish", "france": "french", "germany": "german", "italy": "italian",
+    "portugal": "portuguese", "brazil": "brazilian", "argentina": "argentin",
+    "netherlands": "dutch", "belgium": "belgian", "morocco": "moroccan", "egypt": "egyptian",
+    "algeria": "algerian", "tunisia": "tunisian", "senegal": "senegalese", "nigeria": "nigerian",
+    "ghana": "ghanaian", "ivory coast": "ivorian", "cameroon": "cameroonian", "mali": "malian",
+    "united states": "american", "usa": "american", "mexico": "mexican", "colombia": "colombian",
+    "uruguay": "uruguayan", "chile": "chilean", "croatia": "croatian", "serbia": "serbian",
+    "poland": "polish", "denmark": "danish", "sweden": "swedish", "norway": "norwegian",
+    "switzerland": "swiss", "austria": "austrian", "turkey": "turkish", "greece": "greek",
+    "japan": "japanese", "south korea": "south korean", "australia": "australian",
+    "canada": "canadian", "jordan": "jordanian", "iraq": "iraqi", "qatar": "qatari",
+    "united arab emirates": "emirati", "kuwait": "kuwaiti", "bahrain": "bahraini",
+    "oman": "omani", "syria": "syrian", "lebanon": "lebanese", "palestine": "palestinian",
+    "iran": "iranian", "ukraine": "ukrainian", "czech republic": "czech", "hungary": "hungarian",
+    "romania": "romanian", "ecuador": "ecuadorian", "paraguay": "paraguayan", "peru": "peruvian",
+    "venezuela": "venezuelan", "jamaica": "jamaican", "georgia": "georgian", "slovakia": "slovak",
+    "slovenia": "slovenian", "albania": "albanian", "kosovo": "kosovar", "bosnia-herzegovina": "bosnian",
+    "dr congo": "congolese", "guinea": "guinean", "burkina faso": "burkinab", "gabon": "gabonese",
+    "south africa": "south african", "new zealand": "new zealand", "finland": "finnish",
+    "iceland": "icelandic", "north macedonia": "macedonian", "montenegro": "montenegrin",
+}
+FOOTBALL_WORDS = ("footballer", "soccer", "football player", "association football")
+
+
+def plausible(description, nationality):
+    """وصف صفحة لاعب كرة، ولا يذكر جنسية غير جنسيته."""
+    text = (description or "").lower()
+    if not any(word in text for word in FOOTBALL_WORDS):
+        return False
+    ours = DEMONYMS.get((nationality or "").strip().lower())
+    if ours is None or ours in text:
+        return True
+    return not any(demonym in text for demonym in set(DEMONYMS.values()))
+
+
+def wiki_titles(athletes):
+    """صفحات لاعبين بأسمائهم مباشرة، خمسون في الطلب: {id: رابط الصورة}."""
+    names = [a["name"] for a in athletes]
+    query = urllib.parse.urlencode({
+        "action": "query", "format": "json", "redirects": 1,
+        "prop": "pageimages|description|pageprops", "piprop": "thumbnail",
+        "pithumbsize": 256, "ppprop": "disambiguation", "titles": "|".join(names),
+    })
+    try:
+        data = json.loads(paced_fetch(WIKI + query, wiki_pacer, "Wikipedia"))
+    except ValueError:
+        raise SourceDown("Wikipedia: ردّ غير مفهوم")
+    found = data.get("query") or {}
+    renamed = {item["from"]: item["to"] for item in found.get("normalized", [])}
+    redirected = {item["from"]: item["to"] for item in found.get("redirects", [])}
+    pages = {page.get("title"): page for page in (found.get("pages") or {}).values()}
+    result = {}
+    for athlete in athletes:
+        title = renamed.get(athlete["name"], athlete["name"])
+        title = redirected.get(title, title)
+        page = pages.get(title)
+        if not page or "missing" in page or "pageprops" in page:
+            continue
+        source = (page.get("thumbnail") or {}).get("source")
+        if source and plausible(page.get("description"), athlete["nat"]):
+            result[athlete["id"]] = source
+    return result
+
+
+def wiki_search(athlete):
+    """أول نتيجة بحث «الاسم footballer» إن كان اسمه كله في عنوانها."""
+    want = tokens(athlete["name"])
+    if not want:
+        return ""
+    query = urllib.parse.urlencode({
+        "action": "query", "format": "json", "generator": "search",
+        "gsrsearch": f"{athlete['name']} footballer", "gsrlimit": 1, "gsrnamespace": 0,
+        "prop": "pageimages|description", "piprop": "thumbnail", "pithumbsize": 256,
+    })
+    try:
+        data = json.loads(paced_fetch(WIKI + query, wiki_pacer, "Wikipedia"))
+    except ValueError:
+        raise SourceDown("Wikipedia: ردّ غير مفهوم")
+    page = next(iter(((data.get("query") or {}).get("pages") or {}).values()), {})
+    if not want <= tokens(page.get("title")) or not plausible(page.get("description"), athlete["nat"]):
+        return ""
+    return ((page.get("thumbnail") or {}).get("source") or "").strip()
+
+
+# ————— TheSportsDB —————
+
+def sportsdb(athlete):
     """(صورة، مركز) أو None. الاسم نفسه أولاً، وإلا اسم فيه كل أجزائه، وإلا
     لاعب الفريق نفسه يشترك معه في جزء من الاسم (مثل «Gabriel» لـ«Gabriel Magalhães»)."""
-    want = tokens(name)
+    want = tokens(athlete["name"])
     if not want:
         return None
-    status, body = paced_fetch(DB_SEARCH + urllib.parse.quote(name), db_pacer)
-    if status != 200:
-        raise SourceDown(f"TheSportsDB {status}")
+    body = paced_fetch(DB_SEARCH + urllib.parse.quote(athlete["name"]), db_pacer, "TheSportsDB")
     try:
         players = (json.loads(body) or {}).get("player") or []
     except ValueError:
         raise SourceDown("TheSportsDB: ردّ غير مفهوم")
     players = [p for p in players if (p.get("strSport") or "").lower() == "soccer"]
-    team_tokens = tokens(team)
+    team_tokens = tokens(athlete["team"])
 
     def same_team(player):
         theirs = tokens(player.get("strTeam"))
@@ -150,36 +255,16 @@ def sportsdb(name, team):
     found = found or next((p for p in players if same_team(p) and tokens(p.get("strPlayer")) & want), None)
     if not found:
         return None
-    photo = found.get("strCutout") or found.get("strRender") or found.get("strThumb") or ""
-    return photo.strip(), (found.get("strPosition") or "").strip()
-
-
-def wikipedia(name):
-    want = tokens(name)
-    if not want:
-        return ""
-    query = urllib.parse.urlencode({
-        "action": "query", "format": "json", "generator": "search",
-        "gsrsearch": f"{name} footballer", "gsrlimit": 1, "gsrnamespace": 0,
-        "prop": "pageimages", "piprop": "thumbnail", "pithumbsize": 256,
-    })
-    status, body = paced_fetch(WIKI + query, wiki_pacer)
-    if status != 200:
-        raise SourceDown(f"Wikipedia {status}")
-    try:
-        pages = ((json.loads(body).get("query") or {}).get("pages") or {})
-    except ValueError:
-        return ""
-    page = next(iter(pages.values()), {})
-    if not want <= tokens(page.get("title")):
-        return ""
-    return ((page.get("thumbnail") or {}).get("source") or "").strip()
+    photo = (found.get("strCutout") or found.get("strRender") or found.get("strThumb") or "").strip()
+    if photo.startswith(DB_PREFIX):
+        photo = "~" + photo[len(DB_PREFIX):]
+    return photo, (found.get("strPosition") or "").strip()
 
 
 # ————— من نبحث عنه —————
 
 def window_teams():
-    """فرق مباريات الأيام القريبة، والدوريات الكبرى أولاً."""
+    """فرق مباريات الأيام القريبة."""
     today = datetime.datetime.now(datetime.timezone.utc).date()
     teams = []
     for offset in WINDOW:
@@ -207,7 +292,7 @@ def league_teams(slug):
     return [(slug, t["team"]["id"], t["team"].get("displayName", "")) for t in items if t.get("team", {}).get("id")]
 
 
-def roster(slug, team_id):
+def roster(slug, team_id, team_name):
     data = fetch_json(f"{ESPN}/{slug}/teams/{team_id}/roster") or {}
     athletes = []
     for athlete in data.get("athletes", []):
@@ -218,18 +303,12 @@ def roster(slug, team_id):
             "name": athlete["displayName"],
             "nat": (athlete.get("citizenship") or "").strip(),
             "pos": ((athlete.get("position") or {}).get("name") or "").strip(),
+            "team": team_name,
         })
     return athletes
 
 
 # ————— التشغيل —————
-
-def load(path):
-    try:
-        return (json.load(open(path)) or {}).get("players") or {}
-    except (OSError, ValueError, AttributeError):
-        return {}
-
 
 def collect(base, out):
     players = load(base)
@@ -240,10 +319,10 @@ def collect(base, out):
     recheck = (today - datetime.timedelta(days=RECHECK_DAYS)).strftime("%Y%m%d")
 
     # الترتيب: فرق الدوريات الكبرى في مباريات الأيام القريبة، ثم كل فرق
-    # الدوريات الكبرى، ثم بقية فرق الأيام القريبة
+    # الدوريات الكبرى، ثم بقية فرق الأيام القريبة (بلا السيدات والناشئين)
     near = window_teams()
     big = [t for t in near if t[0] in LEAGUES]
-    other = [t for t in near if t[0] not in LEAGUES]
+    other = [t for t in near if t[0] not in LEAGUES and not SKIP_SLUGS.search(t[0])]
     teams, seen_teams = [], set()
     for entry in big + [t for slug in LEAGUES for t in league_teams(slug)] + other:
         if entry[1] not in seen_teams:
@@ -251,12 +330,14 @@ def collect(base, out):
             teams.append(entry)
     log(f"فرق للفحص: {len(teams)}")
 
-    pending, seen_players = [], set()
+    fresh, db_queue, seen_players = [], [], set()
+    incomplete = False
     for slug, team_id, team_name in teams:
-        if time.time() - START > BUDGET / 3:
+        if elapsed() > BUDGET / 4:
             log("وقت جمع القوائم انتهى، نكمل بمن جُمع")
+            incomplete = True
             break
-        for athlete in roster(slug, team_id):
+        for athlete in roster(slug, team_id, team_name):
             if athlete["id"] in seen_players:
                 continue
             seen_players.add(athlete["id"])
@@ -265,52 +346,91 @@ def collect(base, out):
                 # الجنسية والمركز من ESPN تتحدّث بلا طلب إضافي
                 old[1] = athlete["nat"] or old[1]
                 old[3] = athlete["pos"] or old[3]
-                if old[0] or old[4] >= recheck:
+                if old[0]:
                     continue
-            athlete["team"] = team_name
-            pending.append(athlete)
-    # قوائم لم تكتمل تعني جولة ناقصة ولو فُحص كل من جُمع
-    incomplete = time.time() - START > BUDGET / 3
-    log(f"لاعبون بلا صورة بعد: {len(pending)}")
+                if len(old) > 5 and old[5] == "db":
+                    db_queue.append(athlete)
+                    continue
+                if old[4] >= recheck:
+                    continue
+            fresh.append(athlete)
+    log(f"جدد: {len(fresh)} | ينتظرون TheSportsDB: {len(db_queue)}")
 
-    found = done = 0
-    left = len(pending) + (1 if incomplete else 0)
-    for athlete in pending:
-        if time.time() - START > BUDGET:
-            log("انتهى وقت هذه الجولة، والبقية في الجولة القادمة")
+    # ١–٣) ESPN ثم ويكيبيديا، دفعة بعد دفعة بالأولوية، حتى ثلاثة أرباع الوقت
+    done = found = 0
+    for start in range(0, len(fresh), CHUNK):
+        if elapsed() > BUDGET * 0.75:
+            log("انتهى وقت ويكيبيديا لهذه الجولة")
             break
-        photo, position = "", ""
+        chunk = fresh[start:start + CHUNK]
+        with concurrent.futures.ThreadPoolExecutor(4) as pool:
+            espn = dict(zip([a["id"] for a in chunk], pool.map(lambda a: espn_headshot(a["id"]), chunk)))
+        photos = {a["id"]: "e" for a in chunk if espn[a["id"]]}
         try:
-            if espn_headshot(athlete["id"]):
-                photo = "e"
-            db = sportsdb(athlete["name"], athlete["team"])
-            if db:
-                position = db[1]
-                if not photo and db[0]:
-                    photo = "~" + db[0][len(DB_PREFIX):] if db[0].startswith(DB_PREFIX) else db[0]
-            if not photo:
-                photo = wikipedia(athlete["name"])
+            rest = [a for a in chunk if a["id"] not in photos]
+            for i in range(0, len(rest), 50):
+                photos.update(wiki_titles(rest[i:i + 50]))
+            for athlete in [a for a in chunk if a["id"] not in photos]:
+                if elapsed() > BUDGET * 0.75:
+                    raise SourceDown("انتهى الوقت")
+                photo = wiki_search(athlete)
+                if photo:
+                    photos[athlete["id"]] = photo
+                players[athlete["id"]] = [photo, athlete["nat"], "", athlete["pos"], stamp] + ([] if photo else ["db"])
+                if not photo:
+                    db_queue.append(athlete)
         except SourceDown as error:
-            # يبقى في «الباقي» فيُعاد في الجولة القادمة
+            log(f"  ✗ ويكيبيديا: {error} — البقية في الجولة القادمة")
+        for athlete in chunk:
+            if athlete["id"] in photos:
+                players[athlete["id"]] = [photos[athlete["id"]], athlete["nat"], "", athlete["pos"], stamp]
+        recorded = sum(1 for a in chunk if a["id"] in players)
+        done += recorded
+        found += sum(1 for a in chunk if a["id"] in photos)
+        log(f"  {done}/{len(fresh)} — بصورة {found}")
+        save(out, players)
+        if recorded < len(chunk):
+            break
+
+    # ٤) TheSportsDB لمن لم نجد صورته، بتمهّل، في بقية الوقت
+    asked = upgraded = 0
+    for athlete in db_queue:
+        if elapsed() > BUDGET:
+            break
+        entry = players.get(athlete["id"])
+        if not entry or entry[0] or len(entry) < 6:
+            continue
+        try:
+            result = sportsdb(athlete)
+        except SourceDown as error:
             log(f"  ✗ {athlete['name']}: {error}")
             continue
+        asked += 1
+        photo, position = result if result else ("", "")
         players[athlete["id"]] = [photo, athlete["nat"], position, athlete["pos"], stamp]
-        done += 1
-        left -= 1
-        found += 1 if photo else 0
-        if done % 25 == 0:
-            log(f"  {done}/{len(pending)} — بصورة {found}")
-            save(out, players)
+        upgraded += 1 if photo else 0
+    log(f"TheSportsDB: سُئل عن {asked}، ووجد صور {upgraded}")
+
     save(out, players)
-    # كم بقي: إن بقي شيء يعيد سير العمل تشغيل نفسه
+    # كم بقي من الجدد بلا فحص: إن بقي شيء يعيد سير العمل تشغيل نفسه
+    left = sum(1 for a in fresh if a["id"] not in players or players[a["id"]][4] != stamp)
+    left += 1 if incomplete else 0
     with open(out + ".left", "w") as file:
         file.write(str(left))
     with_photo = sum(1 for p in players.values() if p[0])
-    log(f"هذه الجولة: {done} لاعباً، وجدنا صور {found}. المجموع {len(players)}، منهم بصورة {with_photo}")
+    log(f"بقي من الجدد: {left}. المجموع {len(players)}، منهم بصورة {with_photo}")
+
+
+def load(path):
+    try:
+        return (json.load(open(path)) or {}).get("players") or {}
+    except (OSError, ValueError, AttributeError):
+        return {}
 
 
 def save(path, players):
-    data = {"v": 1, "updated": datetime.datetime.now(datetime.timezone.utc).strftime("%Y-%m-%dT%H:%MZ"), "players": players}
+    data = {"v": 1, "updated": datetime.datetime.now(datetime.timezone.utc).strftime("%Y-%m-%dT%H:%MZ"),
+            "players": players}
     with open(path + ".tmp", "w") as file:
         json.dump(data, file, ensure_ascii=False, separators=(",", ":"))
     os.replace(path + ".tmp", path)

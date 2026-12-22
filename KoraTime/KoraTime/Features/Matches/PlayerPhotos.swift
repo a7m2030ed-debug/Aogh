@@ -31,20 +31,25 @@ actor PlayerPhotos {
     func info(for player: LineupPlayer) async -> PlayerInfo {
         if let hit = cache[player.id] { return hit }
         // أولاً الملف المُعدّ مسبقاً: فيه لاعبو الدوريات الكبرى ومباريات الأيام القريبة
-        if let ready = await fromShared(player) {
-            cache[player.id] = ready
-            return ready
+        let ready = await fromShared(player)
+        if let ready, !ready.needsLookup {
+            cache[player.id] = ready.info
+            return ready.info
         }
         if let hit = cache[player.id] { return hit }
         if let task = running[player.id] { return await task.value }
-        let task = Task { await self.resolve(player) }
+        // في الملف بلا صورة وTheSportsDB لم يُسأل عنه بعد: نسأله وحده، والعلم
+        // والمركز من الملف
+        let base = ready?.info
+        let task = Task { await self.resolve(player, base: base) }
         running[player.id] = task
         let result = await task.value
         running[player.id] = nil
         return result
     }
 
-    private func fromShared(_ player: LineupPlayer) async -> PlayerInfo? {
+    /// ما في الملف عن اللاعب، ومعه «يحتاج سؤال TheSportsDB من الجهاز؟».
+    private func fromShared(_ player: LineupPlayer) async -> (info: PlayerInfo, needsLookup: Bool)? {
         guard let entry = await sharedPlayers()?[player.id] else { return nil }
         func at(_ index: Int) -> String {
             index < entry.count ? entry[index].trimmingCharacters(in: .whitespaces) : ""
@@ -62,11 +67,12 @@ actor PlayerPhotos {
         }
         let detailed = at(2).isEmpty ? nil : Self.positionLabel(at(2))
         let general = at(3).isEmpty ? nil : Self.positionLabel(at(3))
-        return PlayerInfo(
+        let info = PlayerInfo(
             photo: photo,
             flag: at(1).isEmpty ? nil : Self.flag(at(1)),
             position: detailed ?? Self.positionFromESPN(player.position) ?? general
         )
+        return (info, raw.isEmpty && at(5) == "db")
     }
 
     /// الملف المنشور: من الجهاز إن كان عمره أقل من ١٢ ساعة، وإلا من الشبكة.
@@ -123,22 +129,24 @@ actor PlayerPhotos {
         }
     }
 
-    private func resolve(_ player: LineupPlayer) async -> PlayerInfo {
+    /// `base` ما في الملف عن لاعب فُحص فيه ESPN وويكيبيديا: يبقى TheSportsDB وحده.
+    private func resolve(_ player: LineupPlayer, base: PlayerInfo?) async -> PlayerInfo {
         await acquire()
-        let numeric = !player.id.isEmpty && player.id.allSatisfy(\.isNumber)
+        let numeric = base == nil && !player.id.isEmpty && player.id.allSatisfy(\.isNumber)
         let espn = numeric ? URL(string: "\(Self.espnHeadshot)\(player.id).png") : nil
         async let hasEspn = Self.exists(espn)
         async let found = Self.sportsDB(name: player.name)
         let (espnOK, db) = await (hasEspn, found)
         // ثالثاً صورة صفحته في ويكيبيديا، وفيها كثير من لاعبي الدوريات العربية
         var photo = espnOK ? espn : db?.photo
-        if photo == nil { photo = await Self.wikipedia(name: player.name) }
+        if photo == nil, base == nil { photo = await Self.wikipedia(name: player.name) }
         release()
 
         let info = PlayerInfo(
             photo: photo,
-            flag: db?.nationality.flatMap(Self.flag),
-            position: db?.position.flatMap(Self.positionLabel) ?? Self.positionFromESPN(player.position)
+            flag: db?.nationality.flatMap(Self.flag) ?? base?.flag,
+            position: db?.position.flatMap(Self.positionLabel) ?? base?.position
+                ?? Self.positionFromESPN(player.position)
         )
         // خطأ شبكة عابر لا يُحفظ، ليُعاد السؤال في المرة القادمة
         if info.photo != nil || db != nil { cache[player.id] = info }
