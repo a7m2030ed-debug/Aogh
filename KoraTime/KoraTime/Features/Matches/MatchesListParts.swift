@@ -1,7 +1,7 @@
 import SwiftUI
 
 // MARK: - أجزاء جدول المباريات
-// كل بطولة في بطاقة واحدة، وأبرز مباراة في الأعلى، و«مبارياتي / كل المباريات».
+// «نتائجي | جميع النتائج»، وكل بطولة في بطاقة رمادية، وأبرز مباراة في الأعلى.
 // نسخة مطابقة لـ MatchesScreen.kt في أندرويد.
 
 /// «مباراة واحدة» و«مباراتان» و«٧ مباريات» و«١٥ مباراة».
@@ -14,225 +14,388 @@ func matchesCountText(_ count: Int) -> String {
     }
 }
 
-/// «مبارياتي» (البطولات المختارة والفرق المفضّلة) أو كل مباريات اليوم.
-struct MineToggle: View {
+/// «اليوم» و«أمس» و«غداً»، وغيرها «السبت 26 ديسمبر».
+func matchDayTitle(_ day: Date) -> String {
+    let today = KTDate.startOfDay(Date())
+    let near = (-1...1).contains { KTDate.isSameDay(day, KTDate.adding(days: $0, to: today)) }
+    return near ? KTDate.dayLabel(day) : KTDate.weekdayAndDate.string(from: day)
+}
+
+/// «نتائجي | جميع النتائج» بخط أزرق تحت المختار.
+struct ScoresTabs: View {
     @Binding var showAll: Bool
 
     var body: some View {
-        HStack(spacing: 4) {
-            segment(title: L.s("matches_mine"), all: false)
-            segment(title: L.s("matches_all"), all: true)
+        VStack(spacing: 0) {
+            HStack(spacing: 0) {
+                tab(title: L.s("matches_mine"), all: false)
+                tab(title: L.s("matches_all"), all: true)
+            }
+            Rectangle().fill(MS.hairline).frame(height: 1)
         }
-        .padding(4)
-        .background(RoundedRectangle(cornerRadius: 14, style: .continuous).fill(KT.card))
-        .padding(.horizontal, 16)
-        .padding(.vertical, 6)
     }
 
-    private func segment(title: String, all: Bool) -> some View {
-        let selected = all == showAll
+    private func tab(title: String, all: Bool) -> some View {
+        let on = all == showAll
         return Button {
-            withAnimation(.snappy) { showAll = all }
+            showAll = all
         } label: {
-            Text(title)
-                .font(.system(size: 13, weight: selected ? .bold : .medium))
-                .foregroundStyle(selected ? KT.accent : KT.textSecondary)
-                .frame(maxWidth: .infinity)
-                .padding(.vertical, 9)
-                .background(
-                    RoundedRectangle(cornerRadius: 10, style: .continuous)
-                        .fill(selected ? KT.accent.opacity(0.16) : Color.clear)
-                )
-                .contentShape(Rectangle())
+            VStack(spacing: 0) {
+                Text(title)
+                    .font(.system(size: 15, weight: on ? .bold : .medium))
+                    .foregroundStyle(on ? MS.text : MS.textSecondary)
+                    .padding(.vertical, 11)
+                Rectangle()
+                    .fill(on ? MS.accent : Color.clear)
+                    .frame(height: 3)
+            }
+            .frame(maxWidth: .infinity)
+            .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
     }
 }
 
-/// بطاقة بطولة: رأس بشعارها واسمها وعدد مبارياتها، ثم مبارياتها صفوفاً.
+/// أزرار الشريط العلوي لتبويب المباريات: البحث و«مباشر» والتقويم برقم اليوم.
+struct MatchesTopActions: View {
+    @Environment(MatchesStore.self) private var store
+
+    var body: some View {
+        HStack(spacing: 14) {
+            Button {
+                store.searchOpen.toggle()
+                // البحث في كل مباريات اليوم المختار
+                if store.searchOpen { store.showAllLeagues = true } else { store.query = "" }
+            } label: {
+                Image(systemName: store.searchOpen ? "xmark" : "magnifyingglass")
+                    .font(.system(size: 17, weight: .semibold))
+                    .foregroundStyle(MS.textSecondary)
+            }
+            .accessibilityLabel(L.s("search_hint_matches"))
+
+            Button {
+                store.liveOnly.toggle()
+            } label: {
+                Text(L.s("live_pill"))
+                    .font(.system(size: 12, weight: .bold))
+                    .foregroundStyle(store.liveOnly ? Color.white : MS.textSecondary)
+                    .padding(.horizontal, 12)
+                    .padding(.vertical, 5)
+                    .background(Capsule().fill(store.liveOnly ? MS.live : MS.cardHigh))
+            }
+            .buttonStyle(.plain)
+
+            Button {
+                store.calendarOpen = true
+            } label: {
+                CalendarIcon(day: store.showAllLeagues ? store.selectedDay : Date())
+            }
+            .buttonStyle(.plain)
+            .accessibilityLabel(L.s("pick_date"))
+        }
+    }
+}
+
+/// أيقونة تقويم برقم اليوم داخلها.
+struct CalendarIcon: View {
+    let day: Date
+
+    var body: some View {
+        VStack(spacing: 0) {
+            Rectangle().fill(MS.textSecondary).frame(height: 4)
+            Text(KTDate.dayNumber.string(from: day))
+                .font(.system(size: 10, weight: .bold))
+                .foregroundStyle(MS.text)
+                .frame(maxHeight: .infinity)
+        }
+        .frame(width: 22, height: 22)
+        .clipShape(RoundedRectangle(cornerRadius: 4))
+        .overlay(RoundedRectangle(cornerRadius: 4).stroke(MS.textSecondary, lineWidth: 1.6))
+        .frame(width: 36, height: 36)
+        .contentShape(Rectangle())
+    }
+}
+
+/// الشريط الثابت أعلى كل يوم: «اليوم (مباراة واحدة)».
+struct DayBar: View {
+    let day: Date
+    let count: Int
+
+    var body: some View {
+        HStack(spacing: 0) {
+            Text(matchDayTitle(day))
+                .font(.system(size: 13, weight: .bold))
+                .foregroundStyle(MS.text)
+            if count > 0 {
+                Text(" (\(matchesCountText(count)))")
+                    .font(.system(size: 13))
+                    .foregroundStyle(MS.textSecondary)
+            }
+        }
+        .frame(maxWidth: .infinity)
+        .padding(.vertical, 7)
+        .background(MS.bar)
+    }
+}
+
+/// عنوان اليوم في وسط القائمة: «— اليوم —» وتحته عدد مبارياته.
+struct DayHeading: View {
+    let day: Date
+    let count: Int
+
+    var body: some View {
+        VStack(spacing: 2) {
+            Text("—  \(matchDayTitle(day))  —")
+                .font(.system(size: 17, weight: .medium))
+                .foregroundStyle(MS.text)
+            if count > 0 {
+                Text(matchesCountText(count))
+                    .font(.system(size: 13))
+                    .foregroundStyle(MS.textSecondary)
+            }
+        }
+        .frame(maxWidth: .infinity)
+        .padding(.top, 18)
+        .padding(.bottom, 12)
+    }
+}
+
+/// بطاقة بطولة: رأس بشعارها واسمها، ثم صفوف مبارياتها.
 struct LeagueCard: View {
     let section: MatchSection
     let arabicNames: Bool
 
     var body: some View {
         VStack(spacing: 0) {
-            HStack(spacing: 8) {
-                TeamBadge(name: section.title, url: section.badge, size: 22)
+            HStack(spacing: 10) {
+                TeamBadge(name: section.title, url: section.badge, size: 24)
                 Text(section.title)
-                    .font(.system(size: 14, weight: .bold))
-                    .foregroundStyle(KT.text)
+                    .font(.system(size: 15, weight: .bold))
+                    .foregroundStyle(MS.text)
                     .lineLimit(1)
                     .frame(maxWidth: .infinity, alignment: .leading)
                 if section.liveCount > 0 {
                     Text(L.s("section_live_count", section.liveCount))
                         .font(.system(size: 11))
-                        .foregroundStyle(KT.live)
+                        .foregroundStyle(MS.live)
                 }
-                Text("\(section.matches.count)")
-                    .font(.system(size: 11, weight: .bold))
-                    .foregroundStyle(KT.textFaint)
-                    .padding(.horizontal, 8)
-                    .padding(.vertical, 2)
-                    .background(Capsule().fill(KT.card))
             }
             .padding(.horizontal, 12)
-            .padding(.vertical, 10)
-            .background(KT.cardHigh)
+            .padding(.vertical, 11)
 
-            ForEach(Array(section.matches.enumerated()), id: \.element.id) { index, match in
-                if index > 0 {
-                    Rectangle().fill(KT.hairline).frame(height: 1).padding(.horizontal, 12)
-                }
+            ForEach(section.matches) { match in
+                Rectangle().fill(MS.hairline).frame(height: 1)
                 NavigationLink(value: match) {
                     MatchLine(match: match, arabicNames: arabicNames)
                 }
                 .buttonStyle(.plain)
             }
         }
-        .background(KT.card)
-        .clipShape(RoundedRectangle(cornerRadius: 16, style: .continuous))
+        .background(MS.card)
+        .clipShape(RoundedRectangle(cornerRadius: 12, style: .continuous))
+        .padding(.horizontal, 10)
     }
 }
 
-/// صف مباراة داخل بطاقة البطولة: المضيف يميناً والضيف يساراً بحكم RTL.
+/// صف مباراة: اسم المضيف وشعاره يميناً، والموعد أو النتيجة وسطاً، والضيف يساراً.
 struct MatchLine: View {
     let match: Match
     let arabicNames: Bool
 
     var body: some View {
-        HStack(spacing: 6) {
-            team(name: match.homeTitle(arabic: arabicNames), rawName: match.homeName, badge: match.homeBadge, isHome: true)
-            VStack(spacing: 2) {
-                if match.hasScore, match.status != .scheduled {
-                    Text("\(match.homeScore ?? 0) − \(match.awayScore ?? 0)")
-                        .font(.system(size: 16, weight: .heavy))
-                        .foregroundStyle(match.isLive ? KT.accent : KT.text)
-                        .monospacedDigit()
-                        .environment(\.layoutDirection, .leftToRight)
-                } else {
-                    Text(match.kickoff.map { KTDate.time($0) } ?? "—")
-                        .font(.system(size: 15, weight: .bold))
-                        .foregroundStyle(KT.text)
-                        .monospacedDigit()
-                }
-                if match.isLive {
-                    LiveBadge(text: match.progress ?? L.s("status_live"), compact: true)
-                } else if match.status != .scheduled {
-                    Text(match.centerCaption)
-                        .font(.system(size: 10, weight: .medium))
-                        .foregroundStyle(match.status == .finished ? KT.textFaint : KT.gold)
-                        .lineLimit(1)
-                }
-            }
-            .frame(width: 70)
-            team(name: match.awayTitle(arabic: arabicNames), rawName: match.awayName, badge: match.awayBadge, isHome: false)
+        HStack(spacing: 0) {
+            MatchSide(name: match.homeTitle(arabic: arabicNames), rawName: match.homeName, badge: match.homeBadge, isHome: true)
+            MatchCenter(match: match, big: false)
+                .frame(width: 92)
+            MatchSide(name: match.awayTitle(arabic: arabicNames), rawName: match.awayName, badge: match.awayBadge, isHome: false)
         }
-        .padding(.horizontal, 10)
-        .padding(.vertical, 10)
+        .padding(.horizontal, 12)
+        .padding(.vertical, 14)
         .contentShape(Rectangle())
     }
+}
 
-    private func team(name: String, rawName: String, badge: URL?, isHome: Bool) -> some View {
-        HStack(spacing: 6) {
+struct MatchSide: View {
+    let name: String
+    let rawName: String
+    let badge: URL?
+    let isHome: Bool
+
+    var body: some View {
+        HStack(spacing: 8) {
             if isHome {
-                teamName(name, alignment: .leading)
-                TeamBadge(name: rawName, url: badge, size: 26)
+                label(.leading)
+                TeamBadge(name: rawName, url: badge, size: 28)
             } else {
-                TeamBadge(name: rawName, url: badge, size: 26)
-                teamName(name, alignment: .trailing)
+                TeamBadge(name: rawName, url: badge, size: 28)
+                label(.trailing)
             }
         }
         .frame(maxWidth: .infinity, alignment: isHome ? .leading : .trailing)
     }
 
-    private func teamName(_ name: String, alignment: TextAlignment) -> some View {
+    private func label(_ alignment: TextAlignment) -> some View {
         Text(name)
-            .font(.system(size: 13, weight: .semibold))
-            .foregroundStyle(KT.text)
+            .font(.system(size: 14, weight: .medium))
+            .foregroundStyle(MS.text)
             .lineLimit(2)
             .minimumScaleFactor(0.8)
             .multilineTextAlignment(alignment)
     }
 }
 
-/// أبرز مباراة في اليوم، أكبر من بقية الصفوف وفيها العدّ التنازلي.
+/// وسط الصف: الموعد قبل البداية، والنتيجة مع الدقيقة أو «انتهت» بعدها.
+struct MatchCenter: View {
+    let match: Match
+    let big: Bool
+
+    var body: some View {
+        VStack(spacing: 2) {
+            if match.hasScore, match.status != .scheduled {
+                if !match.isLive {
+                    Text(match.centerCaption)
+                        .font(.system(size: 11))
+                        .foregroundStyle(MS.textSecondary)
+                        .lineLimit(1)
+                }
+                // المضيف يمين: نتيجته على اليمين أيضاً
+                HStack(spacing: 6) {
+                    Text("\(match.homeScore ?? 0)")
+                    Text("-")
+                    Text("\(match.awayScore ?? 0)")
+                }
+                .font(.system(size: big ? 22 : 18, weight: .bold))
+                .foregroundStyle(MS.text)
+                .monospacedDigit()
+                if match.isLive {
+                    Text(match.progress ?? L.s("status_live"))
+                        .font(.system(size: 11, weight: .bold))
+                        .foregroundStyle(MS.live)
+                        .lineLimit(1)
+                }
+            } else if match.status == .postponed || match.status == .canceled {
+                Text(match.centerCaption)
+                    .font(.system(size: 13, weight: .bold))
+                    .foregroundStyle(MS.gold)
+                    .lineLimit(1)
+            } else {
+                Text(match.kickoff.map { KTDate.time($0) } ?? "–")
+                    .font(.system(size: big ? 21 : 17, weight: .medium))
+                    .foregroundStyle(MS.text)
+                    .monospacedDigit()
+            }
+        }
+    }
+}
+
+/// أبرز مباراة: بطاقة برأس «أبرز المباريات» واسم البطولة، والعدّ التنازلي قبل البداية.
 struct FeaturedMatchCard: View {
     let match: Match
     let arabicNames: Bool
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 10) {
-            HStack(spacing: 6) {
+        VStack(alignment: .leading, spacing: 0) {
+            HStack(spacing: 8) {
+                Text("★")
+                    .font(.system(size: 15))
+                    .foregroundStyle(MS.accent)
                 Text(L.s("matches_featured"))
-                    .font(.system(size: 12, weight: .bold))
-                    .foregroundStyle(KT.accent)
-                Text("· " + match.competitionTitle(arabic: arabicNames))
-                    .font(.system(size: 12))
-                    .foregroundStyle(KT.textSecondary)
-                    .lineLimit(1)
+                    .font(.system(size: 15, weight: .bold))
+                    .foregroundStyle(MS.text)
+                Spacer(minLength: 0)
             }
-            HStack(alignment: .center) {
-                team(name: match.homeTitle(arabic: arabicNames), rawName: match.homeName, badge: match.homeBadge)
-                VStack(spacing: 4) {
-                    if match.hasScore, match.status != .scheduled {
-                        Text("\(match.homeScore ?? 0) − \(match.awayScore ?? 0)")
-                            .font(.system(size: 26, weight: .heavy))
-                            .foregroundStyle(match.isLive ? KT.accent : KT.text)
-                            .monospacedDigit()
-                            .environment(\.layoutDirection, .leftToRight)
-                    } else {
-                        Text(match.kickoff.map { KTDate.time($0) } ?? "—")
-                            .font(.system(size: 22, weight: .bold))
-                            .foregroundStyle(KT.text)
-                            .monospacedDigit()
+            .padding(.horizontal, 12)
+            .padding(.vertical, 11)
+            Rectangle().fill(MS.hairline).frame(height: 1)
+            Text(match.competitionTitle(arabic: arabicNames))
+                .font(.system(size: 11))
+                .foregroundStyle(MS.textSecondary)
+                .lineLimit(1)
+                .padding(.horizontal, 12)
+                .padding(.top, 8)
+            HStack(spacing: 0) {
+                MatchSide(name: match.homeTitle(arabic: arabicNames), rawName: match.homeName, badge: match.homeBadge, isHome: true)
+                VStack(spacing: 2) {
+                    MatchCenter(match: match, big: true)
+                    if match.status == .scheduled, let kickoff = match.kickoff {
+                        TimelineView(.periodic(from: .now, by: 1)) { context in
+                            Text(Self.countdown(to: kickoff, now: context.date))
+                                .font(.system(size: 12, weight: .bold))
+                                .foregroundStyle(MS.accent)
+                                .monospacedDigit()
+                        }
                     }
-                    caption
                 }
-                .frame(width: 110)
-                team(name: match.awayTitle(arabic: arabicNames), rawName: match.awayName, badge: match.awayBadge)
+                .frame(width: 100)
+                MatchSide(name: match.awayTitle(arabic: arabicNames), rawName: match.awayName, badge: match.awayBadge, isHome: false)
             }
+            .padding(.horizontal, 12)
+            .padding(.top, 4)
+            .padding(.bottom, 14)
         }
-        .padding(14)
-        .background(RoundedRectangle(cornerRadius: 18, style: .continuous).fill(KT.card))
-        .overlay(
-            RoundedRectangle(cornerRadius: 18, style: .continuous)
-                .stroke((match.isLive ? KT.live : KT.accent).opacity(0.45), lineWidth: 1)
-        )
+        .background(MS.card)
+        .clipShape(RoundedRectangle(cornerRadius: 12, style: .continuous))
+        .padding(.horizontal, 10)
         .contentShape(Rectangle())
     }
 
-    @ViewBuilder
-    private var caption: some View {
-        if match.isLive {
-            LiveBadge(text: match.progress ?? L.s("status_live"), compact: true)
-        } else if match.status == .scheduled, let kickoff = match.kickoff {
-            TimelineView(.periodic(from: .now, by: 1)) { context in
-                let left = Int(kickoff.timeIntervalSince(context.date))
-                Text(left > 0 && left < 24 * 3600
-                     ? String(format: "%02d:%02d:%02d", left / 3600, (left % 3600) / 60, left % 60)
-                     : KTDate.dayLabel(kickoff))
-                    .font(.system(size: 12, weight: .bold))
-                    .foregroundStyle(KT.accent)
-                    .monospacedDigit()
+    /// خلال يوم من البداية «2:48:42»، وقبله لا شيء.
+    static func countdown(to kickoff: Date, now: Date) -> String {
+        let left = Int(kickoff.timeIntervalSince(now))
+        guard left > 0, left < 24 * 3600 else { return "" }
+        return String(format: "%d:%02d:%02d", left / 3600, (left % 3600) / 60, left % 60)
+    }
+}
+
+/// شريط الأيام في «جميع النتائج»: نص فقط، والمختار أزرق بخط تحته.
+struct DateStrip: View {
+    let days: [Date]
+    let selected: Date
+    let onSelect: (Date) -> Void
+
+    var body: some View {
+        ScrollViewReader { proxy in
+            ScrollView(.horizontal, showsIndicators: false) {
+                HStack(spacing: 0) {
+                    ForEach(days, id: \.timeIntervalSince1970) { day in
+                        cell(day).id(day.timeIntervalSince1970)
+                    }
+                }
+                .padding(.horizontal, 8)
             }
-        } else {
-            Text(match.centerCaption)
-                .font(.system(size: 11))
-                .foregroundStyle(KT.textFaint)
+            // عند الفتح نُظهر اليوم، وإذا اختير تاريخ من التقويم خارج الشريط نُظهره
+            .task(id: days.first) {
+                try? await Task.sleep(for: .milliseconds(300))
+                let target = days.first(where: { KTDate.isSameDay($0, selected) }) ?? KTDate.startOfDay(Date())
+                proxy.scrollTo(target.timeIntervalSince1970, anchor: .center)
+            }
         }
     }
 
-    private func team(name: String, rawName: String, badge: URL?) -> some View {
-        VStack(spacing: 6) {
-            TeamBadge(name: rawName, url: badge, size: 46)
-            Text(name)
-                .font(.system(size: 13, weight: .bold))
-                .foregroundStyle(KT.text)
-                .multilineTextAlignment(.center)
-                .lineLimit(2)
-                .minimumScaleFactor(0.8)
+    private func cell(_ day: Date) -> some View {
+        let on = KTDate.isSameDay(day, selected)
+        return Button {
+            onSelect(day)
+        } label: {
+            VStack(spacing: 2) {
+                Text(KTDate.shortDayLabel(day))
+                    .font(.system(size: 12, weight: on ? .bold : .medium))
+                    .foregroundStyle(on ? MS.accent : MS.textSecondary)
+                    .lineLimit(1)
+                Text("\(KTDate.dayNumber.string(from: day)) \(KTDate.shortMonth.string(from: day))")
+                    .font(.system(size: 11))
+                    .foregroundStyle(on ? MS.accent : MS.textFaint)
+                    .lineLimit(1)
+                Rectangle()
+                    .fill(on ? MS.accent : Color.clear)
+                    .frame(width: 40, height: 2.5)
+                    .padding(.top, 4)
+            }
+            .frame(width: 68)
+            .padding(.top, 8)
+            .contentShape(Rectangle())
         }
-        .frame(maxWidth: .infinity)
+        .buttonStyle(.plain)
     }
 }
 
@@ -255,25 +418,25 @@ struct CalendarSheet: View {
             VStack(spacing: 0) {
                 DatePicker(L.s("pick_date"), selection: $date, displayedComponents: .date)
                     .datePickerStyle(.graphical)
-                    .tint(KT.accent)
+                    .tint(MS.accent)
                     .padding(.horizontal, 16)
                     .environment(\.locale, KTDate.locale)
                 Spacer(minLength: 0)
             }
-                .navigationTitle(L.s("pick_date"))
-                .navigationBarTitleDisplayMode(.inline)
-                .toolbar {
-                    ToolbarItem(placement: .cancellationAction) {
-                        Button(L.s("cancel")) { dismiss() }
-                    }
-                    ToolbarItem(placement: .confirmationAction) {
-                        Button(L.s("choose")) {
-                            onPick(date)
-                            dismiss()
-                        }
-                        .bold()
-                    }
+            .navigationTitle(L.s("pick_date"))
+            .navigationBarTitleDisplayMode(.inline)
+            .toolbar {
+                ToolbarItem(placement: .cancellationAction) {
+                    Button(L.s("cancel")) { dismiss() }
                 }
+                ToolbarItem(placement: .confirmationAction) {
+                    Button(L.s("choose")) {
+                        onPick(date)
+                        dismiss()
+                    }
+                    .bold()
+                }
+            }
         }
         .presentationDetents([.medium, .large])
     }

@@ -102,8 +102,8 @@ struct TeamBadge: View {
                     .padding(2)
             }
         }
+        // الشعار كما هو بلا قصّ دائري، والدائرة للبديل النصي وحده
         .frame(width: size, height: size)
-        .clipShape(Circle())
     }
 }
 

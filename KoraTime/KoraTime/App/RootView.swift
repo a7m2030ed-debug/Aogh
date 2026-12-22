@@ -26,7 +26,7 @@ struct RootView: View {
                 )
             }
 
-            if !router.isFullscreen {
+            if !router.isFullscreen && !(scoresLook && router.matchOpen) {
                 topBar
             }
 
@@ -49,8 +49,9 @@ struct RootView: View {
             }
         }
         .animation(.snappy(duration: 0.25), value: updates.showsBanner)
-        .tint(KT.accent)
-        .background(KT.bg)
+        // تبويب المباريات بألوانه: خلفية سوداء وأزرق للتحديد
+        .tint(scoresLook ? MS.accent : KT.accent)
+        .background(scoresLook ? MS.bg : KT.bg)
         .sheet(isPresented: $router.showSettings) {
             SettingsView()
                 .overlay(alignment: .topTrailing) {
@@ -68,6 +69,8 @@ struct RootView: View {
         }
     }
 
+    private var scoresLook: Bool { router.tab == .matches && !router.isFullscreen }
+
     /// اسم التطبيق في البداية وترس الإعدادات في النهاية (اليسار بالعربية).
     private var topBar: some View {
         HStack {
@@ -75,6 +78,9 @@ struct RootView: View {
                 .font(.system(size: 17, weight: .heavy))
                 .foregroundStyle(KT.text)
             Spacer()
+            if scoresLook {
+                MatchesTopActions()
+            }
             Button {
                 router.showSettings = true
             } label: {
@@ -88,6 +94,6 @@ struct RootView: View {
         .padding(.leading, 16)
         .padding(.trailing, 4)
         .frame(height: 44)
-        .background(KT.bg)
+        .background(scoresLook ? MS.bg : KT.bg)
     }
 }

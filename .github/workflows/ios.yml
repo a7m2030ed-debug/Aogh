@@ -116,6 +116,15 @@ jobs:
             echo "التُقطت: $TAB"
           done
 
+          # «نتائجي» بفرق مفضّلة تجريبية في نطاق الوسائط، فلا تبقى بعد اللقطة
+          xcrun simctl terminate "$UDID" com.koratime.app >/dev/null 2>&1 || true
+          sleep 1
+          xcrun simctl launch "$UDID" com.koratime.app -KTStartTab matches -general.onboarded YES \
+            -general.favoriteTeams '("الهلال","النصر","ليفربول","أرسنال","مانشستر سيتي","ريال مدريد","برشلونة","إنتر ميلان","بايرن ميونخ")'
+          sleep 18
+          xcrun simctl io "$UDID" screenshot "screenshots/matches-mine.png"
+          echo "التُقطت: matches-mine"
+
           # ولقطة لشاشة أول تشغيل كما يراها المستخدم الجديد
           xcrun simctl terminate "$UDID" com.koratime.app >/dev/null 2>&1 || true
           sleep 1

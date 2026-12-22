@@ -59,6 +59,7 @@ enum KTDate {
     static var shortMonth: DateFormatter { make("MMM") }
     static var fullDay: DateFormatter { make("EEEE d MMMM yyyy") }
     static var dayAndMonth: DateFormatter { make("d MMMM") }
+    static var weekdayAndDate: DateFormatter { make("EEEE d MMMM") }
 
     /// يُبنى مرة لكل لغة: شاشة الأخبار تناديه لكل خبر، وإنشاؤه في كل نداء
     /// كلفة بلا مقابل.

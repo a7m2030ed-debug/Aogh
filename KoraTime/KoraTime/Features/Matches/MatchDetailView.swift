@@ -1,4 +1,3 @@
-import Combine
 import SwiftUI
 
 struct MatchDetailView: View {
@@ -17,114 +16,147 @@ struct MatchDetailView: View {
     @State private var reloadToken = 0
 
 
-    var body: some View {
-        ZStack {
-            KTBackground()
+    @Environment(\.dismiss) private var dismiss
 
-            ScrollView {
-                VStack(spacing: 16) {
-                    scoreboard
-                    if status == .scheduled, let kickoff = match.kickoff {
-                        // يتحدّث كل ثانية وحده، دون إعادة رسم الصفحة كلها
-                        TimelineView(.periodic(from: .now, by: 1)) { context in
-                            if let countdown = Self.countdownText(to: kickoff, now: context.date) {
-                                Text(countdown)
-                                    .font(.system(size: 13, weight: .bold))
-                                    .foregroundStyle(KT.accent)
-                                    .monospacedDigit()
-                                    .padding(.horizontal, 16)
-                                    .padding(.vertical, 8)
-                                    .background(Capsule().fill(KT.accent.opacity(0.14)))
-                            }
-                        }
-                    }
-                    actions
-                    // قسم «التفاصيل» فيه الموعد والملعب والبطولة، فلا نكرّرها تحته
+    var body: some View {
+        ScrollView {
+            VStack(spacing: 0) {
+                header
+                if MatchDetailLoader.espnID(match) != nil, let detail {
+                    MatchDetailTabs(selection: $section,
+                                    predicted: detail.home?.isPredicted == true || detail.away?.isPredicted == true)
+                }
+                VStack(spacing: 12) {
                     if MatchDetailLoader.espnID(match) != nil {
                         sections
                     } else {
-                        details
+                        MatchNotice(text: L.s("match_details_unavailable"))
                     }
                 }
-                .padding(.horizontal, 16)
-                .padding(.vertical, 12)
+                .padding(.horizontal, 10)
+                .padding(.top, 12)
+                .padding(.bottom, 24)
             }
         }
-        .navigationTitle(match.competitionTitle(arabic: settings.arabicNames))
-        .navigationBarTitleDisplayMode(.inline)
+        .background(MS.bg.ignoresSafeArea())
+        .toolbar(.hidden, for: .navigationBar)
         .task(id: reloadToken) { await keepLoading() }
     }
 
-    // MARK: - لوحة النتيجة
+    // MARK: - الرأس
 
-    private var scoreboard: some View {
-        VStack(spacing: 14) {
-            HStack(spacing: 8) {
-                if let badge = match.competitionBadge {
-                    RemoteImage(url: badge, contentMode: .fit) { EmptyView() }
-                        .frame(width: 20, height: 20)
+    /// رأس الصفحة بخلفية كحلية: البطولة في الأعلى، والفريقان بشعارين كبيرين، وفي
+    /// الوسط العدّ التنازلي أو النتيجة.
+    private var header: some View {
+        VStack(spacing: 0) {
+            HStack(spacing: 0) {
+                Button { dismiss() } label: {
+                    Image(systemName: "chevron.backward")
+                        .font(.system(size: 18, weight: .semibold))
+                        .foregroundStyle(MS.text)
+                        .frame(width: 48, height: 44)
+                        .contentShape(Rectangle())
                 }
+                .buttonStyle(.plain)
+                .accessibilityLabel(L.s("back"))
                 Text(match.competitionTitle(arabic: settings.arabicNames))
-                    .font(.system(size: 12, weight: .semibold))
-                    .foregroundStyle(KT.textSecondary)
-                if let round = match.round, !round.isEmpty {
-                    Text("• " + L.s("round_no", round))
-                        .font(.system(size: 12))
-                        .foregroundStyle(KT.textFaint)
-                }
+                    .font(.system(size: 14, weight: .bold))
+                    .foregroundStyle(MS.text)
+                    .lineLimit(1)
+                    .frame(maxWidth: .infinity)
+                Color.clear.frame(width: 48, height: 44)
             }
+            .padding(.horizontal, 4)
 
-            HStack(alignment: .top, spacing: 10) {
+            HStack(alignment: .center, spacing: 0) {
                 teamColumn(name: match.homeTitle(arabic: settings.arabicNames),
                            rawName: match.homeName,
                            badge: match.homeBadge)
-
-                VStack(spacing: 6) {
-                    if let home = homeScore, let away = awayScore, status != .scheduled {
-                        HStack(spacing: 8) {
-                            Text("\(home)")
-                            Text("−").foregroundStyle(KT.textFaint)
-                            Text("\(away)")
-                        }
-                        .font(.system(size: 34, weight: .heavy))
-                        .foregroundStyle(status == .live ? KT.accent : KT.text)
-                        .monospacedDigit()
-                    } else if let kickoff = match.kickoff {
-                        Text(KTDate.time(kickoff))
-                            .font(.system(size: 30, weight: .heavy))
-                            .foregroundStyle(KT.text)
-                            .monospacedDigit()
-                    } else {
-                        Text("—")
-                            .font(.system(size: 30, weight: .heavy))
-                            .foregroundStyle(KT.textFaint)
-                    }
-
-                    if status == .live {
-                        LiveBadge(text: progressText ?? L.s("status_live"))
-                    } else {
-                        Text(status.label)
-                            .font(.system(size: 11, weight: .semibold))
-                            .foregroundStyle(KT.textSecondary)
-                    }
-                }
-                .frame(width: 118)
-
+                center
+                    .frame(width: 132)
                 teamColumn(name: match.awayTitle(arabic: settings.arabicNames),
                            rawName: match.awayName,
                            badge: match.awayBadge)
             }
+            .padding(.horizontal, 8)
+            .padding(.top, 8)
         }
-        .frame(maxWidth: .infinity)
-        .ktCard(padding: 18, radius: 22)
+        .padding(.bottom, 18)
+        .background(
+            LinearGradient(colors: [MS.headerTop, MS.headerBottom], startPoint: .top, endPoint: .bottom)
+                .ignoresSafeArea(edges: .top)
+        )
+    }
+
+    @ViewBuilder
+    private var center: some View {
+        VStack(spacing: 2) {
+            if status == .scheduled {
+                if let kickoff = match.kickoff {
+                    Text(Self.headerDay(kickoff))
+                        .font(.system(size: 12))
+                        .foregroundStyle(MS.textSecondary)
+                        .lineLimit(1)
+                    // يتحدّث كل ثانية وحده، دون إعادة رسم الصفحة كلها
+                    TimelineView(.periodic(from: .now, by: 1)) { context in
+                        if let clock = Self.countdownText(to: kickoff, now: context.date) {
+                            VStack(spacing: 2) {
+                                Text(clock)
+                                    .font(.system(size: 32, weight: .bold))
+                                    .foregroundStyle(MS.text)
+                                    .monospacedDigit()
+                                    .lineLimit(1)
+                                    .minimumScaleFactor(0.7)
+                                Text(KTDate.time(kickoff))
+                                    .font(.system(size: 13))
+                                    .foregroundStyle(MS.textSecondary)
+                            }
+                        } else {
+                            Text(KTDate.time(kickoff))
+                                .font(.system(size: 30, weight: .bold))
+                                .foregroundStyle(MS.text)
+                                .monospacedDigit()
+                        }
+                    }
+                } else {
+                    Text(status.label)
+                        .font(.system(size: 14))
+                        .foregroundStyle(MS.textSecondary)
+                }
+            } else if let home = homeScore, let away = awayScore {
+                if status != .live {
+                    Text(status.label)
+                        .font(.system(size: 12))
+                        .foregroundStyle(MS.textSecondary)
+                }
+                // المضيف يمين: نتيجته على اليمين أيضاً
+                HStack(spacing: 8) {
+                    Text("\(home)")
+                    Text("-")
+                    Text("\(away)")
+                }
+                .font(.system(size: 34, weight: .bold))
+                .foregroundStyle(MS.text)
+                .monospacedDigit()
+                if status == .live {
+                    Text(progressText ?? L.s("status_live"))
+                        .font(.system(size: 13, weight: .bold))
+                        .foregroundStyle(MS.live)
+                }
+            } else {
+                Text(status.label)
+                    .font(.system(size: 14, weight: .bold))
+                    .foregroundStyle(MS.gold)
+            }
+        }
     }
 
     private func teamColumn(name: String, rawName: String, badge: URL?) -> some View {
         VStack(spacing: 8) {
-            TeamBadge(name: rawName, url: badge, size: 58)
+            TeamBadge(name: rawName, url: badge, size: 60)
             Text(name)
                 .font(.system(size: 14, weight: .bold))
-                .foregroundStyle(KT.text)
+                .foregroundStyle(MS.text)
                 .multilineTextAlignment(.center)
                 .lineLimit(2)
                 .minimumScaleFactor(0.7)
@@ -132,108 +164,14 @@ struct MatchDetailView: View {
         .frame(maxWidth: .infinity)
     }
 
-    // MARK: - الأزرار
+    /// «اليوم» و«غداً»، وأبعد من ذلك «السبت 26 ديسمبر».
+    private static func headerDay(_ day: Date) -> String { matchDayTitle(day) }
 
-    private var actions: some View {
-        VStack(spacing: 10) {
-            HStack(spacing: 10) {
-                actionButton(title: L.s("open_channels"),
-                             icon: "play.tv.fill",
-                             prominent: true) {
-                    router.openChannels()
-                }
-                actionButton(title: L.s("match_news"), icon: "newspaper.fill", prominent: false) {
-                    router.openNews(query: "\(match.homeName) \(match.awayName)")
-                }
-            }
-        }
-    }
-
-    private func actionButton(title: String,
-                              icon: String,
-                              prominent: Bool,
-                              action: @escaping () -> Void) -> some View {
-        Button(action: action) {
-            HStack(spacing: 7) {
-                Image(systemName: icon)
-                    .font(.system(size: 13, weight: .semibold))
-                Text(title)
-                    .font(.system(size: 13, weight: .bold))
-                    .lineLimit(1)
-                    .minimumScaleFactor(0.8)
-            }
-            .frame(maxWidth: .infinity)
-            .padding(.vertical, 12)
-            .background(
-                RoundedRectangle(cornerRadius: 14, style: .continuous)
-                    .fill(prominent ? KT.accent.opacity(0.18) : KT.card)
-            )
-            .overlay(
-                RoundedRectangle(cornerRadius: 14, style: .continuous)
-                    .stroke(prominent ? KT.accent.opacity(0.6) : KT.hairline, lineWidth: 1)
-            )
-            .foregroundStyle(prominent ? KT.accent : KT.textSecondary)
-        }
-        .buttonStyle(.plain)
-    }
-
-    // MARK: - التفاصيل
-
-    private var details: some View {
-        VStack(spacing: 0) {
-            if let kickoff = match.kickoff {
-                detailRow(icon: "calendar", title: L.s("detail_kickoff"),
-                          value: "\(KTDate.fullDay.string(from: kickoff)) — \(KTDate.time(kickoff))")
-                divider
-            }
-            if let venue = match.venue, !venue.isEmpty {
-                detailRow(icon: "mappin.and.ellipse", title: L.s("detail_venue"), value: venue)
-                divider
-            }
-            detailRow(icon: "flag.2.crossed", title: L.s("detail_competition"),
-                      value: match.competitionTitle(arabic: settings.arabicNames))
-            divider
-            detailRow(icon: "clock.arrow.circlepath", title: L.s("detail_status"), value: status.label)
-        }
-        .ktCard(padding: 4, radius: 18)
-    }
-
-    private var divider: some View {
-        Rectangle()
-            .fill(KT.hairline)
-            .frame(height: 1)
-            .padding(.horizontal, 12)
-    }
-
-    private func detailRow(icon: String, title: String, value: String) -> some View {
-        HStack(spacing: 10) {
-            Image(systemName: icon)
-                .font(.system(size: 13))
-                .foregroundStyle(KT.accent.opacity(0.85))
-                .frame(width: 22)
-            Text(title)
-                .font(.system(size: 13))
-                .foregroundStyle(KT.textSecondary)
-            Spacer(minLength: 8)
-            Text(value)
-                .font(.system(size: 13, weight: .semibold))
-                .foregroundStyle(KT.text)
-                .multilineTextAlignment(.trailing)
-                .lineLimit(2)
-        }
-        .padding(.horizontal, 12)
-        .padding(.vertical, 12)
-    }
-
-    /// خلال يوم من البداية: عدّ بالثواني «02:48:42»، وقبله «بعد ٢ ي ٣ س».
-    private static func countdownText(to kickoff: Date, now: Date) -> String? {
+    /// خلال يوم من البداية عدّ تنازلي بالثواني «2:48:42»، وقبله لا شيء.
+    static func countdownText(to kickoff: Date, now: Date) -> String? {
         let left = Int(kickoff.timeIntervalSince(now))
-        guard left > 0 else { return nil }
-        if left < 24 * 3600 {
-            let clock = String(format: "%02d:%02d:%02d", left / 3600, (left % 3600) / 60, left % 60)
-            return L.s("kickoff_countdown") + " " + clock
-        }
-        return KTDate.countdown(to: kickoff).map { L.s("starts_in", $0) }
+        guard left > 0, left < 24 * 3600 else { return nil }
+        return String(format: "%d:%02d:%02d", left / 3600, (left % 3600) / 60, left % 60)
     }
 
     // MARK: - التشكيلة والأحداث والإحصائيات
@@ -252,7 +190,6 @@ struct MatchDetailView: View {
     private var sections: some View {
         if let detail {
             VStack(spacing: 12) {
-                MatchDetailTabs(selection: $section)
                 switch section {
                 case .details:
                     DetailsSectionView(match: match, detail: detail, arabic: settings.arabicNames)
@@ -273,7 +210,7 @@ struct MatchDetailView: View {
             }
         } else {
             ProgressView()
-                .tint(KT.accent)
+                .tint(MS.accent)
                 .frame(maxWidth: .infinity)
                 .padding(.vertical, 40)
         }

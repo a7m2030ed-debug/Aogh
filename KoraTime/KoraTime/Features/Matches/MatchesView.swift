@@ -1,14 +1,14 @@
 import SwiftUI
 
+/// جدول المباريات: «نتائجي» قائمة متصلة بالأيام فيها مباريات فرق المستخدم
+/// وبطولاته، و«جميع النتائج» كل مباريات يوم مختار. كل بطولة في بطاقة.
 struct MatchesView: View {
 
     @Environment(AppSettings.self) private var settings
     @Environment(MatchesStore.self) private var store
     @Environment(AppRouter.self) private var router
 
-    @State private var isSearching = false
     @State private var path: [Match] = []
-    @State private var showCalendar = false
     @FocusState private var searchFocused: Bool
 
     var body: some View {
@@ -16,24 +16,22 @@ struct MatchesView: View {
 
         NavigationStack(path: $path) {
             ZStack {
-                KTBackground()
+                MS.bg.ignoresSafeArea()
 
                 VStack(spacing: 0) {
-                    header
-                    if store.hasMine && store.query.isEmpty {
-                        MineToggle(showAll: $store.showAllLeagues)
-                    }
-                    DateStrip(days: store.days,
-                              selected: store.selectedDay,
-                              onSelect: { store.select(day: $0) })
-
-                    if isSearching {
+                    ScoresTabs(showAll: $store.showAllLeagues)
+                    if store.searchOpen {
                         searchField(text: $store.query)
                     }
-
-                    filterRow
-
-                    list
+                    if store.showAllLeagues {
+                        DateStrip(days: store.days,
+                                  selected: store.selectedDay,
+                                  onSelect: { store.select(day: $0) })
+                        Rectangle().fill(MS.hairline).frame(height: 1)
+                        allScores
+                    } else {
+                        myScores
+                    }
                 }
             }
             .toolbar(.hidden, for: .navigationBar)
@@ -43,6 +41,7 @@ struct MatchesView: View {
         }
         .task {
             store.loadIfNeeded()
+            store.loadFeed()
             store.startLiveUpdates()
         }
         .task {
@@ -52,238 +51,178 @@ struct MatchesView: View {
                   let match = try? await MatchDetailLoader.match(eventID: id) else { return }
             path = [match]
         }
+        // صفحة المباراة برأسها وزرّ رجوعها، بلا الشريط العلوي فوقها
+        .onChange(of: path.isEmpty) { _, empty in router.matchOpen = !empty }
         .onDisappear { store.stopLiveUpdates() }
-        .sheet(isPresented: $showCalendar) {
-            CalendarSheet(selected: store.selectedDay) { store.select(day: $0) }
+        .sheet(isPresented: $store.calendarOpen) {
+            CalendarSheet(selected: store.selectedDay) { day in
+                // التاريخ المختار يُعرض كاملاً في «جميع النتائج»
+                store.showAllLeagues = true
+                store.select(day: day)
+            }
         }
+        .onChange(of: store.searchOpen) { _, open in searchFocused = open }
     }
 
-    // MARK: - الأجزاء
+    // MARK: - نتائجي
 
-    private var header: some View {
-        KTScreenTitle(
-            title: L.s("matches_title"),
-            subtitle: subtitleText,
-            trailing: AnyView(
-                HStack(spacing: 14) {
-                    Button {
-                        showCalendar = true
-                    } label: {
-                        Image(systemName: "calendar")
-                            .font(.system(size: 16, weight: .semibold))
-                            .foregroundStyle(KT.textSecondary)
-                    }
-                    .accessibilityLabel(L.s("pick_date"))
-
-                    Button {
-                        withAnimation(.snappy) {
-                            isSearching.toggle()
-                            if !isSearching { store.query = "" }
-                        }
-                        searchFocused = isSearching
-                    } label: {
-                        Image(systemName: isSearching ? "xmark" : "magnifyingglass")
-                            .font(.system(size: 16, weight: .semibold))
-                            .foregroundStyle(isSearching ? KT.live : KT.textSecondary)
-                    }
-
-                    Button {
-                        Task { await store.refresh() }
-                    } label: {
-                        Image(systemName: "arrow.clockwise")
-                            .font(.system(size: 16, weight: .semibold))
-                            .foregroundStyle(KT.textSecondary)
+    @ViewBuilder
+    private var myScores: some View {
+        if !store.hasMine {
+            KTEmptyState(
+                icon: "star",
+                title: L.s("no_matches_mine"),
+                message: L.s("matches_mine_setup"),
+                actionTitle: L.s("matches_all"),
+                action: { store.showAllLeagues = true }
+            )
+            .frame(maxHeight: .infinity, alignment: .top)
+            .padding(.top, 24)
+        } else {
+            let feed = store.mineFeed
+            if feed.isEmpty {
+                Group {
+                    if store.feedLoading {
+                        KTLoading(title: L.s("loading_matches_day", KTDate.dayLabel(Date())))
+                    } else {
+                        KTEmptyState(
+                            icon: store.liveOnly ? "dot.radiowaves.left.and.right" : "calendar",
+                            title: L.s(store.liveOnly ? "no_live_matches" : "no_matches_mine"),
+                            message: L.s(store.liveOnly ? "try_all_hint" : "matches_mine_none"),
+                            actionTitle: L.s("matches_all"),
+                            action: { store.showAllLeagues = true }
+                        )
                     }
                 }
-            )
-        )
+                .frame(maxHeight: .infinity, alignment: .top)
+                .padding(.top, 24)
+            } else {
+                ScrollViewReader { proxy in
+                    ScrollView {
+                        LazyVStack(spacing: 0, pinnedViews: [.sectionHeaders]) {
+                            ForEach(feed) { block in
+                                Section {
+                                    DayHeading(day: block.day, count: block.count)
+                                        .id(block.id)
+                                    if let top = block.featured {
+                                        NavigationLink(value: top) {
+                                            FeaturedMatchCard(match: top, arabicNames: settings.arabicNames)
+                                        }
+                                        .buttonStyle(.plain)
+                                        .padding(.bottom, 12)
+                                    }
+                                    ForEach(block.sections) { section in
+                                        LeagueCard(section: section, arabicNames: settings.arabicNames)
+                                            .padding(.bottom, 12)
+                                    }
+                                } header: {
+                                    DayBar(day: block.day, count: block.count)
+                                }
+                            }
+                            attribution
+                        }
+                        .padding(.bottom, 16)
+                    }
+                    // يبدأ من اليوم لا من أمس: أمس فوقه لمن يسحب للأعلى
+                    .task(id: feed.first?.id) {
+                        guard let today = feed.first(where: { KTDate.isSameDay($0.day, Date()) }),
+                              today.id != feed.first?.id else { return }
+                        try? await Task.sleep(for: .milliseconds(150))
+                        proxy.scrollTo(today.id, anchor: .top)
+                    }
+                    .refreshable { await store.refresh() }
+                }
+            }
+        }
     }
 
-    private var subtitleText: String {
-        if store.liveCount > 0 {
-            return L.s("matches_live_now", store.liveCount)
+    // MARK: - جميع النتائج
+
+    @ViewBuilder
+    private var allScores: some View {
+        let sections = store.sections
+        if store.isLoading && sections.isEmpty {
+            KTLoading(title: L.s("loading_matches_day", KTDate.dayLabel(store.selectedDay)))
+                .frame(maxHeight: .infinity, alignment: .top)
+                .padding(.top, 24)
+        } else if let error = store.errorMessage, sections.isEmpty {
+            KTErrorView(message: error) {
+                store.load(force: true)
+            }
+            .frame(maxHeight: .infinity, alignment: .top)
+        } else if sections.isEmpty {
+            Group {
+                if store.liveOnly {
+                    KTEmptyState(
+                        icon: "dot.radiowaves.left.and.right",
+                        title: L.s("no_live_matches"),
+                        message: L.s("try_all_hint"),
+                        actionTitle: L.s("show_all"),
+                        action: { store.liveOnly = false }
+                    )
+                } else {
+                    KTEmptyState(
+                        icon: "calendar",
+                        title: L.s("no_matches_day"),
+                        message: L.s("pick_another_day")
+                    )
+                }
+            }
+            .frame(maxHeight: .infinity, alignment: .top)
+            .padding(.top, 24)
+        } else {
+            ScrollView {
+                LazyVStack(spacing: 12) {
+                    DayBar(day: store.selectedDay, count: store.visibleMatches.count)
+                    if let top = store.featured {
+                        NavigationLink(value: top) {
+                            FeaturedMatchCard(match: top, arabicNames: settings.arabicNames)
+                        }
+                        .buttonStyle(.plain)
+                    }
+                    ForEach(sections) { section in
+                        LeagueCard(section: section, arabicNames: settings.arabicNames)
+                    }
+                    attribution
+                }
+                .padding(.bottom, 16)
+            }
+            .refreshable { await store.refresh() }
+            .ktDismissKeyboardOnScroll()
         }
-        if let updated = store.lastUpdated {
-            return L.s("last_updated", KTDate.time(updated))
-        }
-        return KTDate.dayLabel(store.selectedDay)
+    }
+
+    private var attribution: some View {
+        Text(store.attribution)
+            .font(.system(size: 10))
+            .foregroundStyle(MS.textFaint)
+            .padding(.top, 6)
     }
 
     private func searchField(text: Binding<String>) -> some View {
         HStack(spacing: 8) {
             Image(systemName: "magnifyingglass")
-                .foregroundStyle(KT.textFaint)
+                .foregroundStyle(MS.textFaint)
             TextField(L.s("search_hint_matches"), text: text)
                 .textInputAutocapitalization(.never)
                 .autocorrectionDisabled()
-                .foregroundStyle(KT.text)
+                .foregroundStyle(MS.text)
                 .focused($searchFocused)
             if !text.wrappedValue.isEmpty {
                 Button {
                     text.wrappedValue = ""
                 } label: {
                     Image(systemName: "xmark.circle.fill")
-                        .foregroundStyle(KT.textFaint)
+                        .foregroundStyle(MS.textFaint)
                 }
             }
         }
         .font(.system(size: 14))
         .padding(.horizontal, 12)
         .padding(.vertical, 9)
-        .background(RoundedRectangle(cornerRadius: 12, style: .continuous).fill(KT.card))
-        .overlay(RoundedRectangle(cornerRadius: 12, style: .continuous).stroke(KT.hairline, lineWidth: 1))
+        .background(RoundedRectangle(cornerRadius: 12, style: .continuous).fill(MS.card))
+        .overlay(RoundedRectangle(cornerRadius: 12, style: .continuous).stroke(MS.hairline, lineWidth: 1))
         .padding(.horizontal, 16)
         .padding(.top, 8)
-    }
-
-    private var filterRow: some View {
-        HStack(spacing: 8) {
-            ChipButton(title: L.s("filter_all"), isSelected: !store.liveOnly) {
-                store.liveOnly = false
-            }
-            ChipButton(title: L.s("filter_live"), isSelected: store.liveOnly, systemImage: "dot.radiowaves.left.and.right") {
-                store.liveOnly = true
-            }
-            Spacer()
-            Text(KTDate.dayLabel(store.selectedDay)
-                 + (store.sections.isEmpty ? "" : " · " + matchesCountText(store.visibleMatches.count)))
-                .font(.system(size: 11, weight: .semibold))
-                .foregroundStyle(KT.textFaint)
-        }
-        .padding(.horizontal, 16)
-        .padding(.vertical, 10)
-    }
-
-    @ViewBuilder
-    private var list: some View {
-        ScrollView {
-            LazyVStack(spacing: 12, pinnedViews: []) {
-                if store.isLoading && store.allMatchesForDay.isEmpty {
-                    KTLoading(title: L.s("loading_matches_day", KTDate.dayLabel(store.selectedDay)))
-                } else if let error = store.errorMessage, store.allMatchesForDay.isEmpty {
-                    KTErrorView(message: error) {
-                        store.load(force: true)
-                    }
-                    if settings.matchesSource == .footballData && settings.footballDataToken.isEmpty {
-                        Button(L.s("open_settings_key")) {
-                            router.openSettings(focus: .matchesSource)
-                        }
-                        .font(.system(size: 13, weight: .semibold))
-                        .foregroundStyle(KT.accent)
-                    }
-                } else if store.sections.isEmpty {
-                    if store.hiddenCount > 0 {
-                        // اليوم فيه مباريات لكن ليست في بطولات المستخدم
-                        KTEmptyState(
-                            icon: "line.3.horizontal.decrease.circle",
-                            title: L.s("no_matches_mine"),
-                            message: L.s("hidden_matches_hint", store.hiddenCount),
-                            actionTitle: L.s("show_all_matches"),
-                            action: { store.showAllLeagues = true }
-                        )
-                    } else if store.liveOnly {
-                        KTEmptyState(
-                            icon: "dot.radiowaves.left.and.right",
-                            title: L.s("no_live_matches"),
-                            message: L.s("try_all_hint"),
-                            actionTitle: L.s("show_all"),
-                            action: { store.liveOnly = false }
-                        )
-                    } else {
-                        KTEmptyState(
-                            icon: "calendar",
-                            title: L.s("no_matches_day"),
-                            message: L.s("pick_another_day")
-                        )
-                    }
-                } else {
-                    if let top = store.featured {
-                        NavigationLink(value: top) {
-                            FeaturedMatchCard(match: top, arabicNames: settings.arabicNames)
-                        }
-                        .buttonStyle(.plain)
-                        .padding(.horizontal, 16)
-                    }
-
-                    // كل بطولة في بطاقة واحدة: رأس بشعارها واسمها، ثم مبارياتها صفوفاً
-                    ForEach(store.sections) { section in
-                        LeagueCard(section: section, arabicNames: settings.arabicNames)
-                            .padding(.horizontal, 16)
-                    }
-
-                    Text(store.attribution)
-                        .font(.system(size: 10))
-                        .foregroundStyle(KT.textFaint)
-                        .padding(.top, 6)
-                }
-            }
-            .padding(.bottom, 24)
-        }
-        .refreshable {
-            await store.refresh()
-        }
-        .ktDismissKeyboardOnScroll()
-    }
-}
-
-/// شريط الأيام الأفقي أعلى الشاشة.
-struct DateStrip: View {
-    let days: [Date]
-    let selected: Date
-    let onSelect: (Date) -> Void
-
-    var body: some View {
-        ScrollViewReader { proxy in
-            ScrollView(.horizontal, showsIndicators: false) {
-                HStack(spacing: 8) {
-                    ForEach(days, id: \.timeIntervalSince1970) { day in
-                        dayCell(day)
-                            .id(day.timeIntervalSince1970)
-                    }
-                }
-                .padding(.horizontal, 16)
-            }
-            // بعد اكتمال التخطيط، لا قبله — وإلا بقي الشريط عند طرفه الأول.
-            // عند الفتح نُظهر اليوم، وإذا اختير تاريخ من التقويم خارج الشريط نُظهره
-            .task(id: days.first) {
-                try? await Task.sleep(for: .milliseconds(300))
-                let target = days.first(where: { KTDate.isSameDay($0, selected) }) ?? KTDate.startOfDay(Date())
-                proxy.scrollTo(target.timeIntervalSince1970, anchor: .center)
-            }
-        }
-        .frame(height: 62)
-    }
-
-    private func dayCell(_ day: Date) -> some View {
-        let isSelected = KTDate.isSameDay(day, selected)
-        let isToday = KTDate.isSameDay(day, Date())
-
-        return Button {
-            onSelect(day)
-        } label: {
-            VStack(spacing: 2) {
-                Text(KTDate.shortDayLabel(day))
-                    .font(.system(size: 11, weight: .semibold))
-                    .lineLimit(1)
-                Text(KTDate.dayNumber.string(from: day))
-                    .font(.system(size: 17, weight: .heavy))
-                    .monospacedDigit()
-                Text(KTDate.shortMonth.string(from: day))
-                    .font(.system(size: 9, weight: .medium))
-                    .lineLimit(1)
-            }
-            .frame(width: 56, height: 52)
-            .background(
-                RoundedRectangle(cornerRadius: 14, style: .continuous)
-                    .fill(isSelected ? KT.accent.opacity(0.20) : KT.card)
-            )
-            .overlay(
-                RoundedRectangle(cornerRadius: 14, style: .continuous)
-                    .stroke(isSelected ? KT.accent : (isToday ? KT.accent.opacity(0.35) : KT.hairline),
-                            lineWidth: isSelected ? 1.5 : 1)
-            )
-            .foregroundStyle(isSelected ? KT.accent : KT.textSecondary)
-        }
-        .buttonStyle(.plain)
     }
 }

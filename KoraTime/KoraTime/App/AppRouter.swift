@@ -36,6 +36,8 @@ final class AppRouter {
     var showSettings = false
     /// القنوات في ملء الشاشة: يختفي الشريط العلوي مع شريط التبويبات.
     var isFullscreen = false
+    /// صفحة مباراة مفتوحة فوق الجدول: رأسها يغني عن الشريط العلوي.
+    var matchOpen = false
 
     init() {
         // يسمح بفتح التطبيق على تبويب محدّد عبر وسيط تشغيل:

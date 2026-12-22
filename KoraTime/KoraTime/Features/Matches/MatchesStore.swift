@@ -1,6 +1,15 @@
 import Foundation
 import Observation
 
+/// يوم في قائمة «نتائجي»: مبارياته تحت بطولاتها، وأبرز مباراة إن كان اليوم.
+struct FeedDay: Identifiable {
+    let day: Date
+    let count: Int
+    let featured: Match?
+    let sections: [MatchSection]
+    var id: TimeInterval { day.timeIntervalSince1970 }
+}
+
 @MainActor
 @Observable
 final class MatchesStore {
@@ -13,6 +22,12 @@ final class MatchesStore {
     /// «كل المباريات» بدل «مبارياتي». من اختار بطولات يبدأ بمبارياته، ومن
     /// اختار فرقاً فقط يبدأ بالكل: مبارياته وحدها قد لا تتجاوز واحدة في اليوم.
     var showAllLeagues: Bool = false
+    /// التقويم والبحث مفتوحان؟ زرّاهما في الشريط العلوي.
+    var calendarOpen = false
+    var searchOpen = false
+    var feedLoading = false
+    private var feedStarted = false
+    private var feedTask: Task<Void, Never>?
     var isLoading: Bool = false
     var errorMessage: String?
     var lastUpdated: Date?
@@ -24,7 +39,7 @@ final class MatchesStore {
 
     init(settings: AppSettings) {
         self.settings = settings
-        self.showAllLeagues = settings.matchLeagues.isEmpty
+        self.showAllLeagues = settings.matchLeagues.isEmpty && settings.favoriteTeams.isEmpty
     }
 
     /// شريط الأيام حول اليوم، أو حول تاريخ اختير من التقويم خارجه.
@@ -88,6 +103,10 @@ final class MatchesStore {
         guard !liveOnly, query.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else { return nil }
         let visible = visibleMatches
         guard visible.count >= 3 else { return nil }
+        return featuredOf(visible)
+    }
+
+    private func featuredOf(_ visible: [Match]) -> Match? {
         let favorites = FavoriteTeams(settings.favoriteTeams)
         let now = Date()
         func soonest(_ list: [Match]) -> Match? {
@@ -100,7 +119,7 @@ final class MatchesStore {
         if let any = mine.first { return any }
         // الأقسام مرتّبة بالأهمية: الجارية في أهمها، ثم أقرب مباراة فيه، ثم
         // جارية في غيره، ثم أقرب مباراة في أول قسم فيه مباريات قادمة
-        let ranked = sections
+        let ranked = sectionsOf(visible)
         guard let top = ranked.first else { return nil }
         if let live = top.matches.first(where: \.isLive) { return live }
         if let next = soonest(top.matches) { return next }
@@ -109,8 +128,75 @@ final class MatchesStore {
         return top.matches.first
     }
 
+    // MARK: - نتائجي
+
+    /// مباريات المستخدم من قائمة يوم: بطولاته المختارة وفرقه المفضّلة.
+    private func mineOf(_ list: [Match]) -> [Match] {
+        let leagues = MatchLeagueFilter(settings.matchLeagues)
+        let favorites = FavoriteTeams(settings.favoriteTeams)
+        let byLeague = hasLeagueChoice
+        return list.filter { match in
+            (!liveOnly || match.isLive)
+                && ((byLeague && leagues.shows(match.competition))
+                    || favorites.isFavorite(match.homeName) || favorites.isFavorite(match.awayName))
+        }
+    }
+
+    /// أيام «نتائجي»: من أمس إلى أسبوع قادم.
+    private var feedDays: [Date] {
+        let today = KTDate.startOfDay(Date())
+        return (-1...7).map { KTDate.adding(days: $0, to: today) }
+    }
+
+    /// «نتائجي» قائمة واحدة متصلة بالأيام: كل يوم فيه مباريات للمستخدم يظهر
+    /// بعنوانه وعدده، واليوم يبدأ بأبرز مباراة فيه.
+    var mineFeed: [FeedDay] {
+        feedDays.compactMap { day -> FeedDay? in
+            guard let all = cache[key(for: day)] else { return nil }
+            let mine = mineOf(all)
+            let isToday = KTDate.isSameDay(day, Date())
+            let top = (isToday && !liveOnly) ? featuredOf(mine.isEmpty ? all : mine) : nil
+            if mine.isEmpty && top == nil { return nil }
+            let rest = mine.filter { $0.id != top?.id }
+            return FeedDay(day: day, count: mine.count, featured: top, sections: sectionsOf(rest))
+        }
+    }
+
+    /// يحمّل أيام «نتائجي» الناقصة: اليوم أولاً ثم الأقرب فالأقرب.
+    func loadFeed(force: Bool = false) {
+        if !force && feedStarted { return }
+        feedStarted = true
+        feedTask?.cancel()
+        let today = KTDate.startOfDay(Date())
+        let order = feedDays.sorted { abs($0.timeIntervalSince(today)) < abs($1.timeIntervalSince(today)) }
+        let plan = fetchPlan
+        feedLoading = true
+        feedTask = Task { [weak self] in
+            for day in order {
+                guard let store = self, !Task.isCancelled else { return }
+                let cacheKey = store.key(for: day)
+                if !force, store.cache[cacheKey] != nil { continue }
+                if let result = try? await Self.fetch(day: day, key: plan.key, proxy: plan.proxy, fallback: plan.fallback) {
+                    store.cache[cacheKey] = result
+                }
+            }
+            self?.feedLoading = false
+        }
+    }
+
+    /// «نتائجي» تعرض اليوم دائماً ولو كان المختار يوماً آخر.
+    private func refreshFeedToday() async {
+        let today = KTDate.startOfDay(Date())
+        let plan = fetchPlan
+        if let result = try? await Self.fetch(day: today, key: plan.key, proxy: plan.proxy, fallback: plan.fallback) {
+            cache[key(for: today)] = result
+        }
+    }
+
     /// المباريات مرتّبة تحت بطولاتها: البطولة التي فيها مباراة مباشرة أولاً.
-    var sections: [MatchSection] {
+    var sections: [MatchSection] { sectionsOf(visibleMatches) }
+
+    private func sectionsOf(_ visible: [Match]) -> [MatchSection] {
         let arabic = settings.arabicNames
         let favorites = FavoriteTeams(settings.favoriteTeams)
         func isFavorite(_ match: Match) -> Bool {
@@ -118,7 +204,7 @@ final class MatchesStore {
         }
         var buckets: [String: MatchSection] = [:]
 
-        for match in visibleMatches {
+        for match in visible {
             let title = match.competitionTitle(arabic: arabic)
             let identifier = match.competitionID ?? title
             if var existing = buckets[identifier] {
@@ -341,6 +427,9 @@ final class MatchesStore {
                 try? await Task.sleep(nanoseconds: 60 * 1_000_000_000)
                 guard !Task.isCancelled else { return }
                 guard let self = self else { return }
+                if !self.showAllLeagues && !KTDate.isSameDay(self.selectedDay, Date()) {
+                    await self.refreshFeedToday()
+                }
                 if self.liveCount > 0 || KTDate.isSameDay(self.selectedDay, Date()) {
                     await self.refresh()
                 }
@@ -357,7 +446,9 @@ final class MatchesStore {
     func invalidate() {
         cache.removeAll()
         errorMessage = nil
-        showAllLeagues = settings.matchLeagues.isEmpty
+        showAllLeagues = settings.matchLeagues.isEmpty && settings.favoriteTeams.isEmpty
+        feedStarted = false
+        loadFeed(force: true)
         load(force: true)
     }
 

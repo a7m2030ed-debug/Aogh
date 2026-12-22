@@ -37,6 +37,7 @@
 		CE8E970128D4DF9B6AF564A8 /* MatchesListParts.swift in Sources */ = {isa = PBXBuildFile; fileRef = E7751FA553FE927A4273104D /* MatchesListParts.swift */; };
 		B2746566BFD0529E026851E0 /* MatchesProvider.swift in Sources */ = {isa = PBXBuildFile; fileRef = 9DFB5D71BF011E8355B794C8 /* MatchesProvider.swift */; };
 		14418EA9B0D8C8EB72587BB7 /* MatchesStore.swift in Sources */ = {isa = PBXBuildFile; fileRef = 2F0ECCDA6E17123AA3AA7979 /* MatchesStore.swift */; };
+		CC8120854B99AE0958F89856 /* MatchesStyle.swift in Sources */ = {isa = PBXBuildFile; fileRef = 111C3BF5B211FA82DA14872E /* MatchesStyle.swift */; };
 		C195401E644CFC0C9EB11105 /* MatchesView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 174F43D684A1F326EA49A21D /* MatchesView.swift */; };
 		B2B64BE2C737511A120B092E /* NewsItem.swift in Sources */ = {isa = PBXBuildFile; fileRef = 704B3BD62CC74FF3F670807F /* NewsItem.swift */; };
 		F124EDA1737A327B7D6142D7 /* NewsStore.swift in Sources */ = {isa = PBXBuildFile; fileRef = FEAB757C335BB4095E0DCEB4 /* NewsStore.swift */; };
@@ -83,6 +84,7 @@
 		E7751FA553FE927A4273104D /* MatchesListParts.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "MatchesListParts.swift"; sourceTree = "<group>"; };
 		9DFB5D71BF011E8355B794C8 /* MatchesProvider.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "MatchesProvider.swift"; sourceTree = "<group>"; };
 		2F0ECCDA6E17123AA3AA7979 /* MatchesStore.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "MatchesStore.swift"; sourceTree = "<group>"; };
+		111C3BF5B211FA82DA14872E /* MatchesStyle.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "MatchesStyle.swift"; sourceTree = "<group>"; };
 		174F43D684A1F326EA49A21D /* MatchesView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "MatchesView.swift"; sourceTree = "<group>"; };
 		704B3BD62CC74FF3F670807F /* NewsItem.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "NewsItem.swift"; sourceTree = "<group>"; };
 		FEAB757C335BB4095E0DCEB4 /* NewsStore.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "NewsStore.swift"; sourceTree = "<group>"; };
@@ -191,6 +193,7 @@
 				E7751FA553FE927A4273104D /* MatchesListParts.swift */,
 				9DFB5D71BF011E8355B794C8 /* MatchesProvider.swift */,
 				2F0ECCDA6E17123AA3AA7979 /* MatchesStore.swift */,
+				111C3BF5B211FA82DA14872E /* MatchesStyle.swift */,
 				174F43D684A1F326EA49A21D /* MatchesView.swift */,
 			);
 			path = Matches;
@@ -370,6 +373,7 @@
 				CE8E970128D4DF9B6AF564A8 /* MatchesListParts.swift in Sources */,
 				B2746566BFD0529E026851E0 /* MatchesProvider.swift in Sources */,
 				14418EA9B0D8C8EB72587BB7 /* MatchesStore.swift in Sources */,
+				CC8120854B99AE0958F89856 /* MatchesStyle.swift in Sources */,
 				C195401E644CFC0C9EB11105 /* MatchesView.swift in Sources */,
 				B2B64BE2C737511A120B092E /* NewsItem.swift in Sources */,
 				F124EDA1737A327B7D6142D7 /* NewsStore.swift in Sources */,
