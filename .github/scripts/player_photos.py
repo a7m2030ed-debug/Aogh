@@ -8,8 +8,10 @@
 
 ترتيب المصادر لكل لاعب:
   ١) صورة ESPN برقم اللاعب (مفرّغة الخلفية، قليلة في كرة القدم)
-  ٢) صفحته في ويكيبيديا بالاسم، خمسون لاعباً في الطلب الواحد
-  ٣) البحث في ويكيبيديا عمّن بقي، طلب في الثانية
+  ٢) صفحته في ويكيبيديا بالاسم، خمسون عنواناً في الطلب: «الاسم»، ثم
+     «الاسم (footballer, born السنة)» و«الاسم (footballer)»
+  ٣) البحث في ويكيبيديا عمّن بقي من لاعبي الدوريات الكبرى، طلب في الثانية
+     على الأقل، ويطول الفاصل كلما طلبت ويكيبيديا انتظاراً
   ٤) TheSportsDB لمن بقي بعد ذلك، بتمهّل شديد: يقبل نحو اثني عشر طلباً ثم
      يوقف دقيقتين، فنسأله طلباً كل ١٢ ثانية ونحترم ما يطلبه من انتظار
 ويكيبيديا تُقبل صفحتها بشرط أن يكون وصفها «لاعب كرة» وألا تذكر جنسية غير
@@ -84,11 +86,15 @@ def fetch_json(url):
 
 
 class Pacer:
-    """فاصل أدنى بين طلبين لمصدر واحد."""
+    """فاصل أدنى بين طلبين لمصدر واحد، يطول إذا طلب المصدر انتظاراً."""
 
-    def __init__(self, seconds):
+    def __init__(self, seconds, longest):
         self.seconds = seconds
+        self.longest = longest
         self.last = 0.0
+
+    def slow_down(self):
+        self.seconds = min(self.seconds * 1.5, self.longest)
 
     def wait(self):
         gap = self.last + self.seconds - time.time()
@@ -97,8 +103,8 @@ class Pacer:
         self.last = time.time()
 
 
-db_pacer = Pacer(12.0)
-wiki_pacer = Pacer(1.0)
+db_pacer = Pacer(12.0, 30.0)
+wiki_pacer = Pacer(1.0, 6.0)
 
 
 class SourceDown(Exception):
@@ -119,7 +125,8 @@ def paced_fetch(url, pacer, name):
         except ValueError:
             pause = 30
         pause = min(max(pause, 5), 150)
-        log(f"  ⏸ {name} 429 — انتظار {pause} ثانية")
+        pacer.slow_down()
+        log(f"  ⏸ {name} 429 — انتظار {pause} ثانية، والفاصل الآن {pacer.seconds:.1f}")
         time.sleep(pause)
     raise SourceDown(f"{name} 429")
 
@@ -179,13 +186,21 @@ def plausible(description, nationality):
     return not any(demonym in text for demonym in set(DEMONYMS.values()))
 
 
-def wiki_titles(athletes):
-    """صفحات لاعبين بأسمائهم مباشرة، خمسون في الطلب: {id: رابط الصورة}."""
-    names = [a["name"] for a in athletes]
+def title_variants(athlete):
+    """عناوين صفحة اللاعب المحتملة بعد اسمه المجرّد، كما تسمّيها ويكيبيديا."""
+    name = athlete["name"]
+    titles = [f"{name} (footballer, born {athlete['born']})"] if athlete.get("born") else []
+    return titles + [f"{name} (footballer)"]
+
+
+def wiki_titles(pairs):
+    """صفحات بعناوينها مباشرة، حتى خمسين عنواناً في الطلب.
+    pairs: [(لاعب، عنوان)]. الناتج {id: رابط الصورة}."""
     query = urllib.parse.urlencode({
         "action": "query", "format": "json", "redirects": 1,
         "prop": "pageimages|description|pageprops", "piprop": "thumbnail",
-        "pithumbsize": 256, "ppprop": "disambiguation", "titles": "|".join(names),
+        "pithumbsize": 256, "ppprop": "disambiguation",
+        "titles": "|".join(title for _, title in pairs),
     })
     try:
         data = json.loads(paced_fetch(WIKI + query, wiki_pacer, "Wikipedia"))
@@ -196,8 +211,10 @@ def wiki_titles(athletes):
     redirected = {item["from"]: item["to"] for item in found.get("redirects", [])}
     pages = {page.get("title"): page for page in (found.get("pages") or {}).values()}
     result = {}
-    for athlete in athletes:
-        title = renamed.get(athlete["name"], athlete["name"])
+    for athlete, asked in pairs:
+        if athlete["id"] in result:
+            continue
+        title = renamed.get(asked, asked)
         title = redirected.get(title, title)
         page = pages.get(title)
         if not page or "missing" in page or "pageprops" in page:
@@ -206,6 +223,18 @@ def wiki_titles(athletes):
         if source and plausible(page.get("description"), athlete["nat"]):
             result[athlete["id"]] = source
     return result
+
+
+def wiki_batches(athletes):
+    """الاسم المجرّد لكل لاعب، ثم العناوين الأخرى لمن لم يوجد، خمسون في الطلب."""
+    found = {}
+    for i in range(0, len(athletes), 50):
+        group = athletes[i:i + 50]
+        found.update(wiki_titles([(a, a["name"]) for a in group]))
+    pairs = [(a, title) for a in athletes if a["id"] not in found for title in title_variants(a)]
+    for i in range(0, len(pairs), 50):
+        found.update(wiki_titles(pairs[i:i + 50]))
+    return found
 
 
 def wiki_search(athlete):
@@ -292,7 +321,7 @@ def league_teams(slug):
     return [(slug, t["team"]["id"], t["team"].get("displayName", "")) for t in items if t.get("team", {}).get("id")]
 
 
-def roster(slug, team_id, team_name):
+def roster(slug, team_id, team_name, big):
     data = fetch_json(f"{ESPN}/{slug}/teams/{team_id}/roster") or {}
     athletes = []
     for athlete in data.get("athletes", []):
@@ -304,6 +333,8 @@ def roster(slug, team_id, team_name):
             "nat": (athlete.get("citizenship") or "").strip(),
             "pos": ((athlete.get("position") or {}).get("name") or "").strip(),
             "team": team_name,
+            "born": (athlete.get("dateOfBirth") or "")[:4],
+            "big": big,
         })
     return athletes
 
@@ -337,7 +368,7 @@ def collect(base, out):
             log("وقت جمع القوائم انتهى، نكمل بمن جُمع")
             incomplete = True
             break
-        for athlete in roster(slug, team_id, team_name):
+        for athlete in roster(slug, team_id, team_name, slug in LEAGUES):
             if athlete["id"] in seen_players:
                 continue
             seen_players.add(athlete["id"])
@@ -367,13 +398,12 @@ def collect(base, out):
             espn = dict(zip([a["id"] for a in chunk], pool.map(lambda a: espn_headshot(a["id"]), chunk)))
         photos = {a["id"]: "e" for a in chunk if espn[a["id"]]}
         try:
-            rest = [a for a in chunk if a["id"] not in photos]
-            for i in range(0, len(rest), 50):
-                photos.update(wiki_titles(rest[i:i + 50]))
+            photos.update(wiki_batches([a for a in chunk if a["id"] not in photos]))
             for athlete in [a for a in chunk if a["id"] not in photos]:
                 if elapsed() > BUDGET * 0.75:
                     raise SourceDown("انتهى الوقت")
-                photo = wiki_search(athlete)
+                # البحث طلب لكل لاعب: لمن في الدوريات الكبرى فقط
+                photo = wiki_search(athlete) if athlete["big"] else ""
                 if photo:
                     photos[athlete["id"]] = photo
                 players[athlete["id"]] = [photo, athlete["nat"], "", athlete["pos"], stamp] + ([] if photo else ["db"])
