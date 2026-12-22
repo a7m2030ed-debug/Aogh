@@ -244,7 +244,10 @@ final class PlayerController {
                     self.errorText = failure ?? L.s("channel_error")
                 case .readyToPlay:
                     self.errorText = nil
-                    self.tuneLive(item)
+                    // العنصر الحالي لا الملتقَط: قد تكون القناة تغيّرت في الأثناء
+                    if let current = self.player.currentItem, current.status == .readyToPlay {
+                        self.tuneLive(current)
+                    }
                 default:
                     break
                 }

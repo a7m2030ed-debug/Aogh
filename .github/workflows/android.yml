@@ -40,6 +40,36 @@ jobs:
         with:
           gradle-version: "8.10.2"
 
+      # مفتاح توقيع واحد لكل البنايات، وإلا رفض الجوال تثبيت التحديث فوق
+      # القديم. يُولَّد مرة ويُحفظ في ذاكرة الإجراءات (لا في المستودع العام)،
+      # وإن وُضع سرّ KT_KEYSTORE_B64 في إعدادات المستودع فهو المقدَّم.
+      - name: مفتاح التوقيع الثابت
+        uses: actions/cache@v4
+        with:
+          path: ~/.koratime/signing.keystore
+          key: koratime-signing-v1
+
+      - name: تجهيز مفتاح التوقيع
+        env:
+          KT_KEYSTORE_B64: ${{ secrets.KT_KEYSTORE_B64 }}
+        run: |
+          set -euo pipefail
+          mkdir -p ~/.koratime
+          KS=~/.koratime/signing.keystore
+          if [ -n "${KT_KEYSTORE_B64:-}" ]; then
+            echo "$KT_KEYSTORE_B64" | base64 -d > "$KS"
+            echo "المفتاح من أسرار المستودع"
+          elif [ -f "$KS" ]; then
+            echo "المفتاح المحفوظ من بناء سابق"
+          else
+            keytool -genkeypair -keystore "$KS" -storepass android -keypass android \
+              -alias androiddebugkey -keyalg RSA -keysize 2048 -validity 10000 \
+              -dname "CN=Kora Time" -noprompt
+            echo "مفتاح جديد — يُحفظ لما بعده"
+          fi
+          echo "KT_KEYSTORE=$KS" >> "$GITHUB_ENV"
+          keytool -list -keystore "$KS" -storepass android | grep -i "SHA-256\|fingerprint" || true
+
       # أخطاء كوتلن تُطبع قبل أثر الاستدعاء الطويل، فتضيع في آخر السجلّ.
       # نحفظ المخرجات ونعيد طباعة أسطر الأخطاء وحدها في النهاية.
       - name: بناء APK

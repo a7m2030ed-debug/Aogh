@@ -66,7 +66,8 @@ class UpdateViewModel(private val context: Context) : ViewModel() {
 
     val downloadUrl: String
         get() = info?.android?.takeIf { it.isNotBlank() }
-            ?: "https://github.com/a7m2030ed-debug/Aogh/releases/latest"
+            // الملف نفسه لا صفحة «آخر إصدار»: تلك صارت إصدار البيانات (ملفات JSON)
+            ?: "https://github.com/a7m2030ed-debug/Aogh/releases/download/android-build/KoraTime.apk"
 
     /**
      * من مدير الحزم لا من BuildConfig: توليد BuildConfig مُطفأ افتراضياً في

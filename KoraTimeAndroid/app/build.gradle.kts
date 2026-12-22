@@ -19,6 +19,21 @@ android {
         resourceConfigurations += listOf("ar", "en")
     }
 
+    // مفتاح توقيع ثابت بين البنايات: بدونه يولّد كل بناء مفتاحاً عشوائياً،
+    // فيرفض أندرويد تثبيت التحديث فوق النسخة القديمة («التطبيق غير مثبّت»)
+    // ويضطر المستخدم لحذفها وفقد إعداداته. المسار يضعه إجراء البناء.
+    signingConfigs {
+        getByName("debug") {
+            val shared = System.getenv("KT_KEYSTORE")?.let { file(it) }
+            if (shared != null && shared.exists()) {
+                storeFile = shared
+                storePassword = "android"
+                keyAlias = "androiddebugkey"
+                keyPassword = "android"
+            }
+        }
+    }
+
     buildTypes {
         release {
             isMinifyEnabled = false
