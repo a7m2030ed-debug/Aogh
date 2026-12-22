@@ -171,3 +171,6 @@ if [ -f "$OUT/rec-mp4.mp4" ] && command -v ffmpeg >/dev/null; then
   # الإطارات المكرّرة تُحذف؛ الباقي عدد الإطارات المختلفة فعلاً خلال التسجيل
   echo "إطارات مختلفة في التسجيل: $(ffmpeg -v error -i "$OUT/rec-mp4.mp4" -vf mpdecimate -f framemd5 - 2>/dev/null | grep -vc '^#')"
 fi
+
+# GitHub يرفض رفع ملف فارغ (سجلّ بلا أخطاء مثلاً)، فيفشل الرفع كله
+find "$OUT" -type f -empty -delete

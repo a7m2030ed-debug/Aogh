@@ -29,6 +29,7 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
@@ -47,11 +48,13 @@ import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.koratime.R
@@ -384,7 +387,7 @@ private fun Pitch(home: TeamLineup?, away: TeamLineup?, homeColor: Color, awayCo
     BoxWithConstraints(
         modifier = Modifier
             .fillMaxWidth()
-            .aspectRatio(0.64f)
+            .aspectRatio(0.56f)
             .clip(RoundedCornerShape(16.dp))
             .background(Color(0xFF1B6436)),
         // إحداثيات مطلقة: الملعب لا ينعكس مع اتجاه العربية
@@ -393,8 +396,11 @@ private fun Pitch(home: TeamLineup?, away: TeamLineup?, homeColor: Color, awayCo
         Canvas(Modifier.fillMaxSize()) { drawPitch() }
         val width = maxWidth
         val height = maxHeight
-        away?.let { TeamOnPitch(it, top = true, width = width, height = height, color = awayColor) }
-        home?.let { TeamOnPitch(it, top = false, width = width, height = height, color = homeColor) }
+        // أسماء اللاعبين لاتينية: داخل واجهة عربية كانت تُقصّ من أولها
+        CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Ltr) {
+            away?.let { TeamOnPitch(it, top = true, width = width, height = height, color = awayColor) }
+            home?.let { TeamOnPitch(it, top = false, width = width, height = height, color = homeColor) }
+        }
     }
 }
 
@@ -435,8 +441,8 @@ private fun TeamOnPitch(lineup: TeamLineup, top: Boolean, width: Dp, height: Dp,
     val rows = remember(lineup) { FormationLayout.rows(lineup) }
     if (rows.isEmpty()) return
     // الحارس قرب المرمى وآخر خط قرب منتصف الملعب
-    val keeperY = if (top) height * 0.07f else height * 0.93f
-    val frontY = if (top) height * 0.43f else height * 0.57f
+    val keeperY = if (top) height * 0.055f else height * 0.945f
+    val frontY = if (top) height * 0.445f else height * 0.555f
     val chipWidth = 74.dp
     rows.forEachIndexed { index, row ->
         val y = if (rows.size == 1) keeperY else keeperY + (frontY - keeperY) * (index.toFloat() / (rows.size - 1))
@@ -447,7 +453,7 @@ private fun TeamOnPitch(lineup: TeamLineup, top: Boolean, width: Dp, height: Dp,
             PlayerChip(
                 player = player,
                 color = color,
-                modifier = Modifier.absoluteOffset(x = width * fraction - chipWidth / 2, y = y - 19.dp).width(chipWidth)
+                modifier = Modifier.absoluteOffset(x = width * fraction - chipWidth / 2, y = y - 18.dp).width(chipWidth)
             )
         }
     }
@@ -457,10 +463,10 @@ private fun TeamOnPitch(lineup: TeamLineup, top: Boolean, width: Dp, height: Dp,
 private fun PlayerChip(player: LineupPlayer, color: Color, modifier: Modifier) {
     val numberColor = if (color.luminance() > 0.55f) Color(0xFF0B1F17) else Color.White
     Column(modifier = modifier, horizontalAlignment = Alignment.CenterHorizontally) {
-        Box(modifier = Modifier.size(40.dp)) {
+        Box(modifier = Modifier.size(36.dp)) {
             Box(
                 modifier = Modifier
-                    .size(30.dp)
+                    .size(28.dp)
                     .align(Alignment.Center)
                     .clip(CircleShape)
                     .background(color)

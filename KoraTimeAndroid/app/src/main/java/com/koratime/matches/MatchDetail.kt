@@ -263,7 +263,8 @@ object MatchDetailLoader {
                 .mapNotNull { it.obj("athlete")?.str("displayName") }
             val player = people.firstOrNull() ?: return@mapNotNull null
             MatchEvent(
-                minute = event.obj("clock")?.str("displayValue").orEmpty(),
+                // علامة اتجاه لاتيني حولها: بدونها تظهر «'87» بدل «87'» في الواجهة العربية
+                minute = event.obj("clock")?.str("displayValue")?.let { "\u200E$it\u200E" }.orEmpty(),
                 kind = kind,
                 isHome = event.obj("team")?.str("id") == homeId,
                 player = player,
