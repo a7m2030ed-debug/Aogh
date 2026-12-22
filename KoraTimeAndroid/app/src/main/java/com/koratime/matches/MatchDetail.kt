@@ -181,7 +181,6 @@ object MatchDetailLoader {
 
     private fun logo(team: JsonObject): String? =
         team.str("logo") ?: team.arr("logos")?.firstObj()?.str("href")
-    }
 
     /** تشكيلة الفريق في آخر مباراة لعبها قبل هذه، أو null إن لم تتوفر. */
     private suspend fun predicted(teamId: String?, games: List<JsonObject>, kickoff: Date?, eventId: String): TeamLineup? {
