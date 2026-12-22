@@ -34,6 +34,7 @@
 		E98AB9D5B7AEA61FF1027848 /* MatchDetailSections.swift in Sources */ = {isa = PBXBuildFile; fileRef = 6E13E05D457CB1F58186E564 /* MatchDetailSections.swift */; };
 		C20ECCDE443DF27540855340 /* MatchDetailView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 6AD85485638010C84F5039B0 /* MatchDetailView.swift */; };
 		A90758EC42B1AF4D86B31C0E /* MatchRow.swift in Sources */ = {isa = PBXBuildFile; fileRef = FE0AA8A927ED1330F0E70081 /* MatchRow.swift */; };
+		CE8E970128D4DF9B6AF564A8 /* MatchesListParts.swift in Sources */ = {isa = PBXBuildFile; fileRef = E7751FA553FE927A4273104D /* MatchesListParts.swift */; };
 		B2746566BFD0529E026851E0 /* MatchesProvider.swift in Sources */ = {isa = PBXBuildFile; fileRef = 9DFB5D71BF011E8355B794C8 /* MatchesProvider.swift */; };
 		14418EA9B0D8C8EB72587BB7 /* MatchesStore.swift in Sources */ = {isa = PBXBuildFile; fileRef = 2F0ECCDA6E17123AA3AA7979 /* MatchesStore.swift */; };
 		C195401E644CFC0C9EB11105 /* MatchesView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 174F43D684A1F326EA49A21D /* MatchesView.swift */; };
@@ -79,6 +80,7 @@
 		6E13E05D457CB1F58186E564 /* MatchDetailSections.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "MatchDetailSections.swift"; sourceTree = "<group>"; };
 		6AD85485638010C84F5039B0 /* MatchDetailView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "MatchDetailView.swift"; sourceTree = "<group>"; };
 		FE0AA8A927ED1330F0E70081 /* MatchRow.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "MatchRow.swift"; sourceTree = "<group>"; };
+		E7751FA553FE927A4273104D /* MatchesListParts.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "MatchesListParts.swift"; sourceTree = "<group>"; };
 		9DFB5D71BF011E8355B794C8 /* MatchesProvider.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "MatchesProvider.swift"; sourceTree = "<group>"; };
 		2F0ECCDA6E17123AA3AA7979 /* MatchesStore.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "MatchesStore.swift"; sourceTree = "<group>"; };
 		174F43D684A1F326EA49A21D /* MatchesView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "MatchesView.swift"; sourceTree = "<group>"; };
@@ -186,6 +188,7 @@
 				6E13E05D457CB1F58186E564 /* MatchDetailSections.swift */,
 				6AD85485638010C84F5039B0 /* MatchDetailView.swift */,
 				FE0AA8A927ED1330F0E70081 /* MatchRow.swift */,
+				E7751FA553FE927A4273104D /* MatchesListParts.swift */,
 				9DFB5D71BF011E8355B794C8 /* MatchesProvider.swift */,
 				2F0ECCDA6E17123AA3AA7979 /* MatchesStore.swift */,
 				174F43D684A1F326EA49A21D /* MatchesView.swift */,
@@ -364,6 +367,7 @@
 				E98AB9D5B7AEA61FF1027848 /* MatchDetailSections.swift in Sources */,
 				C20ECCDE443DF27540855340 /* MatchDetailView.swift in Sources */,
 				A90758EC42B1AF4D86B31C0E /* MatchRow.swift in Sources */,
+				CE8E970128D4DF9B6AF564A8 /* MatchesListParts.swift in Sources */,
 				B2746566BFD0529E026851E0 /* MatchesProvider.swift in Sources */,
 				14418EA9B0D8C8EB72587BB7 /* MatchesStore.swift in Sources */,
 				C195401E644CFC0C9EB11105 /* MatchesView.swift in Sources */,

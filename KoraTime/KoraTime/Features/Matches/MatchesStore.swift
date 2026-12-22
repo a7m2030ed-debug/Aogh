@@ -10,7 +10,8 @@ final class MatchesStore {
     var selectedDay: Date = KTDate.startOfDay(Date())
     var query: String = ""
     var liveOnly: Bool = false
-    /// «اعرض كل المباريات» مؤقتاً، متجاوزاً البطولات المختارة.
+    /// «كل المباريات» بدل «مبارياتي». من اختار بطولات يبدأ بمبارياته، ومن
+    /// اختار فرقاً فقط يبدأ بالكل: مبارياته وحدها قد لا تتجاوز واحدة في اليوم.
     var showAllLeagues: Bool = false
     var isLoading: Bool = false
     var errorMessage: String?
@@ -23,11 +24,15 @@ final class MatchesStore {
 
     init(settings: AppSettings) {
         self.settings = settings
+        self.showAllLeagues = settings.matchLeagues.isEmpty
     }
 
+    /// شريط الأيام حول اليوم، أو حول تاريخ اختير من التقويم خارجه.
     var days: [Date] {
         let today = KTDate.startOfDay(Date())
-        return (-4...10).map { KTDate.adding(days: $0, to: today) }
+        let around = (-4...10).map { KTDate.adding(days: $0, to: today) }
+        if around.contains(where: { KTDate.isSameDay($0, selectedDay) }) { return around }
+        return (-4...10).map { KTDate.adding(days: $0, to: selectedDay) }
     }
 
     var allMatchesForDay: [Match] {
@@ -44,9 +49,12 @@ final class MatchesStore {
     /// هل اختار المستخدم بطولات بعينها؟ لا شيء يعني كل البطولات.
     var hasLeagueChoice: Bool { !settings.matchLeagues.isEmpty }
 
-    /// هل الجدول يُظهر بطولات المستخدم فقط الآن؟ البحث يتجاوز الاختيار.
+    /// لـ«مبارياتي» معنى: بطولات مختارة أو فرق مفضّلة.
+    var hasMine: Bool { hasLeagueChoice || !settings.favoriteTeams.isEmpty }
+
+    /// هل الجدول يُظهر مباريات المستخدم فقط الآن؟ البحث يتجاوز الاختيار.
     var isLeagueFiltered: Bool {
-        hasLeagueChoice && !showAllLeagues
+        hasMine && !showAllLeagues
             && query.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
     }
 
@@ -57,8 +65,9 @@ final class MatchesStore {
         guard isLeagueFiltered else { return candidates }
         let leagues = MatchLeagueFilter(settings.matchLeagues)
         let favorites = FavoriteTeams(settings.favoriteTeams)
+        let byLeague = hasLeagueChoice
         return candidates.filter { match in
-            leagues.shows(match.competition)
+            (byLeague && leagues.shows(match.competition))
                 || favorites.isFavorite(match.homeName) || favorites.isFavorite(match.awayName)
         }
     }
@@ -71,6 +80,33 @@ final class MatchesStore {
 
     var liveCount: Int {
         allMatchesForDay.filter(\.isLive).count
+    }
+
+    /// أبرز مباراة في اليوم: مباراة فريق المستخدم، وإلا الجارية أو الأقرب في
+    /// أهم بطولة. لا تظهر مع البحث ولا «المباشرة»، ولا في يوم مباراتين.
+    var featured: Match? {
+        guard !liveOnly, query.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else { return nil }
+        let visible = visibleMatches
+        guard visible.count >= 3 else { return nil }
+        let favorites = FavoriteTeams(settings.favoriteTeams)
+        let now = Date()
+        func soonest(_ list: [Match]) -> Match? {
+            list.filter { $0.status == .scheduled && ($0.kickoff ?? .distantPast) > now }
+                .min { ($0.kickoff ?? .distantFuture) < ($1.kickoff ?? .distantFuture) }
+        }
+        let mine = visible.filter { favorites.isFavorite($0.homeName) || favorites.isFavorite($0.awayName) }
+        if let live = mine.first(where: \.isLive) { return live }
+        if let next = soonest(mine) { return next }
+        if let any = mine.first { return any }
+        // الأقسام مرتّبة بالأهمية: الجارية في أهمها، ثم أقرب مباراة فيه، ثم
+        // جارية في غيره، ثم أقرب مباراة في أول قسم فيه مباريات قادمة
+        let ranked = sections
+        guard let top = ranked.first else { return nil }
+        if let live = top.matches.first(where: \.isLive) { return live }
+        if let next = soonest(top.matches) { return next }
+        for section in ranked { if let live = section.matches.first(where: \.isLive) { return live } }
+        for section in ranked { if let next = soonest(section.matches) { return next } }
+        return top.matches.first
     }
 
     /// المباريات مرتّبة تحت بطولاتها: البطولة التي فيها مباراة مباشرة أولاً.
@@ -321,7 +357,7 @@ final class MatchesStore {
     func invalidate() {
         cache.removeAll()
         errorMessage = nil
-        showAllLeagues = false
+        showAllLeagues = settings.matchLeagues.isEmpty
         load(force: true)
     }
 

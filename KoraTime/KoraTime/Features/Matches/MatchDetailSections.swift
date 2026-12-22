@@ -4,10 +4,11 @@ import SwiftUI
 // نسخة مطابقة لـ MatchDetailScreen.kt في أندرويد.
 
 enum MatchDetailTab: Int, CaseIterable {
-    case lineups, events, stats, form
+    case details, lineups, events, stats, form
 
     var title: String {
         switch self {
+        case .details: return L.s("match_tab_details")
         case .lineups: return L.s("match_tab_lineups")
         case .events: return L.s("match_tab_events")
         case .stats: return L.s("match_tab_stats")
@@ -20,27 +21,29 @@ struct MatchDetailTabs: View {
     @Binding var selection: MatchDetailTab
 
     var body: some View {
-        HStack(spacing: 4) {
-            ForEach(MatchDetailTab.allCases, id: \.self) { item in
-                let selected = item == selection
-                Button { selection = item } label: {
-                    Text(item.title)
-                        .font(.system(size: 13, weight: selected ? .bold : .medium))
-                        .lineLimit(1)
-                        .minimumScaleFactor(0.75)
-                        .frame(maxWidth: .infinity)
-                        .padding(.vertical, 10)
-                        .background(
-                            RoundedRectangle(cornerRadius: 12, style: .continuous)
-                                .fill(selected ? KT.accent.opacity(0.16) : Color.clear)
-                        )
-                        .foregroundStyle(selected ? KT.accent : KT.textSecondary)
-                        .contentShape(Rectangle())
+        // خمسة أقسام لا تتّسع لها الشاشة الضيقة: الشريط يُسحب أفقياً
+        ScrollView(.horizontal, showsIndicators: false) {
+            HStack(spacing: 4) {
+                ForEach(MatchDetailTab.allCases, id: \.self) { item in
+                    let selected = item == selection
+                    Button { selection = item } label: {
+                        Text(item.title)
+                            .font(.system(size: 13, weight: selected ? .bold : .medium))
+                            .lineLimit(1)
+                            .padding(.horizontal, 14)
+                            .padding(.vertical, 10)
+                            .background(
+                                RoundedRectangle(cornerRadius: 12, style: .continuous)
+                                    .fill(selected ? KT.accent.opacity(0.16) : Color.clear)
+                            )
+                            .foregroundStyle(selected ? KT.accent : KT.textSecondary)
+                            .contentShape(Rectangle())
+                    }
+                    .buttonStyle(.plain)
                 }
-                .buttonStyle(.plain)
             }
+            .padding(4)
         }
-        .padding(4)
         .background(RoundedRectangle(cornerRadius: 16, style: .continuous).fill(KT.card))
     }
 }
@@ -120,6 +123,274 @@ private struct CardMark: View {
         RoundedRectangle(cornerRadius: 2)
             .fill(red ? KT.live : KT.gold)
             .frame(width: width, height: height)
+    }
+}
+
+// MARK: - التفاصيل
+
+private let yearDate: DateFormatter = {
+    let formatter = DateFormatter()
+    formatter.locale = Locale(identifier: "en_US_POSIX")
+    formatter.dateFormat = "d/M/yy"
+    return formatter
+}()
+
+struct DetailsSectionView: View {
+    let match: Match
+    let detail: MatchDetailData
+    let arabic: Bool
+
+    var body: some View {
+        VStack(spacing: 12) {
+            infoCard
+            if let h2h = detail.headToHead {
+                HeadToHeadCard(match: match, h2h: h2h, arabic: arabic)
+            }
+            if !detail.standings.isEmpty {
+                StandingsCard(detail: detail, arabic: arabic)
+            }
+        }
+    }
+
+    private struct InfoLine: Identifiable {
+        let id: String
+        let icon: String
+        let title: String
+        let value: String
+    }
+
+    private var lines: [InfoLine] {
+        var rows: [InfoLine] = []
+        if let kickoff = match.kickoff ?? detail.kickoff {
+            rows.append(InfoLine(id: "kickoff", icon: "calendar", title: L.s("detail_kickoff"),
+                                 value: "\(KTDate.fullDay.string(from: kickoff)) — \(KTDate.time(kickoff))"))
+        }
+        let competition = match.competition.isEmpty
+            ? ArabicNames.league(detail.competition ?? "", enabled: arabic)
+            : match.competitionTitle(arabic: arabic)
+        if !competition.isEmpty {
+            rows.append(InfoLine(id: "competition", icon: "trophy", title: L.s("detail_competition"),
+                                 value: competition))
+        }
+        let info = detail.info
+        if let venue = info?.venue ?? match.venue, !venue.isEmpty {
+            let place = [venue, info?.city].compactMap { $0 }.joined(separator: " · ")
+            rows.append(InfoLine(id: "venue", icon: "mappin.and.ellipse", title: L.s("detail_venue"), value: place))
+        }
+        if let info {
+            if let attendance = info.attendance {
+                let formatter = NumberFormatter()
+                formatter.numberStyle = .decimal
+                formatter.locale = Locale(identifier: "en_US")
+                rows.append(InfoLine(id: "attendance", icon: "person.3", title: L.s("detail_attendance"),
+                                     value: formatter.string(from: NSNumber(value: attendance)) ?? "\(attendance)"))
+            }
+            if let referee = info.referee {
+                rows.append(InfoLine(id: "referee", icon: "flag", title: L.s("detail_referee"), value: referee))
+            }
+        }
+        return rows
+    }
+
+    private var infoCard: some View {
+        VStack(spacing: 0) {
+            ForEach(Array(lines.enumerated()), id: \.element.id) { index, line in
+                if index > 0 {
+                    Rectangle().fill(KT.hairline).frame(height: 1)
+                }
+                HStack(spacing: 10) {
+                    Image(systemName: line.icon)
+                        .font(.system(size: 13))
+                        .foregroundStyle(KT.accent.opacity(0.85))
+                        .frame(width: 20)
+                    Text(line.title)
+                        .font(.system(size: 13))
+                        .foregroundStyle(KT.textSecondary)
+                    Spacer(minLength: 8)
+                    Text(line.value)
+                        .font(.system(size: 13, weight: .semibold))
+                        .foregroundStyle(KT.text)
+                        .multilineTextAlignment(.trailing)
+                        .lineLimit(2)
+                }
+                .padding(.vertical, 11)
+            }
+        }
+        .padding(.horizontal, 12)
+        .ktCard(padding: 4, radius: 14)
+    }
+}
+
+private struct HeadToHeadCard: View {
+    let match: Match
+    let h2h: HeadToHead
+    let arabic: Bool
+
+    private let awayTint = Color.white.opacity(0.8)
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 12) {
+            Text(L.s("match_h2h_title"))
+                .font(.system(size: 14, weight: .bold))
+                .foregroundStyle(KT.text)
+            HStack {
+                tally(h2h.homeWins, label: L.s("match_h2h_wins"), color: KT.accent) {
+                    TeamBadge(name: match.homeName, url: match.homeBadge, size: 26)
+                }
+                tally(h2h.draws, label: L.s("match_h2h_draws"), color: KT.textFaint) {
+                    Color.clear.frame(width: 26, height: 26)
+                }
+                tally(h2h.awayWins, label: L.s("match_h2h_wins"), color: awayTint) {
+                    TeamBadge(name: match.awayName, url: match.awayBadge, size: 26)
+                }
+            }
+            bar
+            Text(L.s("match_h2h_last", h2h.games.count))
+                .font(.system(size: 12))
+                .foregroundStyle(KT.textFaint)
+            ForEach(Array(h2h.games.enumerated()), id: \.offset) { _, game in
+                HStack(spacing: 6) {
+                    Text(game.date.map { yearDate.string(from: $0) } ?? "")
+                        .font(.system(size: 11))
+                        .foregroundStyle(KT.textFaint)
+                        .frame(width: 54, alignment: .leading)
+                    Text(ArabicNames.team(game.homeName, enabled: arabic))
+                        .font(.system(size: 12))
+                        .foregroundStyle(KT.text)
+                        .lineLimit(1)
+                        .frame(maxWidth: .infinity, alignment: .trailing)
+                    TeamBadge(name: game.homeName, url: game.homeLogo, size: 18)
+                    Text("\(game.homeScore.map(String.init) ?? "-") - \(game.awayScore.map(String.init) ?? "-")")
+                        .font(.system(size: 13, weight: .bold))
+                        .foregroundStyle(KT.text)
+                        .frame(width: 48)
+                        .padding(.vertical, 2)
+                        .background(RoundedRectangle(cornerRadius: 6).fill(KT.cardHigh))
+                        .environment(\.layoutDirection, .leftToRight)
+                    TeamBadge(name: game.awayName, url: game.awayLogo, size: 18)
+                    Text(ArabicNames.team(game.awayName, enabled: arabic))
+                        .font(.system(size: 12))
+                        .foregroundStyle(KT.text)
+                        .lineLimit(1)
+                        .frame(maxWidth: .infinity, alignment: .leading)
+                }
+            }
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .ktCard(padding: 12, radius: 14)
+    }
+
+    private func tally<Badge: View>(_ count: Int, label: String, color: Color, @ViewBuilder badge: () -> Badge) -> some View {
+        VStack(spacing: 4) {
+            badge()
+            Text("\(count)")
+                .font(.system(size: 22, weight: .heavy))
+                .foregroundStyle(color)
+            Text(label)
+                .font(.system(size: 11))
+                .foregroundStyle(KT.textSecondary)
+        }
+        .frame(maxWidth: .infinity)
+    }
+
+    private var bar: some View {
+        let total = max(h2h.homeWins + h2h.draws + h2h.awayWins, 1)
+        return GeometryReader { geo in
+            let gaps = CGFloat([h2h.homeWins, h2h.draws, h2h.awayWins].filter { $0 > 0 }.count - 1) * 3
+            let usable = max(geo.size.width - max(gaps, 0), 0)
+            HStack(spacing: 3) {
+                if h2h.homeWins > 0 {
+                    Rectangle().fill(KT.accent).frame(width: usable * CGFloat(h2h.homeWins) / CGFloat(total))
+                }
+                if h2h.draws > 0 {
+                    Rectangle().fill(KT.textFaint).frame(width: usable * CGFloat(h2h.draws) / CGFloat(total))
+                }
+                if h2h.awayWins > 0 {
+                    Rectangle().fill(awayTint).frame(width: usable * CGFloat(h2h.awayWins) / CGFloat(total))
+                }
+            }
+        }
+        .frame(height: 6)
+        .clipShape(RoundedRectangle(cornerRadius: 3))
+    }
+}
+
+private struct StandingsCard: View {
+    let detail: MatchDetailData
+    let arabic: Bool
+
+    @State private var expanded = false
+
+    private var ours: Set<String> { Set([detail.homeID, detail.awayID].compactMap { $0 }) }
+
+    private var title: String {
+        guard let competition = detail.competition else { return L.s("standings_title") }
+        return L.s("standings_title") + " · " + ArabicNames.league(competition, enabled: arabic)
+    }
+
+    private var rows: [StandingRow] {
+        expanded ? detail.standings : detail.standings.filter { ours.contains($0.teamID) }
+    }
+
+    var body: some View {
+        if !rows.isEmpty {
+            VStack(spacing: 6) {
+                Text(title)
+                    .font(.system(size: 14, weight: .bold))
+                    .foregroundStyle(KT.text)
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                line(rank: "#", name: "", logo: nil, played: L.s("standings_played"),
+                     goalDiff: L.s("standings_gd"), points: L.s("standings_points"), header: true, highlight: false)
+                ForEach(rows, id: \.teamID) { row in
+                    line(rank: row.rank > 0 ? "\(row.rank)" : "",
+                         name: ArabicNames.team(row.name, enabled: arabic),
+                         logo: row.logo,
+                         played: "\(row.played)",
+                         goalDiff: row.goalDiff,
+                         points: "\(row.points)",
+                         header: false,
+                         highlight: ours.contains(row.teamID))
+                }
+                if detail.standings.count > rows.count || expanded {
+                    Button {
+                        withAnimation(.snappy) { expanded.toggle() }
+                    } label: {
+                        Text(L.s(expanded ? "standings_show_less" : "standings_show_all"))
+                            .font(.system(size: 13, weight: .bold))
+                            .foregroundStyle(KT.accent)
+                            .frame(maxWidth: .infinity)
+                            .padding(.vertical, 8)
+                            .contentShape(Rectangle())
+                    }
+                    .buttonStyle(.plain)
+                }
+            }
+            .ktCard(padding: 12, radius: 14)
+        }
+    }
+
+    private func line(rank: String, name: String, logo: URL?, played: String, goalDiff: String,
+                      points: String, header: Bool, highlight: Bool) -> some View {
+        let color = header ? KT.textFaint : KT.text
+        let size: CGFloat = header ? 11 : 13
+        return HStack(spacing: 6) {
+            Text(rank).font(.system(size: size)).foregroundStyle(color).frame(width: 22)
+            if !header {
+                TeamBadge(name: name, url: logo, size: 20)
+            }
+            Text(name)
+                .font(.system(size: size, weight: highlight ? .bold : .regular))
+                .foregroundStyle(color)
+                .lineLimit(1)
+                .frame(maxWidth: .infinity, alignment: .leading)
+            Text(played).font(.system(size: size)).foregroundStyle(color).frame(width: 30)
+            Text(goalDiff).font(.system(size: size)).foregroundStyle(color).frame(width: 38)
+                .environment(\.layoutDirection, .leftToRight)
+            Text(points).font(.system(size: size, weight: .bold)).foregroundStyle(color).frame(width: 34)
+        }
+        .padding(.horizontal, 6)
+        .padding(.vertical, header ? 2 : 6)
+        .background(RoundedRectangle(cornerRadius: 8).fill(highlight ? KT.accent.opacity(0.12) : Color.clear))
     }
 }
 

@@ -144,12 +144,14 @@ jobs:
             xcrun simctl io "$UDID" screenshot "screenshots/$3.png"
             echo "التُقطت: $3"
           }
+          match_shot 401900900 details match-details
           match_shot 401900900 lineups match-lineup
           match_shot 401900900 events match-events
           match_shot 401900900 stats match-stats
           UPCOMING_ID=$(python3 ../.github/scripts/upcoming_match.py || true)
           echo "مباراة قادمة: ${UPCOMING_ID:-لا يوجد}"
           if [ -n "$UPCOMING_ID" ]; then
+            match_shot "$UPCOMING_ID" details match-upcoming-details
             match_shot "$UPCOMING_ID" lineups match-upcoming
             match_shot "$UPCOMING_ID" form match-upcoming-form
           fi

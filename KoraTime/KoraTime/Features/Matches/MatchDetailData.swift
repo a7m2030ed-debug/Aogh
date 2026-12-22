@@ -70,6 +70,42 @@ struct FormGame: Hashable {
     let competition: String?
 }
 
+/// معلومات المباراة: الملعب والحضور والحكم، كما يرسلها المصدر.
+struct MatchInfo: Hashable {
+    let venue: String?
+    let city: String?
+    let attendance: Int?
+    let referee: String?
+}
+
+struct HeadToHeadGame: Hashable {
+    let date: Date?
+    let homeName: String
+    let awayName: String
+    let homeLogo: URL?
+    let awayLogo: URL?
+    let homeScore: Int?
+    let awayScore: Int?
+}
+
+/// المواجهات السابقة من جهة مضيف هذه المباراة: فوزه، التعادل، فوز ضيفه.
+struct HeadToHead: Hashable {
+    let homeWins: Int
+    let draws: Int
+    let awayWins: Int
+    let games: [HeadToHeadGame]
+}
+
+struct StandingRow: Hashable {
+    let teamID: String
+    let name: String
+    let logo: URL?
+    let rank: Int
+    let played: Int
+    let goalDiff: String
+    let points: Int
+}
+
 struct MatchDetailData {
     let eventID: String
     let home: TeamLineup?
@@ -90,6 +126,12 @@ struct MatchDetailData {
     let awayLogo: URL?
     let kickoff: Date?
     let competition: String?
+    let homeID: String?
+    let awayID: String?
+    let info: MatchInfo?
+    let headToHead: HeadToHead?
+    /// ترتيب المجموعة التي فيها الفريقان (أو الدوري كاملاً).
+    let standings: [StandingRow]
 }
 
 private typealias JSON = [String: Any]
@@ -208,8 +250,95 @@ enum MatchDetailLoader {
             homeLogo: homeSide?.obj("team").flatMap { logo($0) },
             awayLogo: awaySide?.obj("team").flatMap { logo($0) },
             kickoff: start,
-            competition: root.obj("header")?.obj("league")?.str("name")
+            competition: root.obj("header")?.obj("league")?.str("name"),
+            homeID: homeID,
+            awayID: awayID,
+            info: info(root),
+            headToHead: headToHead(root, homeID: homeID),
+            standings: standings(root, homeID: homeID, awayID: awayID)
         )
+    }
+
+    private static func info(_ root: JSON) -> MatchInfo? {
+        guard let game = root.obj("gameInfo") else { return nil }
+        let venue = game.obj("venue")
+        let name = venue?.str("fullName")
+        // المصدر يكتب أحياناً اسم ملعب في خانة المدينة
+        let city = venue?.obj("address")?.str("city").flatMap { city -> String? in
+            if city.localizedCaseInsensitiveContains("stadium") { return nil }
+            if let name, name.localizedCaseInsensitiveContains(city) { return nil }
+            return city
+        }
+        let attendance = game.number("attendance").map { Int($0) }.flatMap { $0 > 0 ? $0 : nil }
+        let referee = game.arr("officials").first.flatMap { $0.str("displayName") ?? $0.str("fullName") }
+        if name == nil && attendance == nil && referee == nil { return nil }
+        return MatchInfo(venue: name, city: city, attendance: attendance, referee: referee)
+    }
+
+    /// آخر المواجهات بين الفريقين، الأحدث أولاً، وحصيلتها من جهة المضيف.
+    private static func headToHead(_ root: JSON, homeID: String?) -> HeadToHead? {
+        let series = root.arr("seasonseries")
+        guard let block = series.first(where: { $0.str("type") == "head-to-head" }) ?? series.first else { return nil }
+        var games: [(game: HeadToHeadGame, ourHomeAtHome: Bool)] = []
+        for event in block.arr("events") {
+            let sides = event.arr("competitors")
+            guard let home = sides.first(where: { $0.str("homeAway") == "home" }),
+                  let away = sides.first(where: { $0.str("homeAway") == "away" }) else { continue }
+            let done = event.obj("statusType")?.flag("completed") == true || event.str("status") == "post"
+            guard done else { continue }
+            let game = HeadToHeadGame(
+                date: espnDate(event.str("date")),
+                homeName: home.obj("team")?.str("displayName") ?? "",
+                awayName: away.obj("team")?.str("displayName") ?? "",
+                homeLogo: home.obj("team").flatMap { logo($0) },
+                awayLogo: away.obj("team").flatMap { logo($0) },
+                homeScore: home.str("score").flatMap { Int($0) },
+                awayScore: away.str("score").flatMap { Int($0) }
+            )
+            games.append((game: game, ourHomeAtHome: home.obj("team")?.str("id") == homeID))
+        }
+        guard !games.isEmpty else { return nil }
+        games.sort { ($0.game.date ?? .distantPast) > ($1.game.date ?? .distantPast) }
+
+        var wins = 0
+        var draws = 0
+        var losses = 0
+        for entry in games {
+            guard let homeScore = entry.game.homeScore, let awayScore = entry.game.awayScore else { continue }
+            let ours = entry.ourHomeAtHome ? homeScore : awayScore
+            let theirs = entry.ourHomeAtHome ? awayScore : homeScore
+            if ours > theirs { wins += 1 } else if ours < theirs { losses += 1 } else { draws += 1 }
+        }
+        return HeadToHead(homeWins: wins, draws: draws, awayWins: losses, games: games.map(\.game))
+    }
+
+    /// ترتيب المجموعة التي فيها أحد الفريقين، أو أول مجموعة.
+    private static func standings(_ root: JSON, homeID: String?, awayID: String?) -> [StandingRow] {
+        let groups = root.obj("standings")?.arr("groups") ?? []
+        func entries(_ group: JSON) -> [JSON] { group.obj("standings")?.arr("entries") ?? [] }
+        let chosen = groups.first { group in
+            entries(group).contains { $0.str("id") == homeID || $0.str("id") == awayID }
+        } ?? groups.first
+        guard let group = chosen else { return [] }
+        let rows: [StandingRow] = entries(group).compactMap { entry -> StandingRow? in
+            guard let id = entry.str("id") else { return nil }
+            var stats: [String: String] = [:]
+            for stat in entry.arr("stats") {
+                if let name = stat.str("name") { stats[name] = stat.str("displayValue") ?? stat.str("value") ?? "" }
+            }
+            func whole(_ key: String) -> Int { stats[key].flatMap { Double($0) }.map { Int($0) } ?? 0 }
+            let logoURL = entry.arr("logo").first?.str("href") ?? entry.str("logo")
+            return StandingRow(
+                teamID: id,
+                name: entry.str("team") ?? "",
+                logo: logoURL.flatMap { URL(string: $0) },
+                rank: whole("rank"),
+                played: whole("gamesPlayed"),
+                goalDiff: stats["pointDifferential"] ?? "",
+                points: whole("points")
+            )
+        }
+        return rows.sorted { ($0.rank > 0 ? $0.rank : Int.max) < ($1.rank > 0 ? $1.rank : Int.max) }
     }
 
     private static func logo(_ team: JSON) -> URL? {

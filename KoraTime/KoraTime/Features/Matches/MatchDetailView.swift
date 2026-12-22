@@ -9,15 +9,13 @@ struct MatchDetailView: View {
     @Environment(AppRouter.self) private var router
     @Environment(\.openURL) private var openURL
 
-    @State private var tick = Date()
     @State private var detail: MatchDetailData?
     @State private var failed = false
     // القسم الأول التشكيلة، ويمكن اختيار غيره عند التشغيل للقطات: -KTMatchSection stats
     @State private var section: MatchDetailTab = UserDefaults.standard.string(forKey: "KTMatchSection")
-        .flatMap { name in MatchDetailTab.allCases.first { "\($0)" == name } } ?? .lineups
+        .flatMap { name in MatchDetailTab.allCases.first { "\($0)" == name } } ?? .details
     @State private var reloadToken = 0
 
-    private let ticker = Timer.publish(every: 30, on: .main, in: .common).autoconnect()
 
     var body: some View {
         ZStack {
@@ -26,19 +24,27 @@ struct MatchDetailView: View {
             ScrollView {
                 VStack(spacing: 16) {
                     scoreboard
-                    if let countdown = countdownText {
-                        Text(countdown)
-                            .font(.system(size: 13, weight: .bold))
-                            .foregroundStyle(KT.accent)
-                            .padding(.horizontal, 16)
-                            .padding(.vertical, 8)
-                            .background(Capsule().fill(KT.accent.opacity(0.14)))
+                    if status == .scheduled, let kickoff = match.kickoff {
+                        // يتحدّث كل ثانية وحده، دون إعادة رسم الصفحة كلها
+                        TimelineView(.periodic(from: .now, by: 1)) { context in
+                            if let countdown = Self.countdownText(to: kickoff, now: context.date) {
+                                Text(countdown)
+                                    .font(.system(size: 13, weight: .bold))
+                                    .foregroundStyle(KT.accent)
+                                    .monospacedDigit()
+                                    .padding(.horizontal, 16)
+                                    .padding(.vertical, 8)
+                                    .background(Capsule().fill(KT.accent.opacity(0.14)))
+                            }
+                        }
                     }
                     actions
+                    // قسم «التفاصيل» فيه الموعد والملعب والبطولة، فلا نكرّرها تحته
                     if MatchDetailLoader.espnID(match) != nil {
                         sections
+                    } else {
+                        details
                     }
-                    details
                 }
                 .padding(.horizontal, 16)
                 .padding(.vertical, 12)
@@ -46,7 +52,6 @@ struct MatchDetailView: View {
         }
         .navigationTitle(match.competitionTitle(arabic: settings.arabicNames))
         .navigationBarTitleDisplayMode(.inline)
-        .onReceive(ticker) { tick = $0 }
         .task(id: reloadToken) { await keepLoading() }
     }
 
@@ -220,9 +225,14 @@ struct MatchDetailView: View {
         .padding(.vertical, 12)
     }
 
-    private var countdownText: String? {
-        guard status == .scheduled, let kickoff = match.kickoff else { return nil }
-        _ = tick // يعيد الحساب مع كل نبضة مؤقّت
+    /// خلال يوم من البداية: عدّ بالثواني «02:48:42»، وقبله «بعد ٢ ي ٣ س».
+    private static func countdownText(to kickoff: Date, now: Date) -> String? {
+        let left = Int(kickoff.timeIntervalSince(now))
+        guard left > 0 else { return nil }
+        if left < 24 * 3600 {
+            let clock = String(format: "%02d:%02d:%02d", left / 3600, (left % 3600) / 60, left % 60)
+            return L.s("kickoff_countdown") + " " + clock
+        }
         return KTDate.countdown(to: kickoff).map { L.s("starts_in", $0) }
     }
 
@@ -244,6 +254,8 @@ struct MatchDetailView: View {
             VStack(spacing: 12) {
                 MatchDetailTabs(selection: $section)
                 switch section {
+                case .details:
+                    DetailsSectionView(match: match, detail: detail, arabic: settings.arabicNames)
                 case .lineups:
                     LineupSectionView(match: match, detail: detail, arabic: settings.arabicNames)
                 case .events:

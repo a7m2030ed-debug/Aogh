@@ -8,6 +8,7 @@ struct MatchesView: View {
 
     @State private var isSearching = false
     @State private var path: [Match] = []
+    @State private var showCalendar = false
     @FocusState private var searchFocused: Bool
 
     var body: some View {
@@ -19,6 +20,9 @@ struct MatchesView: View {
 
                 VStack(spacing: 0) {
                     header
+                    if store.hasMine && store.query.isEmpty {
+                        MineToggle(showAll: $store.showAllLeagues)
+                    }
                     DateStrip(days: store.days,
                               selected: store.selectedDay,
                               onSelect: { store.select(day: $0) })
@@ -49,6 +53,9 @@ struct MatchesView: View {
             path = [match]
         }
         .onDisappear { store.stopLiveUpdates() }
+        .sheet(isPresented: $showCalendar) {
+            CalendarSheet(selected: store.selectedDay) { store.select(day: $0) }
+        }
     }
 
     // MARK: - الأجزاء
@@ -59,6 +66,15 @@ struct MatchesView: View {
             subtitle: subtitleText,
             trailing: AnyView(
                 HStack(spacing: 14) {
+                    Button {
+                        showCalendar = true
+                    } label: {
+                        Image(systemName: "calendar")
+                            .font(.system(size: 16, weight: .semibold))
+                            .foregroundStyle(KT.textSecondary)
+                    }
+                    .accessibilityLabel(L.s("pick_date"))
+
                     Button {
                         withAnimation(.snappy) {
                             isSearching.toggle()
@@ -129,7 +145,8 @@ struct MatchesView: View {
                 store.liveOnly = true
             }
             Spacer()
-            Text(KTDate.dayLabel(store.selectedDay))
+            Text(KTDate.dayLabel(store.selectedDay)
+                 + (store.sections.isEmpty ? "" : " · " + matchesCountText(store.visibleMatches.count)))
                 .font(.system(size: 11, weight: .semibold))
                 .foregroundStyle(KT.textFaint)
         }
@@ -140,7 +157,7 @@ struct MatchesView: View {
     @ViewBuilder
     private var list: some View {
         ScrollView {
-            LazyVStack(spacing: 14, pinnedViews: []) {
+            LazyVStack(spacing: 12, pinnedViews: []) {
                 if store.isLoading && store.allMatchesForDay.isEmpty {
                     KTLoading(title: L.s("loading_matches_day", KTDate.dayLabel(store.selectedDay)))
                 } else if let error = store.errorMessage, store.allMatchesForDay.isEmpty {
@@ -180,46 +197,18 @@ struct MatchesView: View {
                         )
                     }
                 } else {
-                    ForEach(store.sections) { section in
-                        VStack(spacing: 8) {
-                            KTSectionHeader(
-                                title: section.title,
-                                subtitle: nil,
-                                badgeURL: section.badge,
-                                trailing: section.liveCount > 0 ? L.s("section_live_count", section.liveCount) : nil
-                            )
-                            ForEach(section.matches) { match in
-                                NavigationLink(value: match) {
-                                    MatchRow(match: match, arabicNames: settings.arabicNames)
-                                }
-                                .buttonStyle(.plain)
-                            }
-                        }
-                        .padding(.horizontal, 16)
-                    }
-
-                    // بقية مباريات اليوم على بُعد لمسة، والعودة إلى بطولات
-                    // المستخدم كذلك. التعديل الدائم من الإعدادات.
-                    let hidden = store.hiddenCount
-                    let showingAll = store.showAllLeagues && store.hasLeagueChoice
-                        && store.query.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
-                    if hidden > 0 || showingAll {
-                        Button {
-                            store.showAllLeagues.toggle()
-                        } label: {
-                            Text(hidden > 0 ? L.s("show_all_matches_count", hidden) : L.s("show_my_leagues"))
-                                .font(.system(size: 13, weight: .bold))
-                                .foregroundStyle(KT.accent)
-                                .frame(maxWidth: .infinity)
-                                .padding(.vertical, 12)
-                                .background(KT.card, in: RoundedRectangle(cornerRadius: 14, style: .continuous))
-                                .overlay(
-                                    RoundedRectangle(cornerRadius: 14, style: .continuous)
-                                        .stroke(KT.hairline, lineWidth: 1)
-                                )
+                    if let top = store.featured {
+                        NavigationLink(value: top) {
+                            FeaturedMatchCard(match: top, arabicNames: settings.arabicNames)
                         }
                         .buttonStyle(.plain)
                         .padding(.horizontal, 16)
+                    }
+
+                    // كل بطولة في بطاقة واحدة: رأس بشعارها واسمها، ثم مبارياتها صفوفاً
+                    ForEach(store.sections) { section in
+                        LeagueCard(section: section, arabicNames: settings.arabicNames)
+                            .padding(.horizontal, 16)
                     }
 
                     Text(store.attribution)
@@ -255,9 +244,11 @@ struct DateStrip: View {
                 .padding(.horizontal, 16)
             }
             // بعد اكتمال التخطيط، لا قبله — وإلا بقي الشريط عند طرفه الأول.
-            .task {
+            // عند الفتح نُظهر اليوم، وإذا اختير تاريخ من التقويم خارج الشريط نُظهره
+            .task(id: days.first) {
                 try? await Task.sleep(for: .milliseconds(300))
-                proxy.scrollTo(KTDate.startOfDay(Date()).timeIntervalSince1970, anchor: .center)
+                let target = days.first(where: { KTDate.isSameDay($0, selected) }) ?? KTDate.startOfDay(Date())
+                proxy.scrollTo(target.timeIntervalSince1970, anchor: .center)
             }
         }
         .frame(height: 62)
