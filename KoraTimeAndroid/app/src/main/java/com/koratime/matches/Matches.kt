@@ -1,6 +1,7 @@
 package com.koratime.matches
 
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.lifecycle.ViewModel
@@ -81,6 +82,14 @@ data class Match(
         return haystack.contains(trimmed, ignoreCase = true)
     }
 }
+
+/** يوم في قائمة «نتائجي»: مبارياته تحت بطولاتها، وأبرز مباراة إن كان اليوم. */
+data class FeedDay(
+    val day: Date,
+    val count: Int,
+    val featured: Match?,
+    val sections: List<MatchSection>
+)
 
 data class MatchSection(
     val id: String,
@@ -241,6 +250,13 @@ class MatchesViewModel(private val settings: Settings) : ViewModel() {
         private set
     var lastUpdated by mutableStateOf<Date?>(null)
         private set
+    /** التقويم مفتوح؟ زرّه في الشريط العلوي والنافذة في الجدول. */
+    var calendarOpen by mutableStateOf(false)
+    /** يزيد كلما وصل يوم جديد إلى «نتائجي» فتُعاد قراءتها. */
+    private var feedVersion by mutableIntStateOf(0)
+    var feedLoading by mutableStateOf(false)
+        private set
+    private var feedJob: Job? = null
 
     private val cache = HashMap<String, List<Match>>()
     private var loadJob: Job? = null
@@ -305,10 +321,10 @@ class MatchesViewModel(private val settings: Settings) : ViewModel() {
     }
 
     /**
-     * «كل المباريات» بدل «مبارياتي». من اختار بطولات يبدأ بمبارياته، ومن
-     * اختار فرقاً فقط يبدأ بالكل: مبارياته وحدها قد لا تتجاوز واحدة في اليوم.
+     * «جميع النتائج» بدل «نتائجي». من اختار فرقاً أو بطولات يبدأ بمبارياته
+     * في الأيام القادمة، ومن لم يختر شيئاً يبدأ بكل مباريات اليوم.
      */
-    var showAllLeagues by mutableStateOf(settings.matchLeagues.isEmpty())
+    var showAllLeagues by mutableStateOf(settings.matchLeagues.isEmpty() && settings.favoriteTeams.isEmpty())
 
     /** هل اختار المستخدم بطولات بعينها؟ لا شيء يعني كل البطولات. */
     val hasLeagueChoice: Boolean
@@ -350,41 +366,42 @@ class MatchesViewModel(private val settings: Settings) : ViewModel() {
     }
 
     val sections: List<MatchSection>
-        get() {
-            val arabic = settings.arabicNames
-            val favorites = FavoriteTeams(settings.favoriteTeams)
-            fun isFavorite(match: Match) =
-                favorites.isFavorite(match.homeName) || favorites.isFavorite(match.awayName)
+        get() = sectionsOf(filteredDay().first)
 
-            val visible = filteredDay().first
-            return visible
-                .groupBy { it.competitionTitle(arabic) }
-                .map { (title, items) ->
-                    MatchSection(
-                        id = title,
-                        title = title,
-                        badge = items.firstOrNull()?.competitionBadge,
-                        // مباراة فريق المستخدم أولاً، ثم الجارية، ثم بالموعد
-                        matches = items.sortedWith(
-                            compareByDescending<Match> { isFavorite(it) }
-                                .thenByDescending { it.isLive }
-                                .thenBy { it.kickoff?.time ?: Long.MAX_VALUE }
-                        )
+    private fun sectionsOf(visible: List<Match>): List<MatchSection> {
+        val arabic = settings.arabicNames
+        val favorites = FavoriteTeams(settings.favoriteTeams)
+        fun isFavorite(match: Match) =
+            favorites.isFavorite(match.homeName) || favorites.isFavorite(match.awayName)
+
+        return visible
+            .groupBy { it.competitionTitle(arabic) }
+            .map { (title, items) ->
+                MatchSection(
+                    id = title,
+                    title = title,
+                    badge = items.firstOrNull()?.competitionBadge,
+                    // مباراة فريق المستخدم أولاً، ثم الجارية، ثم بالموعد
+                    matches = items.sortedWith(
+                        compareByDescending<Match> { isFavorite(it) }
+                            .thenByDescending { it.isLive }
+                            .thenBy { it.kickoff?.time ?: Long.MAX_VALUE }
                     )
-                }
-                // البطولة التي يلعب فيها فريق المستخدم اليوم أولاً، ثم دوري
-                // فريقه كاملاً، ثم دورياته المختارة، ثم الأهمية العامة.
-                // والأهمية قبل «فيها مباراة مباشرة»: كان دوري صغير فيه مباراة
-                // جارية يقفز فوق روشن والدوريات الكبرى، وهذا عكس المطلوب.
-                .sortedWith(
-                    compareByDescending<MatchSection> { section -> section.matches.any { isFavorite(it) } }
-                        .thenBy { teamLeagueRank(it.title, favorites) }
-                        .thenBy { favoriteRank(it.title) }
-                        .thenBy { CompetitionPriority.rank(it.title) }
-                        .thenByDescending { it.liveCount > 0 }
-                        .thenBy { it.title }
                 )
-        }
+            }
+            // البطولة التي يلعب فيها فريق المستخدم اليوم أولاً، ثم دوري
+            // فريقه كاملاً، ثم دورياته المختارة، ثم الأهمية العامة.
+            // والأهمية قبل «فيها مباراة مباشرة»: كان دوري صغير فيه مباراة
+            // جارية يقفز فوق روشن والدوريات الكبرى، وهذا عكس المطلوب.
+            .sortedWith(
+                compareByDescending<MatchSection> { section -> section.matches.any { isFavorite(it) } }
+                    .thenBy { teamLeagueRank(it.title, favorites) }
+                    .thenBy { favoriteRank(it.title) }
+                    .thenBy { CompetitionPriority.rank(it.title) }
+                    .thenByDescending { it.liveCount > 0 }
+                    .thenBy { it.title }
+            )
+    }
 
     /** عدد المباريات الظاهرة في اليوم بعد التصفية. */
     val visibleCount: Int get() = filteredDay().first.size
@@ -396,27 +413,99 @@ class MatchesViewModel(private val settings: Settings) : ViewModel() {
     val featured: Match?
         get() {
             if (liveOnly || query.isNotBlank()) return null
-            val favorites = FavoriteTeams(settings.favoriteTeams)
             val all = filteredDay().first
             if (all.size < 3) return null
-            val now = System.currentTimeMillis()
-            fun soonest(list: List<Match>) = list
-                .filter { it.status == MatchStatus.SCHEDULED && (it.kickoff?.time ?: 0) > now }
-                .minByOrNull { it.kickoff?.time ?: Long.MAX_VALUE }
-            val mine = all.filter { favorites.isFavorite(it.homeName) || favorites.isFavorite(it.awayName) }
-            mine.firstOrNull { it.isLive }?.let { return it }
-            soonest(mine)?.let { return it }
-            mine.firstOrNull()?.let { return it }
-            // الأقسام مرتّبة بالأهمية: الجارية في أهمها، ثم أقرب مباراة فيه،
-            // ثم جارية في غيره، ثم أقرب مباراة في أول قسم فيه مباريات قادمة
-            val ranked = sections
-            val top = ranked.firstOrNull() ?: return null
-            top.matches.firstOrNull { it.isLive }?.let { return it }
-            soonest(top.matches)?.let { return it }
-            ranked.firstNotNullOfOrNull { section -> section.matches.firstOrNull { it.isLive } }?.let { return it }
-            ranked.firstNotNullOfOrNull { section -> soonest(section.matches) }?.let { return it }
-            return top.matches.firstOrNull()
+            return featuredOf(all)
         }
+
+    private fun featuredOf(all: List<Match>): Match? {
+        val favorites = FavoriteTeams(settings.favoriteTeams)
+        val now = System.currentTimeMillis()
+        fun soonest(list: List<Match>) = list
+            .filter { it.status == MatchStatus.SCHEDULED && (it.kickoff?.time ?: 0) > now }
+            .minByOrNull { it.kickoff?.time ?: Long.MAX_VALUE }
+        val mine = all.filter { favorites.isFavorite(it.homeName) || favorites.isFavorite(it.awayName) }
+        mine.firstOrNull { it.isLive }?.let { return it }
+        soonest(mine)?.let { return it }
+        mine.firstOrNull()?.let { return it }
+        // الأقسام مرتّبة بالأهمية: الجارية في أهمها، ثم أقرب مباراة فيه،
+        // ثم جارية في غيره، ثم أقرب مباراة في أول قسم فيه مباريات قادمة
+        val ranked = sectionsOf(all)
+        val top = ranked.firstOrNull() ?: return null
+        top.matches.firstOrNull { it.isLive }?.let { return it }
+        soonest(top.matches)?.let { return it }
+        ranked.firstNotNullOfOrNull { section -> section.matches.firstOrNull { it.isLive } }?.let { return it }
+        ranked.firstNotNullOfOrNull { section -> soonest(section.matches) }?.let { return it }
+        return top.matches.firstOrNull()
+    }
+
+    /** مباريات المستخدم من قائمة يوم: بطولاته المختارة وفرقه المفضّلة. */
+    private fun mineOf(list: List<Match>): List<Match> {
+        val leagues = MatchLeagueFilter(settings.matchLeagues)
+        val favorites = FavoriteTeams(settings.favoriteTeams)
+        return list.filter {
+            (!liveOnly || it.isLive) &&
+                ((hasLeagueChoice && leagues.shows(it.competition)) ||
+                    favorites.isFavorite(it.homeName) || favorites.isFavorite(it.awayName))
+        }
+    }
+
+    /** أيام «نتائجي»: من أمس إلى أسبوع قادم. */
+    private val feedDays: List<Date>
+        get() {
+            val today = KTDate.startOfDay(Date())
+            return (-1..7).map { KTDate.adding(it, today) }
+        }
+
+    /**
+     * «نتائجي» قائمة واحدة متصلة بالأيام: كل يوم فيه مباريات للمستخدم يظهر
+     * بعنوانه وعدده، واليوم يبدأ بأبرز مباراة فيه.
+     */
+    val mineFeed: List<FeedDay>
+        get() {
+            @Suppress("UNUSED_VARIABLE") val version = feedVersion // يعيد القراءة مع كل يوم يصل
+            return feedDays.mapNotNull { day ->
+                val all = cache[KTDate.apiDay.format(day)] ?: return@mapNotNull null
+                val mine = mineOf(all)
+                val isToday = KTDate.isSameDay(day, Date())
+                val top = if (isToday && !liveOnly) featuredOf(mine.ifEmpty { all }) else null
+                if (mine.isEmpty() && top == null) return@mapNotNull null
+                FeedDay(
+                    day = day,
+                    count = mine.size,
+                    featured = top,
+                    sections = sectionsOf(mine.filter { it.id != top?.id })
+                )
+            }
+        }
+
+    /** يحمّل أيام «نتائجي» الناقصة: اليوم أولاً ثم الأقرب فالأقرب. */
+    fun loadFeed(force: Boolean = false) {
+        if (feedJob?.isActive == true && !force) return
+        val today = KTDate.startOfDay(Date())
+        val order = feedDays.sortedBy { kotlin.math.abs(it.time - today.time) }
+        feedJob?.cancel()
+        feedJob = viewModelScope.launch {
+            feedLoading = true
+            try {
+                for (day in order) {
+                    val key = KTDate.apiDay.format(day)
+                    if (!force && cache.containsKey(key)) continue
+                    try {
+                        cache[key] = fetch(day)
+                        feedVersion++
+                    } catch (error: CancellationException) {
+                        throw error
+                    } catch (_: Exception) {
+                        // يوم تعذّر لا يوقف بقية الأيام
+                    }
+                }
+            } finally {
+                feedLoading = false
+                feedVersion++
+            }
+        }
+    }
 
     fun select(day: Date) {
         if (KTDate.isSameDay(day, selectedDay)) return
@@ -443,42 +532,11 @@ class MatchesViewModel(private val settings: Settings) : ViewModel() {
 
         loadJob = viewModelScope.launch {
             try {
-                // أربعة مسارات بالترتيب:
-                // ١. مفتاح المستخدم الشخصي إن وضعه — حصّته وحده.
-                // ٢. الوسيط المنشور إن وُجد — يملك المفتاح ويخزّن.
-                // ٣. ESPN — الجدول كاملاً بلا مفتاح، وفيه روشن وآسيا. وهذا
-                //    ما يراه أغلب الناس ما دام الوسيط غير منشور.
-                // ٤. المصدر القديم بحدوده — شبكة أمان حين يسقط ما قبله.
-                val apiKey = settings.apiFootballKey.trim()
-                var proxy = AppConfig.cachedProxyBase
-                if (proxy == null && apiKey.isBlank()) {
-                    // أوّل تشغيل لم يصله الإعداد المنشور بعد
-                    proxy = AppConfig.load()?.proxyBase
-                }
-
-                val primary = if (apiKey.isNotBlank() || proxy != null) {
-                    ApiFootballProvider(apiKey, proxy).matches(day)
-                } else {
-                    emptyList()
-                }
-                // يوم فارغ قد يكون حدّ الخطة أو عطباً في الوسيط، لا يوماً بلا
-                // مباريات — فنسأل ESPN ثم المصدر القديم قبل إظهار شاشة خالية.
-                val espn = if (primary.isEmpty()) {
-                    try {
-                        EspnProvider().matches(day)
-                    } catch (error: CancellationException) {
-                        throw error
-                    } catch (error: Exception) {
-                        emptyList()
-                    }
-                } else {
-                    emptyList()
-                }
-                val result = primary.ifEmpty { espn }
-                    .ifEmpty { SportsDbProvider(settings.sportsDbKey).matches(day) }
+                val result = fetch(day)
                 cache[key] = result
                 lastUpdated = Date()
                 errorMessage = null
+                feedVersion++
             } catch (error: CancellationException) {
                 throw error
             } catch (error: Exception) {
@@ -494,6 +552,44 @@ class MatchesViewModel(private val settings: Settings) : ViewModel() {
     fun refresh() {
         load(force = true)
     }
+
+    /** يجلب مباريات يوم من أول مصدر يُرجع شيئاً. */
+    private suspend fun fetch(day: Date): List<Match> {
+        // أربعة مسارات بالترتيب:
+        // ١. مفتاح المستخدم الشخصي إن وضعه — حصّته وحده.
+        // ٢. الوسيط المنشور إن وُجد — يملك المفتاح ويخزّن.
+        // ٣. ESPN — الجدول كاملاً بلا مفتاح، وفيه روشن وآسيا. وهذا
+        //    ما يراه أغلب الناس ما دام الوسيط غير منشور.
+        // ٤. المصدر القديم بحدوده — شبكة أمان حين يسقط ما قبله.
+        val apiKey = settings.apiFootballKey.trim()
+        var proxy = AppConfig.cachedProxyBase
+        if (proxy == null && apiKey.isBlank()) {
+            // أوّل تشغيل لم يصله الإعداد المنشور بعد
+            proxy = AppConfig.load()?.proxyBase
+        }
+
+        val primary = if (apiKey.isNotBlank() || proxy != null) {
+            ApiFootballProvider(apiKey, proxy).matches(day)
+        } else {
+            emptyList()
+        }
+        // يوم فارغ قد يكون حدّ الخطة أو عطباً في الوسيط، لا يوماً بلا
+        // مباريات — فنسأل ESPN ثم المصدر القديم قبل إظهار شاشة خالية.
+        val espn = if (primary.isEmpty()) {
+            try {
+                EspnProvider().matches(day)
+            } catch (error: CancellationException) {
+                throw error
+            } catch (error: Exception) {
+                emptyList()
+            }
+        } else {
+            emptyList()
+        }
+        return primary.ifEmpty { espn }
+            .ifEmpty { SportsDbProvider(settings.sportsDbKey).matches(day) }
+    }
+
 
     /** تحديث صامت كل دقيقة ما دامت الشاشة ظاهرة. */
     fun startLiveUpdates() {
@@ -511,6 +607,21 @@ class MatchesViewModel(private val settings: Settings) : ViewModel() {
                 if (liveCount > 0 || KTDate.isSameDay(selectedDay, Date())) {
                     load(force = true)
                 }
+                // «نتائجي» تعرض اليوم دائماً ولو كان المختار يوماً آخر
+                if (!showAllLeagues && !KTDate.isSameDay(selectedDay, Date())) refreshFeedToday()
+            }
+        }
+    }
+
+    private fun refreshFeedToday() {
+        val today = KTDate.startOfDay(Date())
+        viewModelScope.launch {
+            try {
+                cache[KTDate.apiDay.format(today)] = fetch(today)
+                feedVersion++
+            } catch (error: CancellationException) {
+                throw error
+            } catch (_: Exception) {
             }
         }
     }
@@ -522,7 +633,8 @@ class MatchesViewModel(private val settings: Settings) : ViewModel() {
 
     fun invalidate() {
         cache.clear()
-        showAllLeagues = settings.matchLeagues.isEmpty()
+        showAllLeagues = settings.matchLeagues.isEmpty() && settings.favoriteTeams.isEmpty()
         load(force = true)
+        loadFeed(force = true)
     }
 }

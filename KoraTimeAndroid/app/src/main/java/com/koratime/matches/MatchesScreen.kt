@@ -1,5 +1,6 @@
 package com.koratime.matches
 
+import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -8,72 +9,75 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.LazyListScope
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.Refresh
 import androidx.compose.material3.CircularProgressIndicator
-import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
+import androidx.compose.material3.DatePicker
+import androidx.compose.material3.DatePickerDialog
+import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
+import androidx.compose.material3.rememberDatePickerState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.produceState
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import androidx.compose.ui.res.stringResource
-import coil.compose.AsyncImage
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.compose.LocalLifecycleOwner
+import coil.compose.AsyncImage
+import com.koratime.R
 import com.koratime.core.ArabicNames
 import com.koratime.core.KTDate
-import com.koratime.R
 import com.koratime.ui.KT
 import com.koratime.ui.KTMessage
 import com.koratime.ui.LiveBadge
-import com.koratime.ui.SectionTitle
-import java.util.Date
-import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.lazy.itemsIndexed
-import androidx.compose.material.icons.filled.DateRange
-import androidx.compose.material3.DatePicker
-import androidx.compose.material3.DatePickerDialog
-import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.TextButton
-import androidx.compose.material3.rememberDatePickerState
-import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.produceState
-import androidx.compose.runtime.remember
-import androidx.compose.runtime.setValue
 import java.util.Calendar
+import java.util.Date
 import java.util.Locale
 import java.util.TimeZone
 import kotlinx.coroutines.delay
 
+/**
+ * جدول المباريات: «نتائجي» قائمة متصلة بالأيام فيها مباريات فرق المستخدم
+ * وبطولاته، و«جميع النتائج» كل مباريات يوم مختار. كل بطولة في بطاقة.
+ */
 @Composable
 fun MatchesScreen(
     model: MatchesViewModel,
     arabicNames: Boolean,
     onOpenMatch: (Match) -> Unit
 ) {
-    LaunchedEffect(Unit) { model.loadIfNeeded() }
+    LaunchedEffect(Unit) {
+        model.loadIfNeeded()
+        model.loadFeed()
+    }
 
     // التحديث كل دقيقة ما دامت الشاشة ظاهرة فقط: كان يستمر في تبويب آخر
     // والتطبيق في الخلفية، فيستهلك النت والبطارية بلا فائدة.
@@ -93,188 +97,540 @@ fun MatchesScreen(
         }
     }
 
-    var showCalendar by remember { mutableStateOf(false) }
-
-    Column(modifier = Modifier.fillMaxWidth()) {
-        SectionTitle(
-            title = stringResource(R.string.matches_title),
-            subtitle = when {
-                model.liveCount > 0 -> stringResource(R.string.matches_live_now, model.liveCount)
-                model.lastUpdated != null -> stringResource(R.string.last_updated, KTDate.time(model.lastUpdated!!))
-                else -> KTDate.dayLabel(model.selectedDay)
-            },
-            trailing = {
-                Row {
-                    IconButton(onClick = { showCalendar = true }) {
-                        Icon(Icons.Filled.DateRange, contentDescription = stringResource(R.string.pick_date), tint = KT.textSecondary)
-                    }
-                    IconButton(onClick = { model.refresh() }) {
-                        Icon(Icons.Filled.Refresh, contentDescription = stringResource(R.string.refresh), tint = KT.textSecondary)
-                    }
-                }
-            }
-        )
-
-        if (showCalendar) {
+    Column(modifier = Modifier.fillMaxSize().background(MS.bg)) {
+        if (model.calendarOpen) {
             CalendarDialog(
                 selected = model.selectedDay,
-                onPick = { model.select(it) },
-                onDismiss = { showCalendar = false }
+                onPick = {
+                    // التاريخ المختار يُعرض كاملاً في «جميع النتائج»
+                    model.showAllLeagues = true
+                    model.select(it)
+                },
+                onDismiss = { model.calendarOpen = false }
             )
         }
 
-        if (model.hasMine && model.query.isBlank()) {
-            MineToggle(showAll = model.showAllLeagues, onSelect = { model.showAllLeagues = it })
-        }
+        ScoresTabs(showAll = model.showAllLeagues, onSelect = { model.showAllLeagues = it })
 
-        DateStrip(
-            days = model.days,
-            selected = model.selectedDay,
-            onSelect = { model.select(it) }
-        )
-
-        FilterRow(
-            liveOnly = model.liveOnly,
-            dayLabel = KTDate.dayLabel(model.selectedDay) +
-                (if (model.sections.isNotEmpty()) " · " + matchesCount(model.visibleCount) else ""),
-            onSelect = { model.liveOnly = it }
-        )
-
-        val sections = model.sections
-        val hidden = model.hiddenCount
-        when {
-            model.isLoading && sections.isEmpty() -> Box(
-                modifier = Modifier.fillMaxWidth().padding(vertical = 48.dp),
-                contentAlignment = Alignment.Center
-            ) {
-                CircularProgressIndicator(color = KT.accent)
-            }
-
-            model.errorMessage != null && sections.isEmpty() -> KTMessage(
-                title = stringResource(R.string.matches_error),
-                message = model.errorMessage,
-                actionLabel = stringResource(R.string.retry),
-                onAction = { model.refresh() }
-            )
-
-            // اليوم فيه مباريات لكن ليست في بطولات المستخدم
-            sections.isEmpty() && hidden > 0 -> KTMessage(
-                title = stringResource(R.string.no_matches_mine),
-                message = stringResource(R.string.hidden_matches_hint, hidden),
-                actionLabel = stringResource(R.string.show_all_matches),
-                onAction = { model.showAllLeagues = true }
-            )
-
-            sections.isEmpty() -> KTMessage(
-                title = if (model.liveOnly) stringResource(R.string.no_live_matches) else stringResource(R.string.no_matches_day),
-                message = if (model.liveOnly) stringResource(R.string.try_all_hint)
-                else stringResource(R.string.pick_another_day)
-            )
-
-            else -> LazyColumn(
-                contentPadding = PaddingValues(horizontal = 16.dp, vertical = 8.dp)
-            ) {
-                model.featured?.let { top ->
-                    item(key = "featured") {
-                        FeaturedMatch(top, arabicNames) { onOpenMatch(top) }
-                        Spacer(Modifier.height(14.dp))
-                    }
-                }
-                // كل بطولة في بطاقة واحدة: رأس بشعارها واسمها، ثم مبارياتها صفوفاً
-                sections.forEach { section ->
-                    item(key = "header-${section.id}") {
-                        CompetitionHeader(section)
-                    }
-                    itemsIndexed(section.matches, key = { _, match -> match.id }) { index, match ->
-                        MatchLine(
-                            match = match,
-                            arabicNames = arabicNames,
-                            last = index == section.matches.lastIndex,
-                            onClick = { onOpenMatch(match) }
-                        )
-                    }
-                    item(key = "gap-${section.id}") { Spacer(Modifier.height(12.dp)) }
-                }
-                item {
-                    Text(
-                        model.attribution,
-                        fontSize = 10.sp,
-                        color = KT.textFaint,
-                        modifier = Modifier.fillMaxWidth().padding(top = 10.dp),
-                        textAlign = TextAlign.Center
-                    )
-                }
-            }
+        if (model.showAllLeagues) {
+            AllScores(model, arabicNames, onOpenMatch)
+        } else {
+            MyScores(model, arabicNames, onOpenMatch)
         }
     }
 }
 
+/** أزرار الشريط العلوي لتبويب المباريات: «مباشر» والتقويم بتاريخ اليوم المختار. */
 @Composable
-private fun CompetitionHeader(section: MatchSection) {
+fun MatchesTopActions(model: MatchesViewModel) {
+    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(14.dp)) {
+        Text(
+            stringResource(R.string.live_pill),
+            fontSize = 12.sp,
+            fontWeight = FontWeight.Bold,
+            color = if (model.liveOnly) Color.White else MS.textSecondary,
+            modifier = Modifier
+                .clip(CircleShape)
+                .background(if (model.liveOnly) MS.live else MS.cardHigh)
+                .clickable { model.liveOnly = !model.liveOnly }
+                .padding(horizontal = 12.dp, vertical = 5.dp)
+        )
+        CalendarIcon(
+            day = if (model.showAllLeagues) model.selectedDay else Date(),
+            onClick = { model.calendarOpen = true }
+        )
+    }
+}
+
+/** أيقونة تقويم برقم اليوم داخلها. */
+@Composable
+private fun CalendarIcon(day: Date, onClick: () -> Unit) {
+    val label = stringResource(R.string.pick_date)
+    Box(
+        modifier = Modifier
+            .size(36.dp)
+            .clip(RoundedCornerShape(8.dp))
+            .semantics { contentDescription = label }
+            .clickable(onClickLabel = label) { onClick() },
+        contentAlignment = Alignment.Center
+    ) {
+        Column(
+            modifier = Modifier
+                .size(width = 22.dp, height = 22.dp)
+                .clip(RoundedCornerShape(4.dp))
+                .border(1.6.dp, MS.textSecondary, RoundedCornerShape(4.dp)),
+            horizontalAlignment = Alignment.CenterHorizontally
+        ) {
+            Box(Modifier.fillMaxWidth().height(4.dp).background(MS.textSecondary))
+            Text(
+                KTDate.dayNumber(day).let { toLatinDigits(it) },
+                fontSize = 10.sp,
+                lineHeight = 12.sp,
+                fontWeight = FontWeight.Bold,
+                color = MS.text
+            )
+        }
+    }
+}
+
+/** «نتائجي | جميع النتائج» بخط أزرق تحت المختار. */
+@Composable
+private fun ScoresTabs(showAll: Boolean, onSelect: (Boolean) -> Unit) {
+    Column(Modifier.fillMaxWidth()) {
+        Row(Modifier.fillMaxWidth()) {
+            listOf(false to R.string.matches_mine, true to R.string.matches_all).forEach { (all, title) ->
+                val on = all == showAll
+                Column(
+                    modifier = Modifier
+                        .weight(1f)
+                        .clickable { onSelect(all) },
+                    horizontalAlignment = Alignment.CenterHorizontally
+                ) {
+                    Text(
+                        stringResource(title),
+                        fontSize = 15.sp,
+                        fontWeight = if (on) FontWeight.Bold else FontWeight.Medium,
+                        color = if (on) MS.text else MS.textSecondary,
+                        modifier = Modifier.padding(vertical = 11.dp)
+                    )
+                    Box(
+                        Modifier
+                            .fillMaxWidth()
+                            .height(3.dp)
+                            .background(if (on) MS.accent else Color.Transparent)
+                    )
+                }
+            }
+        }
+        Box(Modifier.fillMaxWidth().height(1.dp).background(MS.hairline))
+    }
+}
+
+// ————— نتائجي —————
+
+@OptIn(ExperimentalFoundationApi::class)
+@Composable
+private fun MyScores(model: MatchesViewModel, arabicNames: Boolean, onOpenMatch: (Match) -> Unit) {
+    if (!model.hasMine) {
+        KTMessage(
+            title = stringResource(R.string.no_matches_mine),
+            message = stringResource(R.string.matches_mine_setup),
+            actionLabel = stringResource(R.string.matches_all),
+            onAction = { model.showAllLeagues = true }
+        )
+        return
+    }
+    val feed = model.mineFeed
+    if (feed.isEmpty()) {
+        if (model.feedLoading) {
+            Loading()
+        } else {
+            KTMessage(
+                title = stringResource(if (model.liveOnly) R.string.no_live_matches else R.string.no_matches_mine),
+                message = stringResource(if (model.liveOnly) R.string.try_all_hint else R.string.matches_mine_none),
+                actionLabel = stringResource(R.string.matches_all),
+                onAction = { model.showAllLeagues = true }
+            )
+        }
+        return
+    }
+
+    val state = rememberLazyListState()
+    // يبدأ من اليوم لا من أمس: أمس فوقه لمن يسحب للأعلى
+    val todayIndex = remember(feed) { firstItemOfToday(feed) }
+    LaunchedEffect(todayIndex > 0) {
+        if (todayIndex > 0 && state.firstVisibleItemIndex == 0) state.scrollToItem(todayIndex)
+    }
+
+    LazyColumn(state = state, contentPadding = PaddingValues(bottom = 16.dp)) {
+        feed.forEach { block ->
+            val dayKey = block.day.time
+            stickyHeader(key = "bar-$dayKey") {
+                DayBar(block.day, block.count)
+            }
+            item(key = "head-$dayKey") {
+                DayHeading(block.day, block.count)
+            }
+            block.featured?.let { top ->
+                item(key = "featured-$dayKey") {
+                    FeaturedCard(top, arabicNames) { onOpenMatch(top) }
+                    Spacer(Modifier.height(12.dp))
+                }
+            }
+            leagueCards(block.sections, "d$dayKey", arabicNames, onOpenMatch)
+        }
+        item(key = "attribution") { Attribution(model.attribution) }
+    }
+}
+
+/** موضع أول عنصر لليوم في القائمة: لكل يوم شريط وعنوان وأبرز مباراة وبطاقاته. */
+private fun firstItemOfToday(feed: List<FeedDay>): Int {
+    var index = 0
+    for (block in feed) {
+        if (KTDate.isSameDay(block.day, Date())) return index
+        index += 2 + (if (block.featured != null) 1 else 0) + block.sections.size * 2
+    }
+    return 0
+}
+
+/** الشريط الثابت أعلى القائمة: «اليوم (مباراة واحدة)». */
+@Composable
+private fun DayBar(day: Date, count: Int) {
     Row(
         modifier = Modifier
             .fillMaxWidth()
-            .clip(RoundedCornerShape(topStart = 16.dp, topEnd = 16.dp))
-            .background(KT.cardHigh)
-            .padding(horizontal = 12.dp, vertical = 10.dp),
-        verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(8.dp)
+            .background(MS.bar)
+            .padding(vertical = 7.dp),
+        horizontalArrangement = Arrangement.Center,
+        verticalAlignment = Alignment.CenterVertically
     ) {
-        TeamBadge(section.title, section.badge, size = 22)
+        Text(dayTitle(day), fontSize = 13.sp, fontWeight = FontWeight.Bold, color = MS.text)
+        if (count > 0) {
+            Text(" (${matchesCount(count)})", fontSize = 13.sp, color = MS.textSecondary)
+        }
+    }
+}
+
+/** عنوان اليوم في وسط القائمة: «— اليوم —» وتحته عدد مبارياته. */
+@Composable
+private fun DayHeading(day: Date, count: Int) {
+    Column(
+        modifier = Modifier.fillMaxWidth().padding(top = 18.dp, bottom = 12.dp),
+        horizontalAlignment = Alignment.CenterHorizontally
+    ) {
+        Text("—  ${dayTitle(day)}  —", fontSize = 17.sp, fontWeight = FontWeight.Medium, color = MS.text)
+        if (count > 0) {
+            Text(matchesCount(count), fontSize = 13.sp, color = MS.textSecondary)
+        }
+    }
+}
+
+/** «اليوم» و«أمس» و«غداً»، وغيرها «السبت 26 ديسمبر». */
+@Composable
+private fun dayTitle(day: Date): String {
+    val today = KTDate.startOfDay(Date())
+    val near = (-1..1).any { KTDate.isSameDay(day, KTDate.adding(it, today)) }
+    return if (near) KTDate.dayLabel(day) else KTDate.weekdayAndDate(day)
+}
+
+// ————— جميع النتائج —————
+
+@Composable
+private fun AllScores(model: MatchesViewModel, arabicNames: Boolean, onOpenMatch: (Match) -> Unit) {
+    DateStrip(days = model.days, selected = model.selectedDay, onSelect = { model.select(it) })
+    Box(Modifier.fillMaxWidth().height(1.dp).background(MS.hairline))
+
+    val sections = model.sections
+    val hidden = model.hiddenCount
+    when {
+        model.isLoading && sections.isEmpty() -> Loading()
+
+        model.errorMessage != null && sections.isEmpty() -> KTMessage(
+            title = stringResource(R.string.matches_error),
+            message = model.errorMessage,
+            actionLabel = stringResource(R.string.retry),
+            onAction = { model.refresh() }
+        )
+
+        sections.isEmpty() && hidden > 0 -> KTMessage(
+            title = stringResource(R.string.no_matches_mine),
+            message = stringResource(R.string.hidden_matches_hint, hidden),
+            actionLabel = stringResource(R.string.show_all_matches),
+            onAction = { model.showAllLeagues = true }
+        )
+
+        sections.isEmpty() -> KTMessage(
+            title = if (model.liveOnly) stringResource(R.string.no_live_matches) else stringResource(R.string.no_matches_day),
+            message = if (model.liveOnly) stringResource(R.string.try_all_hint)
+            else stringResource(R.string.pick_another_day)
+        )
+
+        else -> LazyColumn(contentPadding = PaddingValues(bottom = 16.dp)) {
+            item(key = "bar") { DayBar(model.selectedDay, model.visibleCount) }
+            item(key = "gap") { Spacer(Modifier.height(10.dp)) }
+            model.featured?.let { top ->
+                item(key = "featured") {
+                    FeaturedCard(top, arabicNames) { onOpenMatch(top) }
+                    Spacer(Modifier.height(12.dp))
+                }
+            }
+            leagueCards(sections, "all", arabicNames, onOpenMatch)
+            item(key = "attribution") { Attribution(model.attribution) }
+        }
+    }
+}
+
+/** كل بطولة: رأس بشعارها واسمها، ثم صفوف مبارياتها، داخل بطاقة واحدة. */
+private fun LazyListScope.leagueCards(
+    sections: List<MatchSection>,
+    prefix: String,
+    arabicNames: Boolean,
+    onOpenMatch: (Match) -> Unit
+) {
+    sections.forEach { section ->
+        item(key = "$prefix-${section.id}") {
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = 10.dp)
+                    .clip(RoundedCornerShape(12.dp))
+                    .background(MS.card)
+            ) {
+                LeagueHeader(section)
+                section.matches.forEach { match ->
+                    Box(Modifier.fillMaxWidth().height(1.dp).background(MS.hairline))
+                    MatchRow365(match, arabicNames) { onOpenMatch(match) }
+                }
+            }
+        }
+        item(key = "$prefix-gap-${section.id}") { Spacer(Modifier.height(12.dp)) }
+    }
+}
+
+@Composable
+private fun LeagueHeader(section: MatchSection) {
+    Row(
+        modifier = Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 11.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(10.dp)
+    ) {
+        LeagueLogo(section.title, section.badge)
         Text(
             section.title,
-            fontSize = 14.sp,
+            fontSize = 15.sp,
             fontWeight = FontWeight.Bold,
-            color = KT.text,
+            color = MS.text,
             maxLines = 1,
             overflow = TextOverflow.Ellipsis,
             modifier = Modifier.weight(1f)
         )
         if (section.liveCount > 0) {
-            Text(stringResource(R.string.section_live_count, section.liveCount), fontSize = 11.sp, color = KT.live)
+            Text(stringResource(R.string.section_live_count, section.liveCount), fontSize = 11.sp, color = MS.live)
         }
-        Text(
-            "${section.matches.size}",
-            fontSize = 11.sp,
-            fontWeight = FontWeight.Bold,
-            color = KT.textFaint,
-            modifier = Modifier
-                .clip(CircleShape)
-                .background(KT.card)
-                .padding(horizontal = 8.dp, vertical = 2.dp)
-        )
     }
 }
 
-/** «مبارياتي» (البطولات المختارة والفرق المفضّلة) أو كل مباريات اليوم. */
 @Composable
-private fun MineToggle(showAll: Boolean, onSelect: (Boolean) -> Unit) {
+private fun LeagueLogo(title: String, url: String?) {
+    if (url != null) {
+        AsyncImage(model = url, contentDescription = null, modifier = Modifier.size(24.dp))
+    } else {
+        TeamBadge(title, null, size = 24)
+    }
+}
+
+/** صف مباراة: اسم المضيف وشعاره يميناً، والموعد أو النتيجة وسطاً، والضيف يساراً. */
+@Composable
+private fun MatchRow365(match: Match, arabicNames: Boolean, onClick: () -> Unit) {
     Row(
         modifier = Modifier
             .fillMaxWidth()
-            .padding(horizontal = 16.dp, vertical = 6.dp)
-            .clip(RoundedCornerShape(14.dp))
-            .background(KT.card)
-            .padding(4.dp),
-        horizontalArrangement = Arrangement.spacedBy(4.dp)
+            .clickable { onClick() }
+            .padding(horizontal = 12.dp, vertical = 14.dp),
+        verticalAlignment = Alignment.CenterVertically
     ) {
-        listOf(false to R.string.matches_mine, true to R.string.matches_all).forEach { (all, title) ->
-            val on = all == showAll
-            Text(
-                stringResource(title),
-                fontSize = 13.sp,
-                fontWeight = if (on) FontWeight.Bold else FontWeight.Medium,
-                color = if (on) KT.accent else KT.textSecondary,
-                textAlign = TextAlign.Center,
-                modifier = Modifier
-                    .weight(1f)
-                    .clip(RoundedCornerShape(10.dp))
-                    .background(if (on) KT.accent.copy(alpha = 0.16f) else androidx.compose.ui.graphics.Color.Transparent)
-                    .clickable { onSelect(all) }
-                    .padding(vertical = 9.dp)
-            )
+        RowTeam(match.homeTitle(arabicNames), match.homeName, match.homeBadge, isHome = true, modifier = Modifier.weight(1f))
+        MatchCenter(match, Modifier.width(92.dp), big = false)
+        RowTeam(match.awayTitle(arabicNames), match.awayName, match.awayBadge, isHome = false, modifier = Modifier.weight(1f))
+    }
+}
+
+/** وسط الصف: الموعد قبل البداية، والنتيجة مع الدقيقة أو «انتهت» بعدها. */
+@Composable
+private fun MatchCenter(match: Match, modifier: Modifier, big: Boolean) {
+    Column(modifier = modifier, horizontalAlignment = Alignment.CenterHorizontally) {
+        val scoreSize = if (big) 22.sp else 18.sp
+        when {
+            match.hasScore && match.status != MatchStatus.SCHEDULED -> {
+                if (!match.isLive) {
+                    Text(match.centerCaption, fontSize = 11.sp, color = MS.textSecondary, maxLines = 1)
+                }
+                Text(
+                    "${match.homeScore} - ${match.awayScore}",
+                    fontSize = scoreSize,
+                    fontWeight = FontWeight.Bold,
+                    color = MS.text,
+                    maxLines = 1
+                )
+                if (match.isLive) {
+                    Text(
+                        match.progress ?: stringResource(R.string.status_live),
+                        fontSize = 11.sp,
+                        fontWeight = FontWeight.Bold,
+                        color = MS.live,
+                        maxLines = 1
+                    )
+                }
+            }
+            match.status == MatchStatus.POSTPONED || match.status == MatchStatus.CANCELED -> {
+                Text(match.status.label, fontSize = 13.sp, fontWeight = FontWeight.Bold, color = MS.gold, maxLines = 1)
+            }
+            else -> {
+                Text(
+                    match.kickoff?.let { KTDate.time(it) } ?: "–",
+                    fontSize = if (big) 21.sp else 17.sp,
+                    fontWeight = FontWeight.Medium,
+                    color = MS.text,
+                    maxLines = 1
+                )
+            }
         }
     }
+}
+
+@Composable
+private fun RowTeam(name: String, rawName: String, badge: String?, isHome: Boolean, modifier: Modifier) {
+    Row(
+        modifier = modifier,
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = if (isHome) Arrangement.Start else Arrangement.End
+    ) {
+        if (isHome) {
+            TeamName(name, Modifier.weight(1f, fill = false), TextAlign.Start)
+            TeamBadge(rawName, badge, size = 28)
+        } else {
+            TeamBadge(rawName, badge, size = 28)
+            TeamName(name, Modifier.weight(1f, fill = false), TextAlign.End)
+        }
+    }
+}
+
+/** أبرز مباراة: بطاقة برأس «أبرز المباريات» واسم البطولة، والعدّ التنازلي قبل البداية. */
+@Composable
+private fun FeaturedCard(match: Match, arabicNames: Boolean, onClick: () -> Unit) {
+    Column(
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(horizontal = 10.dp)
+            .clip(RoundedCornerShape(12.dp))
+            .background(MS.card)
+            .clickable { onClick() }
+    ) {
+        Row(
+            modifier = Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 11.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(8.dp)
+        ) {
+            Text("★", fontSize = 15.sp, color = MS.accent)
+            Text(
+                stringResource(R.string.matches_featured),
+                fontSize = 15.sp,
+                fontWeight = FontWeight.Bold,
+                color = MS.text,
+                modifier = Modifier.weight(1f)
+            )
+        }
+        Box(Modifier.fillMaxWidth().height(1.dp).background(MS.hairline))
+        Text(
+            match.competitionTitle(arabicNames),
+            fontSize = 11.sp,
+            color = MS.textSecondary,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
+            modifier = Modifier.padding(start = 12.dp, end = 12.dp, top = 8.dp)
+        )
+        Row(
+            modifier = Modifier.fillMaxWidth().padding(start = 12.dp, end = 12.dp, top = 4.dp, bottom = 14.dp),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            RowTeam(match.homeTitle(arabicNames), match.homeName, match.homeBadge, isHome = true, modifier = Modifier.weight(1f))
+            Column(Modifier.width(100.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+                MatchCenter(match, Modifier, big = true)
+                if (match.status == MatchStatus.SCHEDULED && match.kickoff != null) FeaturedCountdown(match.kickoff)
+            }
+            RowTeam(match.awayTitle(arabicNames), match.awayName, match.awayBadge, isHome = false, modifier = Modifier.weight(1f))
+        }
+    }
+}
+
+@Composable
+private fun FeaturedCountdown(kickoff: Date) {
+    val now by produceState(System.currentTimeMillis(), kickoff) {
+        while (true) {
+            value = System.currentTimeMillis()
+            delay(1_000)
+        }
+    }
+    val left = (kickoff.time - now) / 1000
+    if (left !in 1 until 24 * 3600) return
+    Text(
+        String.format(Locale.US, "%d:%02d:%02d", left / 3600, (left % 3600) / 60, left % 60),
+        fontSize = 12.sp,
+        fontWeight = FontWeight.Bold,
+        color = MS.accent
+    )
+}
+
+/** شريط الأيام في «جميع النتائج»: نص فقط، والمختار أزرق بخط تحته. */
+@Composable
+private fun DateStrip(days: List<Date>, selected: Date, onSelect: (Date) -> Unit) {
+    val state = rememberLazyListState()
+    val todayIndex = days.indexOfFirst { KTDate.isSameDay(it, Date()) }
+
+    // عند الفتح نُظهر اليوم، وإذا اختير تاريخ من التقويم خارج الشريط نُظهره
+    LaunchedEffect(days.first().time) {
+        val index = days.indexOfFirst { KTDate.isSameDay(it, selected) }.takeIf { it >= 0 } ?: todayIndex
+        if (index > 2) state.scrollToItem(index - 2)
+    }
+
+    LazyRow(
+        state = state,
+        contentPadding = PaddingValues(horizontal = 8.dp),
+        modifier = Modifier.fillMaxWidth().background(MS.bg)
+    ) {
+        items(days, key = { it.time }) { day ->
+            val isSelected = KTDate.isSameDay(day, selected)
+            Column(
+                modifier = Modifier
+                    .width(68.dp)
+                    .clickable { onSelect(day) }
+                    .padding(top = 8.dp),
+                horizontalAlignment = Alignment.CenterHorizontally
+            ) {
+                Text(
+                    KTDate.dayLabel(day).let { if (it.length > 6) KTDate.shortWeekday(day) else it },
+                    fontSize = 12.sp,
+                    fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Medium,
+                    color = if (isSelected) MS.accent else MS.textSecondary,
+                    maxLines = 1
+                )
+                Text(
+                    "${KTDate.dayNumber(day)} ${KTDate.shortMonth(day)}",
+                    fontSize = 11.sp,
+                    color = if (isSelected) MS.accent else MS.textFaint,
+                    maxLines = 1
+                )
+                Spacer(Modifier.height(6.dp))
+                Box(
+                    Modifier
+                        .width(40.dp)
+                        .height(2.5.dp)
+                        .background(if (isSelected) MS.accent else Color.Transparent)
+                )
+            }
+        }
+    }
+}
+
+@Composable
+private fun Loading() {
+    Box(
+        modifier = Modifier.fillMaxWidth().padding(vertical = 48.dp),
+        contentAlignment = Alignment.Center
+    ) {
+        CircularProgressIndicator(color = MS.accent)
+    }
+}
+
+@Composable
+private fun Attribution(text: String) {
+    Text(
+        text,
+        fontSize = 10.sp,
+        color = MS.textFaint,
+        modifier = Modifier.fillMaxWidth().padding(top = 6.dp),
+        textAlign = TextAlign.Center
+    )
 }
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -314,6 +670,10 @@ private fun utcToLocalDay(millis: Long): Date {
     }.time
 }
 
+private fun toLatinDigits(text: String): String = text.map { ch ->
+    if (ch in '٠'..'٩') '0' + (ch - '٠') else ch
+}.joinToString("")
+
 /** «مباراة واحدة» و«مباراتان» و«٧ مباريات» و«١٥ مباراة». */
 @Composable
 private fun matchesCount(count: Int): String = when {
@@ -321,236 +681,6 @@ private fun matchesCount(count: Int): String = when {
     count == 2 -> stringResource(R.string.matches_count_two)
     count in 3..10 -> stringResource(R.string.matches_count_few, count)
     else -> stringResource(R.string.matches_count_many, count)
-}
-
-/** أبرز مباراة في اليوم، أكبر من بقية الصفوف وفيها العدّ التنازلي. */
-@Composable
-private fun FeaturedMatch(match: Match, arabicNames: Boolean, onClick: () -> Unit) {
-    Column(
-        modifier = Modifier
-            .fillMaxWidth()
-            .clip(RoundedCornerShape(18.dp))
-            .background(KT.card)
-            .border(1.dp, if (match.isLive) KT.live.copy(alpha = 0.45f) else KT.accent.copy(alpha = 0.45f), RoundedCornerShape(18.dp))
-            .clickable { onClick() }
-            .padding(14.dp),
-        verticalArrangement = Arrangement.spacedBy(10.dp)
-    ) {
-        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-            Text(stringResource(R.string.matches_featured), fontSize = 12.sp, fontWeight = FontWeight.Bold, color = KT.accent)
-            Text(
-                "· " + match.competitionTitle(arabicNames),
-                fontSize = 12.sp,
-                color = KT.textSecondary,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis
-            )
-        }
-        Row(verticalAlignment = Alignment.CenterVertically) {
-            FeaturedTeam(match.homeTitle(arabicNames), match.homeName, match.homeBadge, Modifier.weight(1f))
-            Column(
-                modifier = Modifier.width(110.dp),
-                horizontalAlignment = Alignment.CenterHorizontally,
-                verticalArrangement = Arrangement.spacedBy(4.dp)
-            ) {
-                if (match.hasScore && match.status != MatchStatus.SCHEDULED) {
-                    Text(
-                        "${match.homeScore} − ${match.awayScore}",
-                        fontSize = 26.sp,
-                        fontWeight = FontWeight.ExtraBold,
-                        color = if (match.isLive) KT.accent else KT.text
-                    )
-                } else {
-                    Text(
-                        match.kickoff?.let { KTDate.time(it) } ?: "–",
-                        fontSize = 22.sp,
-                        fontWeight = FontWeight.Bold,
-                        color = KT.text
-                    )
-                }
-                when {
-                    match.isLive -> LiveBadge(text = match.progress ?: stringResource(R.string.status_live), compact = true)
-                    match.status == MatchStatus.SCHEDULED && match.kickoff != null -> FeaturedCountdown(match.kickoff)
-                    else -> Text(match.centerCaption, fontSize = 11.sp, color = KT.textFaint)
-                }
-            }
-            FeaturedTeam(match.awayTitle(arabicNames), match.awayName, match.awayBadge, Modifier.weight(1f))
-        }
-    }
-}
-
-@Composable
-private fun FeaturedTeam(name: String, rawName: String, badge: String?, modifier: Modifier) {
-    Column(modifier = modifier, horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(6.dp)) {
-        TeamBadge(rawName, badge, size = 46)
-        Text(
-            name,
-            fontSize = 13.sp,
-            fontWeight = FontWeight.Bold,
-            color = KT.text,
-            textAlign = TextAlign.Center,
-            maxLines = 2,
-            overflow = TextOverflow.Ellipsis
-        )
-    }
-}
-
-@Composable
-private fun FeaturedCountdown(kickoff: Date) {
-    val now by produceState(System.currentTimeMillis(), kickoff) {
-        while (true) {
-            value = System.currentTimeMillis()
-            delay(1_000)
-        }
-    }
-    val left = (kickoff.time - now) / 1000
-    val text = if (left in 1 until 24 * 3600) {
-        String.format(Locale.US, "%02d:%02d:%02d", left / 3600, (left % 3600) / 60, left % 60)
-    } else {
-        KTDate.dayLabel(kickoff)
-    }
-    Text(text, fontSize = 12.sp, fontWeight = FontWeight.Bold, color = KT.accent)
-}
-
-/** صف مباراة داخل بطاقة البطولة: المضيف يميناً والضيف يساراً بحكم RTL. */
-@Composable
-private fun MatchLine(match: Match, arabicNames: Boolean, last: Boolean, onClick: () -> Unit) {
-    val shape = if (last) RoundedCornerShape(bottomStart = 16.dp, bottomEnd = 16.dp) else RoundedCornerShape(0.dp)
-    Column(
-        modifier = Modifier
-            .fillMaxWidth()
-            .clip(shape)
-            .background(KT.card)
-            .clickable { onClick() }
-    ) {
-        Row(
-            modifier = Modifier.padding(horizontal = 10.dp, vertical = 10.dp),
-            verticalAlignment = Alignment.CenterVertically
-        ) {
-            LineTeam(match.homeTitle(arabicNames), match.homeName, match.homeBadge, isHome = true, modifier = Modifier.weight(1f))
-            Column(
-                modifier = Modifier.width(70.dp),
-                horizontalAlignment = Alignment.CenterHorizontally,
-                verticalArrangement = Arrangement.spacedBy(2.dp)
-            ) {
-                if (match.hasScore && match.status != MatchStatus.SCHEDULED) {
-                    Text(
-                        "${match.homeScore} − ${match.awayScore}",
-                        fontSize = 16.sp,
-                        fontWeight = FontWeight.ExtraBold,
-                        color = if (match.isLive) KT.accent else KT.text
-                    )
-                } else {
-                    Text(
-                        match.kickoff?.let { KTDate.time(it) } ?: stringResource(R.string.score_separator),
-                        fontSize = 15.sp,
-                        fontWeight = FontWeight.Bold,
-                        color = KT.text
-                    )
-                }
-                if (match.isLive) {
-                    LiveBadge(text = match.progress ?: stringResource(R.string.status_live), compact = true)
-                } else if (match.status != MatchStatus.SCHEDULED) {
-                    Text(
-                        match.centerCaption,
-                        fontSize = 10.sp,
-                        color = if (match.status == MatchStatus.FINISHED) KT.textFaint else KT.gold,
-                        maxLines = 1
-                    )
-                }
-            }
-            LineTeam(match.awayTitle(arabicNames), match.awayName, match.awayBadge, isHome = false, modifier = Modifier.weight(1f))
-        }
-        if (!last) Box(Modifier.fillMaxWidth().padding(horizontal = 12.dp).height(1.dp).background(KT.hairline))
-    }
-}
-
-@Composable
-private fun LineTeam(name: String, rawName: String, badge: String?, isHome: Boolean, modifier: Modifier) {
-    Row(
-        modifier = modifier,
-        verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = if (isHome) Arrangement.Start else Arrangement.End
-    ) {
-        if (isHome) {
-            TeamName(name, Modifier.weight(1f, fill = false), TextAlign.Start)
-            TeamBadge(rawName, badge, size = 26)
-        } else {
-            TeamBadge(rawName, badge, size = 26)
-            TeamName(name, Modifier.weight(1f, fill = false), TextAlign.End)
-        }
-    }
-}
-
-@Composable
-private fun DateStrip(days: List<Date>, selected: Date, onSelect: (Date) -> Unit) {
-    val state = rememberLazyListState()
-    val todayIndex = days.indexOfFirst { KTDate.isSameDay(it, Date()) }
-
-    // عند الفتح نُظهر اليوم، وإذا اختير تاريخ من التقويم خارج الشريط نُظهره
-    LaunchedEffect(days.first().time) {
-        val index = days.indexOfFirst { KTDate.isSameDay(it, selected) }.takeIf { it >= 0 } ?: todayIndex
-        if (index > 1) state.scrollToItem(index - 1)
-    }
-
-    LazyRow(
-        state = state,
-        contentPadding = PaddingValues(horizontal = 16.dp),
-        horizontalArrangement = Arrangement.spacedBy(8.dp),
-        modifier = Modifier.height(64.dp)
-    ) {
-        items(days, key = { it.time }) { day ->
-            val isSelected = KTDate.isSameDay(day, selected)
-            Column(
-                modifier = Modifier
-                    .width(58.dp)
-                    .clip(RoundedCornerShape(14.dp))
-                    .background(if (isSelected) KT.accent.copy(alpha = 0.20f) else KT.card)
-                    .border(
-                        width = if (isSelected) 1.5.dp else 1.dp,
-                        color = if (isSelected) KT.accent else KT.hairline,
-                        shape = RoundedCornerShape(14.dp)
-                    )
-                    .clickable { onSelect(day) }
-                    .padding(vertical = 6.dp),
-                horizontalAlignment = Alignment.CenterHorizontally
-            ) {
-                Text(
-                    KTDate.dayLabel(day).let { if (it.length > 6) KTDate.shortWeekday(day) else it },
-                    fontSize = 11.sp,
-                    fontWeight = FontWeight.SemiBold,
-                    color = if (isSelected) KT.accent else KT.textSecondary,
-                    maxLines = 1
-                )
-                Text(
-                    KTDate.dayNumber(day),
-                    fontSize = 17.sp,
-                    fontWeight = FontWeight.ExtraBold,
-                    color = if (isSelected) KT.accent else KT.textSecondary
-                )
-                Text(
-                    KTDate.shortMonth(day),
-                    fontSize = 9.sp,
-                    color = if (isSelected) KT.accent else KT.textFaint,
-                    maxLines = 1
-                )
-            }
-        }
-    }
-}
-
-@Composable
-private fun FilterRow(liveOnly: Boolean, dayLabel: String, onSelect: (Boolean) -> Unit) {
-    Row(
-        modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp),
-        verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(8.dp)
-    ) {
-        Chip(stringResource(R.string.filter_all), !liveOnly) { onSelect(false) }
-        Chip(stringResource(R.string.filter_live), liveOnly) { onSelect(true) }
-        Box(modifier = Modifier.weight(1f))
-        Text(dayLabel, fontSize = 11.sp, fontWeight = FontWeight.SemiBold, color = KT.textFaint)
-    }
 }
 
 @Composable
@@ -575,35 +705,36 @@ fun Chip(label: String, selected: Boolean, onClick: () -> Unit) {
 private fun TeamName(name: String, modifier: Modifier, align: TextAlign) {
     Text(
         name,
-        fontSize = 13.sp,
-        fontWeight = FontWeight.SemiBold,
-        color = KT.text,
+        fontSize = 14.sp,
+        fontWeight = FontWeight.Medium,
+        color = MS.text,
         maxLines = 2,
         overflow = TextOverflow.Ellipsis,
         textAlign = align,
-        modifier = modifier.padding(horizontal = 6.dp)
+        modifier = modifier.padding(horizontal = 8.dp)
     )
 }
 
+/** شعار الفريق كما هو، وحروف اسمه في دائرة حين لا شعار. */
 @Composable
 fun TeamBadge(name: String, url: String?, size: Int = 34) {
+    if (url != null) {
+        AsyncImage(model = url, contentDescription = null, modifier = Modifier.size(size.dp))
+        return
+    }
     Box(
         modifier = Modifier
             .size(size.dp)
             .clip(CircleShape)
-            .background(KT.cardHigh),
+            .background(MS.cardHigh),
         contentAlignment = Alignment.Center
     ) {
-        if (url != null) {
-            AsyncImage(model = url, contentDescription = null, modifier = Modifier.size(size.dp))
-        } else {
-            Text(
-                ArabicNames.monogram(name),
-                fontSize = (size * 0.35).sp,
-                fontWeight = FontWeight.Bold,
-                color = KT.textSecondary,
-                maxLines = 1
-            )
-        }
+        Text(
+            ArabicNames.monogram(name),
+            fontSize = (size * 0.35).sp,
+            fontWeight = FontWeight.Bold,
+            color = MS.textSecondary,
+            maxLines = 1
+        )
     }
 }

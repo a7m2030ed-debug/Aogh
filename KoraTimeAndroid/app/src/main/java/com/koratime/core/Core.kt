@@ -130,6 +130,7 @@ object KTDate {
     fun dayNumber(date: Date): String = formatter("d").format(date)
     fun shortMonth(date: Date): String = formatter("MMM").format(date)
     fun fullDay(date: Date): String = formatter("EEEE d MMMM yyyy").format(date)
+    fun weekdayAndDate(date: Date): String = formatter("EEEE d MMMM").format(date)
 
     fun startOfDay(date: Date): Date = Calendar.getInstance().apply {
         time = date

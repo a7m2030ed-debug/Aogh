@@ -8,7 +8,9 @@ import androidx.activity.compose.BackHandler
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.appcompat.app.AppCompatActivity
+import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -38,6 +40,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalLayoutDirection
@@ -65,7 +68,9 @@ import com.koratime.core.UpdateViewModel
 import com.koratime.matches.Match
 import com.koratime.matches.MatchStatus
 import com.koratime.matches.MatchDetailScreen
+import com.koratime.matches.MS
 import com.koratime.matches.MatchesScreen
+import com.koratime.matches.MatchesTopActions
 import com.koratime.matches.MatchesViewModel
 import com.koratime.news.NewsScreen
 import com.koratime.news.NewsViewModel
@@ -109,6 +114,10 @@ class MainActivity : AppCompatActivity() {
         ClipsDebug.testVideo = intent.getStringExtra("KTClipsTestVideo")
         ChannelsDebug.testStream = intent.getStringExtra("KTTestStream")
         val startMatch = intent.getStringExtra("KTOpenMatch")
+        // فرق مفضّلة تجريبية لتظهر «نتائجي» في لقطات المحاكي
+        intent.getStringExtra("KTFavoriteTeams")?.let { teams ->
+            if (settings.favoriteTeams.isEmpty()) settings.favoriteTeams = teams.split("|").filter { it.isNotBlank() }
+        }
 
         setContent {
             KoraTimeTheme {
@@ -299,11 +308,15 @@ private fun RootScreen(
         return
     }
 
+    // تبويب المباريات بألوانه: خلفية سوداء وأزرق للتحديد
+    val scoresLook = tab == Tab.MATCHES && !showSettings && !fullscreen
+    val navAccent = if (scoresLook) MS.accent else KT.accent
+
     Scaffold(
         containerColor = KT.bg,
         bottomBar = {
             // في ملء الشاشة لا شريط تبويبات أصلاً
-            if (!fullscreen) NavigationBar(containerColor = KT.bgSoft) {
+            if (!fullscreen) NavigationBar(containerColor = if (scoresLook) MS.bar else KT.bgSoft) {
                 // في الاتجاه من اليمين لليسار يظهر أول عنصر في أقصى اليمين
                 Tab.entries.forEach { entry ->
                     NavigationBarItem(
@@ -317,11 +330,11 @@ private fun RootScreen(
                         },
                         label = { Text(stringResource(entry.title), fontSize = 11.sp) },
                         colors = NavigationBarItemDefaults.colors(
-                            selectedIconColor = KT.accent,
-                            selectedTextColor = KT.accent,
+                            selectedIconColor = navAccent,
+                            selectedTextColor = navAccent,
                             unselectedIconColor = KT.textSecondary,
                             unselectedTextColor = KT.textSecondary,
-                            indicatorColor = KT.accent.copy(alpha = 0.16f)
+                            indicatorColor = navAccent.copy(alpha = 0.16f)
                         )
                     )
                 }
@@ -329,7 +342,12 @@ private fun RootScreen(
         }
     ) { padding ->
         KTBackground(modifier = Modifier.fillMaxSize()) {
-            Column(modifier = Modifier.fillMaxSize().padding(padding)) {
+            Column(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .background(if (scoresLook) MS.bg else Color.Transparent)
+                    .padding(padding)
+            ) {
                 // شريط يُعلم ولا يحجب، ويُطوى بضغطة «لاحقاً» فلا يعود لهذا الإصدار
                 val pending = updates.info
                 if (updates.showsBanner && pending != null && !fullscreen) {
@@ -341,9 +359,13 @@ private fun RootScreen(
                     )
                 }
 
-                if (!fullscreen) TopBar(
+                // صفحة المباراة برأسها وزرّ رجوعها، بلا الشريط العلوي فوقها
+                if (!fullscreen && !(scoresLook && openMatch != null)) TopBar(
                     settingsOpen = showSettings,
-                    onToggleSettings = { showSettings = !showSettings }
+                    onToggleSettings = { showSettings = !showSettings },
+                    actions = if (scoresLook) {
+                        { MatchesTopActions(matches) }
+                    } else null
                 )
 
                 // كل تبويب يحتفظ بموضع تمريره عند العودة إليه بدل أن يبدأ من أوّله
@@ -404,7 +426,11 @@ private fun RootScreen(
  * اليسار بالعربية. الترس يصير ✕ والإعدادات مفتوحة، فيرجع لنفس التبويب.
  */
 @Composable
-private fun TopBar(settingsOpen: Boolean, onToggleSettings: () -> Unit) {
+private fun TopBar(
+    settingsOpen: Boolean,
+    onToggleSettings: () -> Unit,
+    actions: (@Composable () -> Unit)? = null
+) {
     Box(modifier = Modifier.fillMaxWidth().height(48.dp)) {
         Text(
             stringResource(R.string.app_name),
@@ -413,15 +439,18 @@ private fun TopBar(settingsOpen: Boolean, onToggleSettings: () -> Unit) {
             fontWeight = FontWeight.ExtraBold,
             modifier = Modifier.align(Alignment.CenterStart).padding(horizontal = 16.dp)
         )
-        IconButton(
-            onClick = onToggleSettings,
-            modifier = Modifier.align(Alignment.CenterEnd).padding(horizontal = 4.dp)
+        Row(
+            modifier = Modifier.align(Alignment.CenterEnd).padding(horizontal = 4.dp),
+            verticalAlignment = Alignment.CenterVertically
         ) {
-            Icon(
-                if (settingsOpen) Icons.Filled.Close else Icons.Filled.Settings,
-                contentDescription = stringResource(if (settingsOpen) R.string.close else R.string.tab_settings),
-                tint = if (settingsOpen) KT.text else KT.textSecondary
-            )
+            actions?.invoke()
+            IconButton(onClick = onToggleSettings) {
+                Icon(
+                    if (settingsOpen) Icons.Filled.Close else Icons.Filled.Settings,
+                    contentDescription = stringResource(if (settingsOpen) R.string.close else R.string.tab_settings),
+                    tint = if (settingsOpen) KT.text else KT.textSecondary
+                )
+            }
         }
     }
 }

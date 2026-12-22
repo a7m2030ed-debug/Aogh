@@ -77,11 +77,17 @@ for TAB in MATCHES CHANNELS NEWS SETTINGS; do
   adb shell am force-stop "$PKG"
 done
 
-# جدول المباريات: النزول للبطاقات، ثم التقويم لاختيار يوم
+# جدول المباريات: النزول للبطاقات، ثم «نتائجي» بفرق تجريبية، ثم التقويم.
+# النص بين علامتين مفردتين لأن adb يمرّره لصدفة الجهاز و«|» فيها أنبوب.
 adb shell am start -W -n "$ACT" --es KTStartTab MATCHES --ez KTSkipIntro true
 sleep 12
 adb shell input swipe 540 1900 540 900 300; sleep 2; shot 0-matches-scrolled
-tap_text "اختر تاريخاً|Pick a date" "120 350"; sleep 2; shot 0-matches-calendar
+adb shell am force-stop "$PKG"
+adb shell am start -W -n "$ACT" --es KTStartTab MATCHES --ez KTSkipIntro true \
+  --es KTFavoriteTeams "'الهلال|النصر|ليفربول|أرسنال|مانشستر سيتي|ريال مدريد|برشلونة|إنتر ميلان|بايرن ميونخ'"
+sleep 18; shot 0-matches-mine
+adb shell input swipe 540 1900 540 900 300; sleep 2; shot 0-matches-mine-scrolled
+tap_text "اختر تاريخاً|Pick a date" "860 140"; sleep 2; shot 0-matches-calendar
 adb shell input keyevent KEYCODE_BACK; sleep 1
 adb shell am force-stop "$PKG"
 
@@ -142,13 +148,13 @@ open_match "$FINISHED_ID"
 shot 8-match-details
 adb shell input swipe 540 1900 540 700 300; sleep 2; shot 8-match-details-more
 adb shell input swipe 540 700 540 1900 300; sleep 1
-tap_text "التشكيلة|Lineups" "800 900"; sleep 2; shot 8-match-lineup
+tap_text "التشكيلة|التشكيل المتوقع|Lineups|Predicted XI" "800 900"; sleep 2; shot 8-match-lineup
 adb shell input swipe 540 1900 540 700 300; sleep 2; shot 8-match-lineup-subs
 adb shell input swipe 540 700 540 1900 300; sleep 1
 tap_text "الأحداث|Events" "600 900"; sleep 2; shot 8-match-events
 tap_text "الإحصائيات|Stats" "400 900"; sleep 2; shot 8-match-stats
 swipe_tabs
-tap_text "آخر المباريات|Recent form" "150 900"; sleep 2; shot 8-match-form
+tap_text "وجهاً لوجه|Head to head" "150 900"; sleep 2; shot 8-match-form
 adb logcat -d -v time -s AndroidRuntime:E > "$OUT/logcat-match.txt" || true
 
 # أول مباراة لم تبدأ بعد في الأيام الثلاثة القادمة، من البطولات الكبرى إن وُجدت
@@ -157,7 +163,7 @@ echo "مباراة قادمة للفحص: ${UPCOMING_ID:-لا يوجد}"
 if [ -n "$UPCOMING_ID" ]; then
   open_match "$UPCOMING_ID"
   sleep 6; shot 9-upcoming-details
-  tap_text "التشكيلة|Lineups" "800 900"; sleep 2; shot 9-upcoming-lineup
+  tap_text "التشكيلة|التشكيل المتوقع|Lineups|Predicted XI" "800 900"; sleep 2; shot 9-upcoming-lineup
   adb logcat -d -v time -s AndroidRuntime:E > "$OUT/logcat-upcoming.txt" || true
 fi
 adb shell am force-stop "$PKG"

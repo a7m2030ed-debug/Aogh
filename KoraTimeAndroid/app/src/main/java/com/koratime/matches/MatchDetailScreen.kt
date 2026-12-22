@@ -7,6 +7,13 @@ import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxScope
+import androidx.compose.foundation.layout.ColumnScope
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Shadow
+import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.text.TextStyle
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -67,7 +74,6 @@ import androidx.compose.ui.unit.sp
 import com.koratime.R
 import com.koratime.core.ArabicNames
 import com.koratime.core.KTDate
-import com.koratime.ui.KT
 import com.koratime.ui.LiveBadge
 import java.text.SimpleDateFormat
 import java.util.Date
@@ -110,57 +116,46 @@ fun MatchDetailScreen(match: Match, arabicNames: Boolean, onBack: () -> Unit) {
     Column(
         modifier = Modifier
             .fillMaxSize()
-            .background(KT.bg)
+            .background(MS.bg)
             // الصفحة فوق جدول المباريات: لا تمرّر لمسة لما تحتها
             .pointerInput(Unit) {
                 awaitPointerEventScope {
                     while (true) awaitPointerEvent().changes.forEach { it.consume() }
                 }
             }
+            .verticalScroll(rememberScrollState())
     ) {
-        Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.padding(horizontal = 4.dp)) {
-            IconButton(onClick = onBack) {
-                Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = stringResource(R.string.back), tint = KT.text)
-            }
-            Text(
-                ArabicNames.league(match.competition.ifBlank { detail?.competition.orEmpty() }, arabicNames),
-                fontSize = 15.sp,
-                fontWeight = FontWeight.Bold,
-                color = KT.text,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis
+        val current = detail
+        MatchHeader(match, current, arabicNames, onBack)
+        if (eventId != null && current != null) {
+            SectionTabs(
+                selected = section,
+                predicted = current.home?.isPredicted == true || current.away?.isPredicted == true,
+                onSelect = { section = it }
             )
         }
-
         Column(
             modifier = Modifier
-                .fillMaxSize()
-                .verticalScroll(rememberScrollState())
-                .padding(horizontal = 14.dp)
-                .padding(bottom = 24.dp),
+                .fillMaxWidth()
+                .padding(horizontal = 10.dp)
+                .padding(top = 12.dp, bottom = 24.dp),
             verticalArrangement = Arrangement.spacedBy(12.dp)
         ) {
-            Scoreboard(match, detail, arabicNames)
-
             when {
                 eventId == null -> Notice(stringResource(R.string.match_details_unavailable))
-                detail == null && failed -> Notice(stringResource(R.string.match_details_error)) {
+                current == null && failed -> Notice(stringResource(R.string.match_details_error)) {
                     failed = false
                     attempt++
                 }
-                detail == null -> Box(Modifier.fillMaxWidth().padding(40.dp), contentAlignment = Alignment.Center) {
-                    CircularProgressIndicator(color = KT.accent)
+                current == null -> Box(Modifier.fillMaxWidth().padding(40.dp), contentAlignment = Alignment.Center) {
+                    CircularProgressIndicator(color = MS.accent)
                 }
-                else -> {
-                    val current = detail!!
-                    SectionTabs(section) { section = it }
-                    when (section) {
-                        0 -> DetailsSection(match, current, arabicNames)
-                        1 -> LineupSection(match, current, arabicNames)
-                        2 -> EventsSection(current)
-                        3 -> StatsSection(current)
-                        else -> FormSection(match, current, arabicNames)
-                    }
+                else -> when (section) {
+                    0 -> DetailsSection(match, current, arabicNames)
+                    1 -> LineupSection(match, current, arabicNames)
+                    2 -> EventsSection(current)
+                    3 -> StatsSection(current)
+                    else -> HeadToHeadSection(match, current, arabicNames)
                 }
             }
         }
@@ -169,65 +164,94 @@ fun MatchDetailScreen(match: Match, arabicNames: Boolean, onBack: () -> Unit) {
 
 // ————— الرأس —————
 
+/**
+ * رأس الصفحة بخلفية كحلية: البطولة في الأعلى، والفريقان بشعارين كبيرين، وفي
+ * الوسط العدّ التنازلي أو النتيجة.
+ */
 @Composable
-private fun Scoreboard(match: Match, detail: MatchDetail?, arabicNames: Boolean) {
+private fun MatchHeader(match: Match, detail: MatchDetail?, arabicNames: Boolean, onBack: () -> Unit) {
     val status = detail?.status ?: match.status
     val homeScore = detail?.homeScore ?: match.homeScore
     val awayScore = detail?.awayScore ?: match.awayScore
     val kickoff = match.kickoff ?: detail?.kickoff
     val homeRaw = match.homeName.ifBlank { detail?.homeName.orEmpty() }
     val awayRaw = match.awayName.ifBlank { detail?.awayName.orEmpty() }
+    val competition = match.competition.ifBlank { detail?.competition.orEmpty() }
 
-    Row(
+    Column(
         modifier = Modifier
             .fillMaxWidth()
-            .clip(RoundedCornerShape(18.dp))
-            .background(KT.card)
-            .border(1.dp, if (status == MatchStatus.LIVE) KT.live.copy(alpha = 0.35f) else KT.hairline, RoundedCornerShape(18.dp))
-            .padding(vertical = 16.dp, horizontal = 10.dp),
-        verticalAlignment = Alignment.CenterVertically
+            .background(Brush.verticalGradient(listOf(MS.headerTop, MS.headerBottom)))
+            .padding(bottom = 18.dp)
     ) {
-        ScoreTeam(ArabicNames.team(homeRaw, arabicNames), homeRaw, match.homeBadge ?: detail?.homeLogo, Modifier.weight(1f))
-        Column(
-            modifier = Modifier.width(110.dp),
-            horizontalAlignment = Alignment.CenterHorizontally,
-            verticalArrangement = Arrangement.spacedBy(6.dp)
+        Row(
+            verticalAlignment = Alignment.CenterVertically,
+            modifier = Modifier.fillMaxWidth().padding(horizontal = 4.dp)
         ) {
-            if (homeScore != null && awayScore != null && status != MatchStatus.SCHEDULED) {
-                Text(
-                    "$homeScore − $awayScore",
-                    fontSize = 30.sp,
-                    fontWeight = FontWeight.ExtraBold,
-                    color = if (status == MatchStatus.LIVE) KT.accent else KT.text
-                )
-            } else {
-                Text(
-                    kickoff?.let { KTDate.time(it) } ?: "–",
-                    fontSize = 24.sp,
-                    fontWeight = FontWeight.Bold,
-                    color = KT.text
-                )
+            IconButton(onClick = onBack) {
+                Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = stringResource(R.string.back), tint = MS.text)
             }
-            when (status) {
-                MatchStatus.LIVE -> LiveBadge(text = detail?.clock ?: match.progress ?: stringResource(R.string.status_live))
-                MatchStatus.SCHEDULED -> {
-                    Text(
-                        kickoff?.let { KTDate.dayLabel(it) } ?: status.label,
-                        fontSize = 12.sp,
-                        color = KT.textSecondary
-                    )
-                    kickoff?.let { Countdown(it) }
-                }
-                else -> Text(status.label, fontSize = 12.sp, color = KT.textFaint)
-            }
+            Text(
+                ArabicNames.league(competition, arabicNames),
+                fontSize = 14.sp,
+                fontWeight = FontWeight.Bold,
+                color = MS.text,
+                textAlign = TextAlign.Center,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+                modifier = Modifier.weight(1f)
+            )
+            Spacer(Modifier.width(48.dp))
         }
-        ScoreTeam(ArabicNames.team(awayRaw, arabicNames), awayRaw, match.awayBadge ?: detail?.awayLogo, Modifier.weight(1f))
+        Row(
+            verticalAlignment = Alignment.CenterVertically,
+            modifier = Modifier.fillMaxWidth().padding(horizontal = 8.dp).padding(top = 8.dp)
+        ) {
+            HeaderTeam(ArabicNames.team(homeRaw, arabicNames), homeRaw, match.homeBadge ?: detail?.homeLogo, Modifier.weight(1f))
+            Column(
+                modifier = Modifier.width(132.dp),
+                horizontalAlignment = Alignment.CenterHorizontally,
+                verticalArrangement = Arrangement.spacedBy(2.dp)
+            ) {
+                when {
+                    status == MatchStatus.SCHEDULED -> {
+                        if (kickoff != null) {
+                            Text(headerDay(kickoff), fontSize = 12.sp, color = MS.textSecondary, maxLines = 1)
+                            HeaderClock(kickoff)
+                        } else {
+                            Text(status.label, fontSize = 14.sp, color = MS.textSecondary)
+                        }
+                    }
+                    homeScore != null && awayScore != null -> {
+                        if (status != MatchStatus.LIVE) Text(status.label, fontSize = 12.sp, color = MS.textSecondary)
+                        Text("$homeScore - $awayScore", fontSize = 34.sp, fontWeight = FontWeight.Bold, color = MS.text, maxLines = 1)
+                        if (status == MatchStatus.LIVE) {
+                            Text(
+                                detail?.clock ?: match.progress ?: stringResource(R.string.status_live),
+                                fontSize = 13.sp,
+                                fontWeight = FontWeight.Bold,
+                                color = MS.live
+                            )
+                        }
+                    }
+                    else -> Text(status.label, fontSize = 14.sp, fontWeight = FontWeight.Bold, color = MS.gold)
+                }
+            }
+            HeaderTeam(ArabicNames.team(awayRaw, arabicNames), awayRaw, match.awayBadge ?: detail?.awayLogo, Modifier.weight(1f))
+        }
     }
 }
 
-/** عدّ تنازلي بالثواني لمباراة تبدأ خلال يوم. */
+/** «اليوم» و«غداً»، وأبعد من ذلك «السبت 26 ديسمبر». */
+private fun headerDay(day: Date): String {
+    val today = KTDate.startOfDay(Date())
+    val near = (-1..1).any { KTDate.isSameDay(day, KTDate.adding(it, today)) }
+    return if (near) KTDate.dayLabel(day) else KTDate.weekdayAndDate(day)
+}
+
+/** خلال يوم من البداية: عدّ تنازلي كبير بالثواني وتحته الموعد، وقبله الموعد كبيراً. */
 @Composable
-private fun Countdown(kickoff: Date) {
+private fun HeaderClock(kickoff: Date) {
     val now by produceState(System.currentTimeMillis(), kickoff) {
         while (true) {
             value = System.currentTimeMillis()
@@ -235,27 +259,29 @@ private fun Countdown(kickoff: Date) {
         }
     }
     val left = (kickoff.time - now) / 1000
-    if (left <= 0 || left >= 24 * 3600) return
-    Column(horizontalAlignment = Alignment.CenterHorizontally) {
-        Text(stringResource(R.string.kickoff_countdown), fontSize = 10.sp, color = KT.textFaint)
+    if (left in 1 until 24 * 3600) {
         Text(
-            String.format(Locale.US, "%02d:%02d:%02d", left / 3600, (left % 3600) / 60, left % 60),
-            fontSize = 15.sp,
+            String.format(Locale.US, "%d:%02d:%02d", left / 3600, (left % 3600) / 60, left % 60),
+            fontSize = 32.sp,
             fontWeight = FontWeight.Bold,
-            color = KT.accent
+            color = MS.text,
+            maxLines = 1
         )
+        Text(KTDate.time(kickoff), fontSize = 13.sp, color = MS.textSecondary)
+    } else {
+        Text(KTDate.time(kickoff), fontSize = 30.sp, fontWeight = FontWeight.Bold, color = MS.text, maxLines = 1)
     }
 }
 
 @Composable
-private fun ScoreTeam(name: String, rawName: String, badge: String?, modifier: Modifier) {
+private fun HeaderTeam(name: String, rawName: String, badge: String?, modifier: Modifier) {
     Column(modifier = modifier, horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(8.dp)) {
-        TeamBadge(rawName, badge, size = 54)
+        TeamBadge(rawName, badge, size = 60)
         Text(
             name,
             fontSize = 14.sp,
             fontWeight = FontWeight.Bold,
-            color = KT.text,
+            color = MS.text,
             textAlign = TextAlign.Center,
             maxLines = 2,
             overflow = TextOverflow.Ellipsis
@@ -263,40 +289,38 @@ private fun ScoreTeam(name: String, rawName: String, badge: String?, modifier: M
     }
 }
 
+/** الأقسام كبسولات تُسحب أفقياً، والمختار بإطار أزرق. */
 @Composable
-private fun SectionTabs(selected: Int, onSelect: (Int) -> Unit) {
+private fun SectionTabs(selected: Int, predicted: Boolean, onSelect: (Int) -> Unit) {
     val titles = listOf(
-        R.string.match_tab_details, R.string.match_tab_lineups, R.string.match_tab_events,
-        R.string.match_tab_stats, R.string.match_tab_form
+        R.string.match_tab_details,
+        if (predicted) R.string.match_tab_predicted else R.string.match_tab_lineups,
+        R.string.match_tab_events,
+        R.string.match_tab_stats,
+        R.string.match_tab_form
     )
-    // خمسة أقسام لا تتّسع لها الشاشة الضيقة: الشريط يُسحب أفقياً
     Row(
         modifier = Modifier
             .fillMaxWidth()
-            .clip(RoundedCornerShape(14.dp))
-            .background(KT.card)
+            .background(MS.bar)
             .horizontalScroll(rememberScrollState())
-            .padding(4.dp),
+            .padding(horizontal = 8.dp, vertical = 10.dp),
         horizontalArrangement = Arrangement.spacedBy(4.dp)
     ) {
         titles.forEachIndexed { index, title ->
             val on = index == selected
-            Box(
+            Text(
+                stringResource(title),
+                fontSize = 14.sp,
+                fontWeight = if (on) FontWeight.SemiBold else FontWeight.Medium,
+                color = if (on) MS.text else MS.textSecondary,
+                maxLines = 1,
                 modifier = Modifier
-                    .clip(RoundedCornerShape(10.dp))
-                    .background(if (on) KT.accent.copy(alpha = 0.16f) else Color.Transparent)
+                    .clip(CircleShape)
+                    .border(1.5.dp, if (on) MS.accent else Color.Transparent, CircleShape)
                     .clickable { onSelect(index) }
-                    .padding(horizontal = 14.dp, vertical = 9.dp),
-                contentAlignment = Alignment.Center
-            ) {
-                Text(
-                    stringResource(title),
-                    fontSize = 13.sp,
-                    fontWeight = if (on) FontWeight.Bold else FontWeight.Medium,
-                    color = if (on) KT.accent else KT.textSecondary,
-                    maxLines = 1
-                )
-            }
+                    .padding(horizontal = 16.dp, vertical = 7.dp)
+            )
         }
     }
 }
@@ -306,22 +330,45 @@ private fun Notice(text: String, onRetry: (() -> Unit)? = null) {
     Column(
         modifier = Modifier
             .fillMaxWidth()
-            .clip(RoundedCornerShape(14.dp))
-            .background(KT.card)
+            .clip(RoundedCornerShape(12.dp))
+            .background(MS.card)
             .padding(18.dp),
         horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.spacedBy(10.dp)
     ) {
-        Text(text, fontSize = 13.sp, color = KT.textSecondary, textAlign = TextAlign.Center)
+        Text(text, fontSize = 13.sp, color = MS.textSecondary, textAlign = TextAlign.Center)
         if (onRetry != null) {
             Text(
                 stringResource(R.string.retry),
                 fontSize = 13.sp,
                 fontWeight = FontWeight.Bold,
-                color = KT.accent,
+                color = MS.accent,
                 modifier = Modifier.clip(RoundedCornerShape(10.dp)).clickable { onRetry() }.padding(8.dp)
             )
         }
+    }
+}
+
+/** بطاقة رمادية بعنوان وخط تحته، كما في بقية الأقسام. */
+@Composable
+private fun Card365(title: String?, content: @Composable ColumnScope.() -> Unit) {
+    Column(
+        modifier = Modifier
+            .fillMaxWidth()
+            .clip(RoundedCornerShape(12.dp))
+            .background(MS.card)
+    ) {
+        if (title != null) {
+            Text(
+                title,
+                fontSize = 15.sp,
+                fontWeight = FontWeight.Bold,
+                color = MS.text,
+                modifier = Modifier.padding(horizontal = 14.dp, vertical = 12.dp)
+            )
+            Box(Modifier.fillMaxWidth().height(1.dp).background(MS.hairline))
+        }
+        content()
     }
 }
 
@@ -329,189 +376,231 @@ private fun Notice(text: String, onRetry: (() -> Unit)? = null) {
 
 @Composable
 private fun DetailsSection(match: Match, detail: MatchDetail, arabicNames: Boolean) {
+    MatchInfoCard(match, detail, arabicNames)
+    if (detail.homeForm.isNotEmpty() || detail.awayForm.isNotEmpty()) PerformanceCard(match, detail)
+    if (detail.standings.isNotEmpty()) StandingsCard(detail, arabicNames)
+    detail.headToHead?.let { CompareCard(match, detail, it) }
+}
+
+/** «معلومات حول المباراة»: القيمة وتحتها وصفها، والأيقونة في الطرف الآخر. */
+@Composable
+private fun MatchInfoCard(match: Match, detail: MatchDetail, arabicNames: Boolean) {
     val kickoff = match.kickoff ?: detail.kickoff
     val competition = match.competition.ifBlank { detail.competition.orEmpty() }
     val info = detail.info
-
-    Column(
-        modifier = Modifier
-            .fillMaxWidth()
-            .clip(RoundedCornerShape(14.dp))
-            .background(KT.card)
-            .padding(horizontal = 12.dp, vertical = 4.dp)
-    ) {
-        val rows = buildList {
-            kickoff?.let { add(Triple(Icons.Filled.DateRange, R.string.detail_kickoff, "${KTDate.fullDay(it)} — ${KTDate.time(it)}")) }
-            if (competition.isNotBlank()) add(Triple(Icons.Filled.Star, R.string.detail_competition, ArabicNames.league(competition, arabicNames)))
-            info?.venue?.let { add(Triple(Icons.Filled.Place, R.string.detail_venue, listOfNotNull(it, info.city).joinToString(" · "))) }
-            info?.attendance?.let { add(Triple(Icons.Filled.Person, R.string.detail_attendance, String.format(Locale.US, "%,d", it))) }
-            info?.referee?.let { add(Triple(Icons.Filled.Info, R.string.detail_referee, it)) }
+    val attendance = info?.attendance?.let { stringResource(R.string.detail_attendance) + " " + String.format(Locale.US, "%,d", it) }
+    val competitionLabel = stringResource(R.string.detail_competition)
+    val refereeLabel = stringResource(R.string.detail_referee)
+    val rows = buildList<Triple<ImageVector, String, String?>> {
+        kickoff?.let { add(Triple(Icons.Filled.DateRange, KTDate.fullDay(it), KTDate.time(it))) }
+        if (competition.isNotBlank()) {
+            add(Triple(Icons.Filled.Star, ArabicNames.league(competition, arabicNames), competitionLabel))
         }
-        rows.forEachIndexed { index, (icon, title, value) ->
-            if (index > 0) Box(Modifier.fillMaxWidth().height(1.dp).background(KT.hairline))
+        info?.referee?.let { add(Triple(Icons.Filled.Person, it, refereeLabel)) }
+        val venue = info?.venue ?: match.venue
+        if (!venue.isNullOrBlank()) {
+            add(Triple(Icons.Filled.Place, venue, listOfNotNull(info?.city, attendance).joinToString(" · ").ifBlank { null }))
+        }
+    }
+    if (rows.isEmpty()) return
+    Card365(stringResource(R.string.match_info_title)) {
+        rows.forEachIndexed { index, (icon, value, sub) ->
+            if (index > 0) Box(Modifier.fillMaxWidth().padding(horizontal = 14.dp).height(1.dp).background(MS.hairline))
             Row(
                 verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(10.dp),
-                modifier = Modifier.padding(vertical = 11.dp)
+                modifier = Modifier.fillMaxWidth().padding(horizontal = 14.dp, vertical = 11.dp)
             ) {
-                Icon(icon, contentDescription = null, tint = KT.accent.copy(alpha = 0.85f), modifier = Modifier.size(18.dp))
-                Text(stringResource(title), fontSize = 13.sp, color = KT.textSecondary)
+                Column(modifier = Modifier.weight(1f)) {
+                    Text(value, fontSize = 14.sp, fontWeight = FontWeight.SemiBold, color = MS.text, maxLines = 2, overflow = TextOverflow.Ellipsis)
+                    sub?.let {
+                        Text(it, fontSize = 12.sp, color = MS.textSecondary, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                    }
+                }
+                Icon(icon, contentDescription = null, tint = MS.accent, modifier = Modifier.size(22.dp))
+            }
+        }
+    }
+}
+
+/** «الأداء»: آخر خمس مباريات لكل فريق بشعار الخصم والنتيجة ملوّنة. */
+@Composable
+private fun PerformanceCard(match: Match, detail: MatchDetail) {
+    Card365(stringResource(R.string.match_performance)) {
+        Row(modifier = Modifier.fillMaxWidth().padding(vertical = 12.dp), verticalAlignment = Alignment.CenterVertically) {
+            FormStrip(detail.homeForm, Modifier.weight(1f))
+            Box(Modifier.width(1.dp).height(44.dp).background(MS.hairline))
+            FormStrip(detail.awayForm, Modifier.weight(1f))
+        }
+        Row(Modifier.fillMaxWidth().padding(bottom = 10.dp)) {
+            listOf(match.homeName.ifBlank { detail.homeName.orEmpty() }, match.awayName.ifBlank { detail.awayName.orEmpty() }).forEach { _ ->
                 Text(
-                    value,
-                    fontSize = 13.sp,
-                    fontWeight = FontWeight.SemiBold,
-                    color = KT.text,
-                    textAlign = TextAlign.End,
-                    maxLines = 2,
-                    overflow = TextOverflow.Ellipsis,
+                    stringResource(R.string.match_last_five),
+                    fontSize = 11.sp,
+                    color = MS.textFaint,
+                    textAlign = TextAlign.Center,
                     modifier = Modifier.weight(1f)
                 )
             }
         }
     }
-
-    detail.headToHead?.let { HeadToHeadCard(match, detail, it, arabicNames) }
-    if (detail.standings.isNotEmpty()) StandingsCard(detail, arabicNames)
 }
 
 @Composable
-private fun HeadToHeadCard(match: Match, detail: MatchDetail, h2h: HeadToHead, arabicNames: Boolean) {
+private fun FormStrip(games: List<FormGame>, modifier: Modifier) {
+    Row(modifier = modifier.padding(horizontal = 4.dp), horizontalArrangement = Arrangement.SpaceEvenly) {
+        games.take(5).forEach { game ->
+            Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(5.dp)) {
+                TeamBadge(game.opponent, game.opponentLogo, size = 22)
+                Text(
+                    game.score,
+                    fontSize = 10.sp,
+                    fontWeight = FontWeight.Bold,
+                    color = Color.White,
+                    maxLines = 1,
+                    modifier = Modifier
+                        .clip(RoundedCornerShape(4.dp))
+                        .background(resultColor(game.result))
+                        .padding(horizontal = 4.dp, vertical = 1.dp)
+                )
+            }
+        }
+    }
+}
+
+private fun resultColor(result: String): Color = when (result) {
+    "W" -> MS.win
+    "L" -> MS.live
+    else -> MS.cardHigh
+}
+
+/** المواجهات السابقة: شعار كل فريق في طرف، وبينهما انتصاراته والتعادلات. */
+@Composable
+private fun CompareCard(match: Match, detail: MatchDetail, h2h: HeadToHead) {
     val homeRaw = match.homeName.ifBlank { detail.homeName.orEmpty() }
     val awayRaw = match.awayName.ifBlank { detail.awayName.orEmpty() }
-    Column(
-        modifier = Modifier
-            .fillMaxWidth()
-            .clip(RoundedCornerShape(14.dp))
-            .background(KT.card)
-            .padding(12.dp),
-        verticalArrangement = Arrangement.spacedBy(12.dp)
-    ) {
-        Text(stringResource(R.string.match_h2h_title), fontSize = 14.sp, fontWeight = FontWeight.Bold, color = KT.text)
-        Row(verticalAlignment = Alignment.CenterVertically) {
-            H2HTally(h2h.homeWins, stringResource(R.string.match_h2h_wins), KT.accent, Modifier.weight(1f)) {
-                TeamBadge(homeRaw, match.homeBadge ?: detail.homeLogo, size = 26)
-            }
-            H2HTally(h2h.draws, stringResource(R.string.match_h2h_draws), KT.textFaint, Modifier.weight(1f))
-            H2HTally(h2h.awayWins, stringResource(R.string.match_h2h_wins), Color.White.copy(alpha = 0.8f), Modifier.weight(1f)) {
-                TeamBadge(awayRaw, match.awayBadge ?: detail.awayLogo, size = 26)
-            }
-        }
-        val total = (h2h.homeWins + h2h.draws + h2h.awayWins).coerceAtLeast(1)
+    Card365(stringResource(R.string.match_h2h_title)) {
         Row(
-            modifier = Modifier.fillMaxWidth().height(6.dp).clip(RoundedCornerShape(3.dp)),
-            horizontalArrangement = Arrangement.spacedBy(3.dp)
+            verticalAlignment = Alignment.CenterVertically,
+            modifier = Modifier.fillMaxWidth().padding(horizontal = 14.dp, vertical = 16.dp)
         ) {
-            if (h2h.homeWins > 0) Box(Modifier.weight(h2h.homeWins.toFloat() / total).fillMaxSize().background(KT.accent))
-            if (h2h.draws > 0) Box(Modifier.weight(h2h.draws.toFloat() / total).fillMaxSize().background(KT.textFaint))
-            if (h2h.awayWins > 0) Box(Modifier.weight(h2h.awayWins.toFloat() / total).fillMaxSize().background(Color.White.copy(alpha = 0.8f)))
+            TeamBadge(homeRaw, match.homeBadge ?: detail.homeLogo, size = 40)
+            Row(
+                modifier = Modifier.weight(1f),
+                horizontalArrangement = Arrangement.Center,
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Tally(h2h.homeWins, stringResource(R.string.match_wins_many))
+                Box(Modifier.width(1.dp).height(30.dp).background(MS.hairline))
+                Tally(h2h.draws, stringResource(R.string.match_draws_many))
+                Box(Modifier.width(1.dp).height(30.dp).background(MS.hairline))
+                Tally(h2h.awayWins, stringResource(R.string.match_wins_many))
+            }
+            TeamBadge(awayRaw, match.awayBadge ?: detail.awayLogo, size = 40)
         }
-        Text(
-            stringResource(R.string.match_h2h_last, h2h.games.size),
-            fontSize = 12.sp,
-            color = KT.textFaint
-        )
-        h2h.games.forEach { game ->
-            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+    }
+}
+
+@Composable
+private fun Tally(count: Int, label: String) {
+    Column(modifier = Modifier.width(72.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+        Text("$count", fontSize = 22.sp, fontWeight = FontWeight.Bold, color = MS.text)
+        Text(label, fontSize = 11.sp, color = MS.textSecondary)
+    }
+}
+
+/** آخر المواجهات مباراةً مباراة. */
+@Composable
+private fun H2HGamesCard(h2h: HeadToHead, arabicNames: Boolean) {
+    if (h2h.games.isEmpty()) return
+    Card365(stringResource(R.string.match_h2h_last, h2h.games.size)) {
+        h2h.games.forEachIndexed { index, game ->
+            if (index > 0) Box(Modifier.fillMaxWidth().padding(horizontal = 14.dp).height(1.dp).background(MS.hairline))
+            Column(Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 10.dp)) {
                 Text(
                     game.date?.let { yearDate.format(it) } ?: "",
                     fontSize = 11.sp,
-                    color = KT.textFaint,
-                    modifier = Modifier.width(54.dp)
-                )
-                Text(
-                    ArabicNames.team(game.homeName, arabicNames),
-                    fontSize = 12.sp,
-                    color = KT.text,
-                    textAlign = TextAlign.End,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis,
-                    modifier = Modifier.weight(1f)
-                )
-                TeamBadge(game.homeName, game.homeLogo, size = 18)
-                Text(
-                    "${game.homeScore ?: "-"} - ${game.awayScore ?: "-"}",
-                    fontSize = 13.sp,
-                    fontWeight = FontWeight.Bold,
-                    color = KT.text,
+                    color = MS.textFaint,
                     textAlign = TextAlign.Center,
-                    modifier = Modifier
-                        .width(48.dp)
-                        .clip(RoundedCornerShape(6.dp))
-                        .background(KT.cardHigh)
-                        .padding(vertical = 2.dp)
+                    modifier = Modifier.fillMaxWidth()
                 )
-                TeamBadge(game.awayName, game.awayLogo, size = 18)
-                Text(
-                    ArabicNames.team(game.awayName, arabicNames),
-                    fontSize = 12.sp,
-                    color = KT.text,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis,
-                    modifier = Modifier.weight(1f)
-                )
+                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                    Text(
+                        ArabicNames.team(game.homeName, arabicNames),
+                        fontSize = 13.sp,
+                        color = MS.text,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                        modifier = Modifier.weight(1f)
+                    )
+                    TeamBadge(game.homeName, game.homeLogo, size = 22)
+                    Text(
+                        "${game.homeScore ?: "-"} - ${game.awayScore ?: "-"}",
+                        fontSize = 15.sp,
+                        fontWeight = FontWeight.Bold,
+                        color = MS.text,
+                        textAlign = TextAlign.Center,
+                        modifier = Modifier.width(56.dp)
+                    )
+                    TeamBadge(game.awayName, game.awayLogo, size = 22)
+                    Text(
+                        ArabicNames.team(game.awayName, arabicNames),
+                        fontSize = 13.sp,
+                        color = MS.text,
+                        textAlign = TextAlign.End,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                        modifier = Modifier.weight(1f)
+                    )
+                }
             }
         }
     }
 }
 
-@Composable
-private fun H2HTally(count: Int, label: String, color: Color, modifier: Modifier, badge: (@Composable () -> Unit)? = null) {
-    Column(modifier = modifier, horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(4.dp)) {
-        if (badge != null) badge() else Box(Modifier.size(26.dp))
-        Text("$count", fontSize = 22.sp, fontWeight = FontWeight.ExtraBold, color = color)
-        Text(label, fontSize = 11.sp, color = KT.textSecondary)
-    }
-}
-
+/** «ترتيب الفريقين»، و«الترتيب كاملاً» يفتح الجدول كله. */
 @Composable
 private fun StandingsCard(detail: MatchDetail, arabicNames: Boolean) {
     var expanded by remember { mutableStateOf(false) }
     val ours = setOfNotNull(detail.homeId, detail.awayId)
     val rows = if (expanded) detail.standings else detail.standings.filter { it.teamId in ours }
     if (rows.isEmpty()) return
-    Column(
-        modifier = Modifier
-            .fillMaxWidth()
-            .clip(RoundedCornerShape(14.dp))
-            .background(KT.card)
-            .padding(12.dp),
-        verticalArrangement = Arrangement.spacedBy(6.dp)
-    ) {
-        Text(
-            listOfNotNull(
-                stringResource(R.string.standings_title),
-                detail.competition?.let { ArabicNames.league(it, arabicNames) }
-            ).joinToString(" · "),
-            fontSize = 14.sp,
-            fontWeight = FontWeight.Bold,
-            color = KT.text
-        )
-        StandingLine("#", stringResource(R.string.standings_title), null, stringResource(R.string.standings_played),
-            stringResource(R.string.standings_gd), stringResource(R.string.standings_points), header = true, highlight = false)
-        rows.forEach { row ->
+    Card365(stringResource(R.string.standings_both)) {
+        Column(Modifier.padding(horizontal = 8.dp, vertical = 6.dp)) {
             StandingLine(
-                rank = row.rank.takeIf { it > 0 }?.toString() ?: "",
-                name = ArabicNames.team(row.name, arabicNames),
-                logo = row.logo,
-                played = row.played.toString(),
-                goalDiff = row.goalDiff,
-                points = row.points.toString(),
-                header = false,
-                highlight = row.teamId in ours
+                rank = "",
+                name = detail.competition?.let { ArabicNames.league(it, arabicNames) }.orEmpty(),
+                logo = null,
+                played = stringResource(R.string.standings_played),
+                goalDiff = stringResource(R.string.standings_gd),
+                points = stringResource(R.string.standings_points),
+                header = true,
+                highlight = false
             )
+            rows.forEach { row ->
+                StandingLine(
+                    rank = row.rank.takeIf { it > 0 }?.toString() ?: "",
+                    name = ArabicNames.team(row.name, arabicNames),
+                    logo = row.logo,
+                    played = row.played.toString(),
+                    goalDiff = row.goalDiff,
+                    points = row.points.toString(),
+                    header = false,
+                    highlight = row.teamId in ours
+                )
+            }
         }
         if (detail.standings.size > rows.size || expanded) {
+            Box(Modifier.fillMaxWidth().height(1.dp).background(MS.hairline))
             Text(
                 stringResource(if (expanded) R.string.standings_show_less else R.string.standings_show_all),
                 fontSize = 13.sp,
                 fontWeight = FontWeight.Bold,
-                color = KT.accent,
+                color = MS.accent,
                 textAlign = TextAlign.Center,
                 modifier = Modifier
                     .fillMaxWidth()
-                    .clip(RoundedCornerShape(10.dp))
                     .clickable { expanded = !expanded }
-                    .padding(vertical = 8.dp)
+                    .padding(vertical = 11.dp)
             )
         }
     }
@@ -528,7 +617,7 @@ private fun StandingLine(
     header: Boolean,
     highlight: Boolean
 ) {
-    val color = if (header) KT.textFaint else KT.text
+    val color = if (header) MS.textFaint else MS.text
     val size = if (header) 11.sp else 13.sp
     Row(
         verticalAlignment = Alignment.CenterVertically,
@@ -536,13 +625,13 @@ private fun StandingLine(
         modifier = Modifier
             .fillMaxWidth()
             .clip(RoundedCornerShape(8.dp))
-            .background(if (highlight) KT.accent.copy(alpha = 0.12f) else Color.Transparent)
-            .padding(horizontal = 6.dp, vertical = if (header) 2.dp else 6.dp)
+            .background(if (highlight) MS.accent.copy(alpha = 0.14f) else Color.Transparent)
+            .padding(horizontal = 6.dp, vertical = if (header) 4.dp else 7.dp)
     ) {
         Text(rank, fontSize = size, color = color, textAlign = TextAlign.Center, modifier = Modifier.width(22.dp))
         if (!header) TeamBadge(name, logo, size = 20)
         Text(
-            if (header) "" else name,
+            name,
             fontSize = size,
             fontWeight = if (highlight) FontWeight.Bold else FontWeight.Normal,
             color = color,
@@ -561,6 +650,7 @@ private fun StandingLine(
 private val shortDate get() = SimpleDateFormat("d/M", Locale.US)
 private val yearDate get() = SimpleDateFormat("d/M/yy", Locale.US)
 
+/** تشكيلة فريق واحد على نصف ملعب، وزرّان للتبديل بين الفريقين، ثم البدلاء. */
 @Composable
 private fun LineupSection(match: Match, detail: MatchDetail, arabicNames: Boolean) {
     val home = detail.home
@@ -571,263 +661,296 @@ private fun LineupSection(match: Match, detail: MatchDetail, arabicNames: Boolea
     }
     val homeRaw = match.homeName.ifBlank { detail.homeName.orEmpty() }
     val awayRaw = match.awayName.ifBlank { detail.awayName.orEmpty() }
-    val homeColor = teamColor(home?.color, KT.accent)
-    val awayColor = teamColor(away?.color, Color(0xFFF2F2F2)).let {
-        // لونان متقاربان على ملعب واحد يُربكان: الضيف يأخذ الأبيض حينها
-        if (colorsClash(it, homeColor)) Color(0xFFF2F2F2) else it
-    }
+    var side by rememberSaveable(match.id) { mutableIntStateOf(if (home != null) 0 else 1) }
 
-    if (home?.isPredicted == true || away?.isPredicted == true) {
+    TeamToggle(
+        home = ArabicNames.team(homeRaw, arabicNames),
+        away = ArabicNames.team(awayRaw, arabicNames),
+        selected = side,
+        onSelect = { side = it }
+    )
+
+    val lineup = if (side == 0) home else away
+    if (lineup == null) {
+        Notice(stringResource(R.string.match_lineup_missing_team))
+        return
+    }
+    val color = teamColor(lineup.color, MS.accent)
+
+    if (lineup.isPredicted) {
         Text(
             stringResource(R.string.match_lineup_predicted),
             fontSize = 12.sp,
-            color = KT.gold,
+            color = MS.gold,
             textAlign = TextAlign.Center,
             modifier = Modifier
                 .fillMaxWidth()
                 .clip(RoundedCornerShape(12.dp))
-                .background(KT.gold.copy(alpha = 0.10f))
+                .background(MS.gold.copy(alpha = 0.10f))
                 .padding(10.dp)
         )
     }
 
-    // الضيف في الأعلى يهاجم للأسفل، والمضيف في الأسفل يهاجم للأعلى
-    TeamStrip(awayRaw, match.awayBadge ?: detail.awayLogo, away, arabicNames)
-    Pitch(home = home, away = away, homeColor = homeColor, awayColor = awayColor)
-    TeamStrip(homeRaw, match.homeBadge ?: detail.homeLogo, home, arabicNames)
+    TeamPitch(lineup, color)
+
+    lineup.predictedFrom?.let { from ->
+        Text(
+            stringResource(
+                R.string.match_lineup_from,
+                ArabicNames.team(from.first, arabicNames),
+                from.second?.let { shortDate.format(it) } ?: "–"
+            ),
+            fontSize = 11.sp,
+            color = MS.textSecondary,
+            textAlign = TextAlign.Center,
+            modifier = Modifier.fillMaxWidth()
+        )
+    }
 
     val minutes = remember(detail.events) {
         detail.events.filter { it.kind == EventKind.SUB }.flatMap { event ->
             listOfNotNull(event.player to event.minute, event.other?.let { it to event.minute })
         }.toMap()
     }
-    if (home != null && home.subs.isNotEmpty()) SubsList(homeRaw, home, minutes, arabicNames)
-    if (away != null && away.subs.isNotEmpty()) SubsList(awayRaw, away, minutes, arabicNames)
+    if (lineup.subs.isNotEmpty()) BenchCard(lineup, color, minutes)
 }
 
 @Composable
-private fun TeamStrip(rawName: String, badge: String?, lineup: TeamLineup?, arabicNames: Boolean) {
+private fun TeamToggle(home: String, away: String, selected: Int, onSelect: (Int) -> Unit) {
     Row(
-        verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(8.dp),
-        modifier = Modifier.fillMaxWidth().padding(horizontal = 4.dp)
+        modifier = Modifier
+            .fillMaxWidth()
+            .clip(CircleShape)
+            .background(MS.card)
+            .padding(4.dp)
     ) {
-        TeamBadge(rawName, badge, size = 24)
-        Column(modifier = Modifier.weight(1f)) {
+        listOf(home, away).forEachIndexed { index, name ->
+            val on = index == selected
             Text(
-                ArabicNames.team(rawName, arabicNames),
+                name,
                 fontSize = 14.sp,
-                fontWeight = FontWeight.Bold,
-                color = KT.text,
+                fontWeight = if (on) FontWeight.Bold else FontWeight.Medium,
+                color = if (on) Color.White else MS.textSecondary,
+                textAlign = TextAlign.Center,
                 maxLines = 1,
-                overflow = TextOverflow.Ellipsis
-            )
-            val from = lineup?.predictedFrom
-            val note = when {
-                lineup == null -> stringResource(R.string.match_lineup_missing_team)
-                from != null -> stringResource(
-                    R.string.match_lineup_from,
-                    ArabicNames.team(from.first, arabicNames),
-                    from.second?.let { shortDate.format(it) } ?: "–"
-                )
-                else -> null
-            }
-            if (note != null) Text(note, fontSize = 11.sp, color = if (from != null) KT.gold else KT.textFaint, maxLines = 2)
-        }
-        lineup?.formation?.let {
-            Text(
-                it,
-                fontSize = 13.sp,
-                fontWeight = FontWeight.Bold,
-                color = KT.accent,
+                overflow = TextOverflow.Ellipsis,
                 modifier = Modifier
-                    .clip(RoundedCornerShape(8.dp))
-                    .background(KT.accent.copy(alpha = 0.12f))
-                    .padding(horizontal = 8.dp, vertical = 3.dp)
+                    .weight(1f)
+                    .clip(CircleShape)
+                    .background(if (on) MS.accent else Color.Transparent)
+                    .clickable { onSelect(index) }
+                    .padding(vertical = 9.dp)
             )
         }
     }
 }
 
+/** نصف ملعب: المرمى أسفل والحارس عنده، والمهاجمون قرب خط المنتصف أعلى. */
 @Composable
-private fun Pitch(home: TeamLineup?, away: TeamLineup?, homeColor: Color, awayColor: Color) {
+private fun TeamPitch(lineup: TeamLineup, color: Color) {
     BoxWithConstraints(
         modifier = Modifier
             .fillMaxWidth()
-            .aspectRatio(0.56f)
-            .clip(RoundedCornerShape(16.dp))
-            .background(Color(0xFF1B6436)),
+            .aspectRatio(0.8f)
+            .clip(RoundedCornerShape(12.dp))
+            .background(MS.pitch),
         // إحداثيات مطلقة: الملعب لا ينعكس مع اتجاه العربية
         contentAlignment = AbsoluteAlignment.TopLeft
     ) {
-        Canvas(Modifier.fillMaxSize()) { drawPitch() }
+        Canvas(Modifier.fillMaxSize()) { drawHalfPitch() }
         val width = maxWidth
         val height = maxHeight
+        val rows = remember(lineup) { FormationLayout.rows(lineup) }
         // أسماء اللاعبين لاتينية: داخل واجهة عربية كانت تُقصّ من أولها
         CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Ltr) {
-            away?.let { TeamOnPitch(it, top = true, width = width, height = height, color = awayColor) }
-            home?.let { TeamOnPitch(it, top = false, width = width, height = height, color = homeColor) }
+            val keeperY = height * 0.86f
+            val frontY = height * 0.10f
+            val chipWidth = 80.dp
+            rows.forEachIndexed { index, row ->
+                val y = if (rows.size == 1) keeperY else keeperY + (frontY - keeperY) * (index.toFloat() / (rows.size - 1))
+                row.forEachIndexed { slot, player ->
+                    // كل خط مرتّب من يمين الفريق ليساره، والفريق يهاجم للأعلى
+                    val fraction = (row.size - slot).toFloat() / (row.size + 1)
+                    PlayerChip(
+                        player = player,
+                        color = color,
+                        modifier = Modifier.absoluteOffset(x = width * fraction - chipWidth / 2, y = y - 20.dp).width(chipWidth)
+                    )
+                }
+            }
+            lineup.formation?.let {
+                Text(
+                    it,
+                    fontSize = 13.sp,
+                    fontWeight = FontWeight.Bold,
+                    color = Color.White,
+                    modifier = Modifier.align(AbsoluteAlignment.BottomRight).padding(10.dp)
+                )
+            }
         }
     }
 }
 
-private fun DrawScope.drawPitch() {
+private fun DrawScope.drawHalfPitch() {
     val w = size.width
     val h = size.height
-    // خطوط عشبية أفقية
-    val stripes = 12
+    // أشرطة عشبية أفقية
+    val stripes = 8
     for (i in 0 until stripes) {
-        if (i % 2 == 0) drawRect(
-            Color(0xFF20703D),
-            topLeft = Offset(0f, h * i / stripes),
-            size = Size(w, h / stripes)
-        )
+        if (i % 2 == 0) drawRect(MS.pitchStripe, topLeft = Offset(0f, h * i / stripes), size = Size(w, h / stripes))
     }
-    val line = Color.White.copy(alpha = 0.32f)
+    val line = Color.White.copy(alpha = 0.35f)
     val stroke = Stroke(width = 1.5.dp.toPx())
-    val inset = 8.dp.toPx()
+    val inset = 10.dp.toPx()
+    // الإطار وخط المنتصف في الأعلى ونصف دائرة الوسط
     drawRect(line, topLeft = Offset(inset, inset), size = Size(w - 2 * inset, h - 2 * inset), style = stroke)
-    drawLine(line, Offset(inset, h / 2), Offset(w - inset, h / 2), strokeWidth = stroke.width)
-    drawCircle(line, radius = w * 0.13f, center = Offset(w / 2, h / 2), style = stroke)
-    drawCircle(line, radius = 2.5.dp.toPx(), center = Offset(w / 2, h / 2))
-    val boxW = w * 0.58f
-    val boxH = h * 0.13f
-    val goalW = w * 0.28f
-    val goalH = h * 0.05f
-    for (top in listOf(true, false)) {
-        val y = if (top) inset else h - inset
-        val dir = if (top) 1 else -1
-        drawRect(line, topLeft = Offset((w - boxW) / 2, if (top) y else y - boxH), size = Size(boxW, boxH), style = stroke)
-        drawRect(line, topLeft = Offset((w - goalW) / 2, if (top) y else y - goalH), size = Size(goalW, goalH), style = stroke)
-        drawCircle(line, radius = 2.dp.toPx(), center = Offset(w / 2, y + dir * boxH * 0.72f))
-    }
+    val circle = w * 0.16f
+    drawArc(
+        line,
+        startAngle = 0f,
+        sweepAngle = 180f,
+        useCenter = false,
+        topLeft = Offset(w / 2 - circle, inset - circle),
+        size = Size(circle * 2, circle * 2),
+        style = stroke
+    )
+    // منطقة الجزاء ومنطقة المرمى وعلامة الجزاء في الأسفل
+    val boxW = w * 0.62f
+    val boxH = h * 0.2f
+    val goalW = w * 0.3f
+    val goalH = h * 0.075f
+    val bottom = h - inset
+    drawRect(line, topLeft = Offset((w - boxW) / 2, bottom - boxH), size = Size(boxW, boxH), style = stroke)
+    drawRect(line, topLeft = Offset((w - goalW) / 2, bottom - goalH), size = Size(goalW, goalH), style = stroke)
+    drawCircle(line, radius = 2.5.dp.toPx(), center = Offset(w / 2, bottom - boxH * 0.68f))
+    val arc = w * 0.12f
+    drawArc(
+        line,
+        startAngle = 200f,
+        sweepAngle = 140f,
+        useCenter = false,
+        topLeft = Offset(w / 2 - arc, bottom - boxH * 0.68f - arc),
+        size = Size(arc * 2, arc * 2),
+        style = stroke
+    )
 }
 
-@Composable
-private fun TeamOnPitch(lineup: TeamLineup, top: Boolean, width: Dp, height: Dp, color: Color) {
-    val rows = remember(lineup) { FormationLayout.rows(lineup) }
-    if (rows.isEmpty()) return
-    // الحارس قرب المرمى وآخر خط قرب منتصف الملعب
-    val keeperY = if (top) height * 0.055f else height * 0.945f
-    val frontY = if (top) height * 0.445f else height * 0.555f
-    val chipWidth = 74.dp
-    rows.forEachIndexed { index, row ->
-        val y = if (rows.size == 1) keeperY else keeperY + (frontY - keeperY) * (index.toFloat() / (rows.size - 1))
-        row.forEachIndexed { slot, player ->
-            // كل خط مرتّب من يمين الفريق ليساره. المضيف يهاجم للأعلى فيمينه يمين
-            // الشاشة، والضيف يهاجم للأسفل فيمينه يسار الشاشة.
-            val fraction = if (top) (slot + 1f) / (row.size + 1) else (row.size - slot).toFloat() / (row.size + 1)
-            PlayerChip(
-                player = player,
-                color = color,
-                modifier = Modifier.absoluteOffset(x = width * fraction - chipWidth / 2, y = y - 18.dp).width(chipWidth)
-            )
-        }
-    }
-}
-
+/** لاعب على الملعب: دائرة بلون فريقه ورقمه، واسمه تحتها. */
 @Composable
 private fun PlayerChip(player: LineupPlayer, color: Color, modifier: Modifier) {
-    val numberColor = if (color.luminance() > 0.55f) Color(0xFF0B1F17) else Color.White
+    val numberColor = if (color.luminance() > 0.55f) Color(0xFF0B0F18) else Color.White
     Column(modifier = modifier, horizontalAlignment = Alignment.CenterHorizontally) {
-        Box(modifier = Modifier.size(36.dp)) {
+        Box(modifier = Modifier.size(42.dp)) {
             Box(
                 modifier = Modifier
-                    .size(28.dp)
+                    .size(34.dp)
                     .align(Alignment.Center)
                     .clip(CircleShape)
                     .background(color)
-                    .border(1.5.dp, Color.White.copy(alpha = 0.85f), CircleShape),
+                    .border(2.dp, Color.White, CircleShape),
                 contentAlignment = Alignment.Center
             ) {
-                Text(player.number ?: "", fontSize = 12.sp, fontWeight = FontWeight.Bold, color = numberColor)
+                Text(player.number ?: "", fontSize = 13.sp, fontWeight = FontWeight.Bold, color = numberColor)
             }
-            // الأهداف أعلى الدائرة، والبطاقة في الزاوية الأخرى، وسهم الخروج أسفلها
-            val goals = player.goals + player.ownGoals
-            if (goals > 0) {
-                Text(
-                    if (goals > 1) "⚽$goals" else "⚽",
-                    fontSize = 10.sp,
-                    modifier = Modifier.align(AbsoluteAlignment.TopRight)
-                )
-            }
-            if (player.red > 0 || player.yellow > 0) {
-                Box(
-                    modifier = Modifier
-                        .align(AbsoluteAlignment.TopLeft)
-                        .padding(start = 3.dp, top = 2.dp)
-                        .size(width = 8.dp, height = 11.dp)
-                        .clip(RoundedCornerShape(2.dp))
-                        .background(if (player.red > 0) KT.live else KT.gold)
-                )
-            }
-            if (player.subbedOut) {
-                Text(
-                    "↓",
-                    fontSize = 12.sp,
-                    fontWeight = FontWeight.ExtraBold,
-                    color = KT.live,
-                    modifier = Modifier.align(AbsoluteAlignment.BottomRight)
-                )
-            }
+            PlayerMarks(player)
         }
         Text(
             player.shortName,
-            fontSize = 10.sp,
+            fontSize = 11.sp,
             fontWeight = FontWeight.SemiBold,
             color = Color.White,
             maxLines = 1,
             overflow = TextOverflow.Ellipsis,
             textAlign = TextAlign.Center,
-            modifier = Modifier
-                .clip(RoundedCornerShape(6.dp))
-                .background(Color.Black.copy(alpha = 0.35f))
-                .padding(horizontal = 4.dp, vertical = 1.dp)
+            style = TextStyle(shadow = Shadow(Color.Black.copy(alpha = 0.7f), Offset(0f, 1f), 4f))
         )
     }
 }
 
+/** الأهداف أعلى الدائرة، والبطاقة في الزاوية الأخرى، وسهم الخروج أسفلها. */
 @Composable
-private fun SubsList(rawName: String, lineup: TeamLineup, minutes: Map<String, String>, arabicNames: Boolean) {
-    Column(
-        modifier = Modifier
-            .fillMaxWidth()
-            .clip(RoundedCornerShape(14.dp))
-            .background(KT.card)
-            .padding(12.dp),
-        verticalArrangement = Arrangement.spacedBy(8.dp)
-    ) {
+private fun BoxScope.PlayerMarks(player: LineupPlayer) {
+    val goals = player.goals + player.ownGoals
+    if (goals > 0) {
         Text(
-            "${stringResource(R.string.match_subs)} · ${ArabicNames.team(rawName, arabicNames)}",
-            fontSize = 13.sp,
-            fontWeight = FontWeight.Bold,
-            color = KT.text
+            if (goals > 1) "⚽$goals" else "⚽",
+            fontSize = 10.sp,
+            modifier = Modifier.align(AbsoluteAlignment.TopRight)
         )
-        lineup.subs.forEach { player ->
-            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                Text(
-                    player.number ?: "",
-                    fontSize = 12.sp,
-                    fontWeight = FontWeight.Bold,
-                    color = KT.textSecondary,
-                    textAlign = TextAlign.Center,
-                    modifier = Modifier.width(24.dp)
-                )
-                Text(player.name, fontSize = 13.sp, color = KT.text, modifier = Modifier.weight(1f), maxLines = 1, overflow = TextOverflow.Ellipsis)
-                if (player.goals > 0) Text("⚽".repeat(player.goals.coerceAtMost(3)), fontSize = 11.sp)
-                if (player.red > 0 || player.yellow > 0) {
-                    Box(
-                        Modifier.size(width = 8.dp, height = 11.dp).clip(RoundedCornerShape(2.dp))
-                            .background(if (player.red > 0) KT.live else KT.gold)
-                    )
-                }
-                if (player.subbedIn) {
-                    Text(
-                        "↑ " + stringResource(R.string.match_sub_in_at, minutes[player.name] ?: ""),
-                        fontSize = 11.sp,
-                        fontWeight = FontWeight.Bold,
-                        color = KT.accent
-                    )
+    }
+    if (player.red > 0 || player.yellow > 0) {
+        Box(
+            modifier = Modifier
+                .align(AbsoluteAlignment.TopLeft)
+                .padding(start = 2.dp, top = 1.dp)
+                .size(width = 8.dp, height = 11.dp)
+                .clip(RoundedCornerShape(2.dp))
+                .background(if (player.red > 0) MS.live else MS.gold)
+        )
+    }
+    if (player.subbedOut) {
+        Text(
+            "↓",
+            fontSize = 12.sp,
+            fontWeight = FontWeight.ExtraBold,
+            color = MS.live,
+            modifier = Modifier.align(AbsoluteAlignment.BottomRight)
+        )
+    }
+}
+
+/** «مقاعد البدلاء» شبكة من ثلاثة أعمدة. */
+@Composable
+private fun BenchCard(lineup: TeamLineup, color: Color, minutes: Map<String, String>) {
+    val numberColor = if (color.luminance() > 0.55f) Color(0xFF0B0F18) else Color.White
+    Card365(stringResource(R.string.match_subs)) {
+        Column(Modifier.padding(vertical = 8.dp)) {
+            lineup.subs.chunked(3).forEach { row ->
+                Row(Modifier.fillMaxWidth().padding(vertical = 6.dp)) {
+                    row.forEach { player ->
+                        Column(
+                            modifier = Modifier.weight(1f).padding(horizontal = 4.dp),
+                            horizontalAlignment = Alignment.CenterHorizontally,
+                            verticalArrangement = Arrangement.spacedBy(4.dp)
+                        ) {
+                            Box(modifier = Modifier.size(46.dp)) {
+                                Box(
+                                    modifier = Modifier
+                                        .size(38.dp)
+                                        .align(Alignment.Center)
+                                        .clip(CircleShape)
+                                        .background(color)
+                                        .border(2.dp, Color.White.copy(alpha = 0.9f), CircleShape),
+                                    contentAlignment = Alignment.Center
+                                ) {
+                                    Text(player.number ?: "", fontSize = 13.sp, fontWeight = FontWeight.Bold, color = numberColor)
+                                }
+                                PlayerMarks(player)
+                            }
+                            // الأسماء لاتينية: من اليسار حتى لا تُقصّ من أولها
+                            CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Ltr) {
+                                Text(
+                                    player.shortName,
+                                    fontSize = 12.sp,
+                                    fontWeight = FontWeight.SemiBold,
+                                    color = MS.text,
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis,
+                                    textAlign = TextAlign.Center
+                                )
+                            }
+                            if (player.subbedIn) {
+                                Text(
+                                    "↑ " + stringResource(R.string.match_sub_in_at, minutes[player.name] ?: ""),
+                                    fontSize = 11.sp,
+                                    fontWeight = FontWeight.Bold,
+                                    color = MS.win,
+                                    maxLines = 1
+                                )
+                            }
+                        }
+                    }
+                    repeat(3 - row.size) { Spacer(Modifier.weight(1f)) }
                 }
             }
         }
@@ -838,7 +961,7 @@ private fun teamColor(hex: String?, fallback: Color): Color {
     val value = hex?.trim()?.removePrefix("#")?.takeIf { it.length == 6 }?.toLongOrNull(16) ?: return fallback
     val color = Color(0xFF000000 or value)
     // الأخضر القريب من لون العشب يختفي على الملعب
-    return if (colorsClash(color, Color(0xFF1B6436))) fallback else color
+    return if (colorsClash(color, MS.pitch)) fallback else color
 }
 
 private fun colorsClash(a: Color, b: Color): Boolean {
@@ -860,7 +983,7 @@ private fun EventsSection(detail: MatchDetail) {
         modifier = Modifier
             .fillMaxWidth()
             .clip(RoundedCornerShape(14.dp))
-            .background(KT.card)
+            .background(MS.card)
             .padding(vertical = 6.dp)
     ) {
         // الأحدث أولاً
@@ -874,12 +997,12 @@ private fun EventsSection(detail: MatchDetail) {
                     event.minute,
                     fontSize = 12.sp,
                     fontWeight = FontWeight.Bold,
-                    color = KT.textSecondary,
+                    color = MS.textSecondary,
                     textAlign = TextAlign.Center,
                     modifier = Modifier
                         .width(48.dp)
                         .clip(RoundedCornerShape(8.dp))
-                        .background(KT.cardHigh)
+                        .background(MS.cardHigh)
                         .padding(vertical = 4.dp)
                 )
                 Box(Modifier.weight(1f), contentAlignment = Alignment.CenterEnd) {
@@ -911,7 +1034,7 @@ private fun EventContent(event: MatchEvent, alignEnd: Boolean) {
                 event.player,
                 fontSize = 13.sp,
                 fontWeight = FontWeight.SemiBold,
-                color = if (event.kind == EventKind.SUB) KT.accent else KT.text,
+                color = if (event.kind == EventKind.SUB) MS.accent else MS.text,
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis
             )
@@ -919,7 +1042,7 @@ private fun EventContent(event: MatchEvent, alignEnd: Boolean) {
                 Text(
                     secondary,
                     fontSize = 11.sp,
-                    color = if (event.kind == EventKind.SUB) KT.live.copy(alpha = 0.85f) else KT.textFaint,
+                    color = if (event.kind == EventKind.SUB) MS.live.copy(alpha = 0.85f) else MS.textFaint,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis
                 )
@@ -934,12 +1057,12 @@ private fun EventIcon(kind: EventKind) {
     Box(modifier = Modifier.size(22.dp), contentAlignment = Alignment.Center) {
         when (kind) {
             EventKind.GOAL, EventKind.PENALTY_GOAL, EventKind.OWN_GOAL -> Text("⚽", fontSize = 15.sp)
-            EventKind.PENALTY_MISSED -> Text("✕", fontSize = 15.sp, fontWeight = FontWeight.Bold, color = KT.live)
+            EventKind.PENALTY_MISSED -> Text("✕", fontSize = 15.sp, fontWeight = FontWeight.Bold, color = MS.live)
             EventKind.YELLOW, EventKind.RED -> Box(
                 Modifier.size(width = 11.dp, height = 15.dp).clip(RoundedCornerShape(2.dp))
-                    .background(if (kind == EventKind.RED) KT.live else KT.gold)
+                    .background(if (kind == EventKind.RED) MS.live else MS.gold)
             )
-            EventKind.SUB -> Text("⇅", fontSize = 16.sp, fontWeight = FontWeight.Bold, color = KT.accent)
+            EventKind.SUB -> Text("⇅", fontSize = 16.sp, fontWeight = FontWeight.Bold, color = MS.accent)
         }
     }
 }
@@ -956,22 +1079,22 @@ private fun StatsSection(detail: MatchDetail) {
         modifier = Modifier
             .fillMaxWidth()
             .clip(RoundedCornerShape(14.dp))
-            .background(KT.card)
+            .background(MS.card)
             .padding(14.dp),
         verticalArrangement = Arrangement.spacedBy(14.dp)
     ) {
         detail.stats.forEach { stat ->
             Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
-                    Text(stat.home, fontSize = 14.sp, fontWeight = FontWeight.Bold, color = KT.text, modifier = Modifier.width(56.dp))
+                    Text(stat.home, fontSize = 14.sp, fontWeight = FontWeight.Bold, color = MS.text, modifier = Modifier.width(56.dp))
                     Text(
                         statLabel(stat.key),
                         fontSize = 12.sp,
-                        color = KT.textSecondary,
+                        color = MS.textSecondary,
                         textAlign = TextAlign.Center,
                         modifier = Modifier.weight(1f)
                     )
-                    Text(stat.away, fontSize = 14.sp, fontWeight = FontWeight.Bold, color = KT.text, textAlign = TextAlign.End, modifier = Modifier.width(56.dp))
+                    Text(stat.away, fontSize = 14.sp, fontWeight = FontWeight.Bold, color = MS.text, textAlign = TextAlign.End, modifier = Modifier.width(56.dp))
                 }
                 val total = stat.homeValue + stat.awayValue
                 val share = if (total > 0) (stat.homeValue / total).toFloat() else 0.5f
@@ -982,7 +1105,7 @@ private fun StatsSection(detail: MatchDetail) {
                     val homeLeads = stat.homeValue >= stat.awayValue
                     if (share > 0f) Box(
                         Modifier.weight(share).fillMaxSize()
-                            .background(if (homeLeads) KT.accent else KT.accent.copy(alpha = 0.35f))
+                            .background(if (homeLeads) MS.accent else MS.accent.copy(alpha = 0.35f))
                     )
                     if (share < 1f) Box(
                         Modifier.weight(1f - share).fillMaxSize()
@@ -1009,17 +1132,24 @@ private fun statLabel(key: String): String = stringResource(
     }
 )
 
-// ————— آخر المباريات —————
+// ————— وجهاً لوجه —————
 
 @Composable
-private fun FormSection(match: Match, detail: MatchDetail, arabicNames: Boolean) {
-    if (detail.homeForm.isEmpty() && detail.awayForm.isEmpty()) {
+private fun HeadToHeadSection(match: Match, detail: MatchDetail, arabicNames: Boolean) {
+    val h2h = detail.headToHead
+    if (h2h == null && detail.homeForm.isEmpty() && detail.awayForm.isEmpty()) {
         Notice(stringResource(R.string.match_no_form))
         return
+    }
+    h2h?.let {
+        CompareCard(match, detail, it)
+        H2HGamesCard(it, arabicNames)
     }
     FormCard(match.homeName.ifBlank { detail.homeName.orEmpty() }, match.homeBadge ?: detail.homeLogo, detail.homeForm, arabicNames)
     FormCard(match.awayName.ifBlank { detail.awayName.orEmpty() }, match.awayBadge ?: detail.awayLogo, detail.awayForm, arabicNames)
 }
+
+// ————— آخر المباريات —————
 
 @Composable
 private fun FormCard(rawName: String, badge: String?, games: List<FormGame>, arabicNames: Boolean) {
@@ -1028,7 +1158,7 @@ private fun FormCard(rawName: String, badge: String?, games: List<FormGame>, ara
         modifier = Modifier
             .fillMaxWidth()
             .clip(RoundedCornerShape(14.dp))
-            .background(KT.card)
+            .background(MS.card)
             .padding(12.dp),
         verticalArrangement = Arrangement.spacedBy(10.dp)
     ) {
@@ -1038,7 +1168,7 @@ private fun FormCard(rawName: String, badge: String?, games: List<FormGame>, ara
                 ArabicNames.team(rawName, arabicNames),
                 fontSize = 14.sp,
                 fontWeight = FontWeight.Bold,
-                color = KT.text,
+                color = MS.text,
                 modifier = Modifier.weight(1f),
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis
@@ -1050,7 +1180,7 @@ private fun FormCard(rawName: String, badge: String?, games: List<FormGame>, ara
                 Text(
                     game.date?.let { shortDate.format(it) } ?: "",
                     fontSize = 11.sp,
-                    color = KT.textFaint,
+                    color = MS.textFaint,
                     modifier = Modifier.width(36.dp)
                 )
                 TeamBadge(game.opponent, game.opponentLogo, size = 20)
@@ -1058,15 +1188,15 @@ private fun FormCard(rawName: String, badge: String?, games: List<FormGame>, ara
                     Text(
                         ArabicNames.team(game.opponent, arabicNames),
                         fontSize = 13.sp,
-                        color = KT.text,
+                        color = MS.text,
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis
                     )
                     game.competition?.let {
-                        Text(ArabicNames.league(it, arabicNames), fontSize = 10.sp, color = KT.textFaint, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                        Text(ArabicNames.league(it, arabicNames), fontSize = 10.sp, color = MS.textFaint, maxLines = 1, overflow = TextOverflow.Ellipsis)
                     }
                 }
-                Text(game.score, fontSize = 13.sp, fontWeight = FontWeight.Bold, color = KT.text)
+                Text(game.score, fontSize = 13.sp, fontWeight = FontWeight.Bold, color = MS.text)
                 ResultPill(game.result)
             }
         }
@@ -1076,9 +1206,9 @@ private fun FormCard(rawName: String, badge: String?, games: List<FormGame>, ara
 @Composable
 private fun ResultPill(result: String) {
     val (label, color) = when (result) {
-        "W" -> stringResource(R.string.form_W) to KT.accent
-        "L" -> stringResource(R.string.form_L) to KT.live
-        else -> stringResource(R.string.form_D) to KT.textFaint
+        "W" -> stringResource(R.string.form_W) to MS.win
+        "L" -> stringResource(R.string.form_L) to MS.live
+        else -> stringResource(R.string.form_D) to MS.textFaint
     }
     Box(
         modifier = Modifier.size(20.dp).clip(RoundedCornerShape(5.dp)).background(color),
