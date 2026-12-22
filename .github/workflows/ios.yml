@@ -134,6 +134,27 @@ jobs:
           echo "التُقطت: splash"
           xcrun simctl terminate "$UDID" com.koratime.app >/dev/null 2>&1 || true
 
+          # صفحة المباراة: مباراة منتهية بتشكيلتها الرسمية وأحداثها وإحصائياتها،
+          # ومباراة قادمة بتشكيلة متوقعة
+          match_shot() {
+            xcrun simctl terminate "$UDID" com.koratime.app >/dev/null 2>&1 || true
+            sleep 1
+            xcrun simctl launch "$UDID" com.koratime.app -general.onboarded YES -KTOpenMatch "$1" -KTMatchSection "$2"
+            sleep 16
+            xcrun simctl io "$UDID" screenshot "screenshots/$3.png"
+            echo "التُقطت: $3"
+          }
+          match_shot 401900900 lineups match-lineup
+          match_shot 401900900 events match-events
+          match_shot 401900900 stats match-stats
+          UPCOMING_ID=$(python3 ../.github/scripts/upcoming_match.py || true)
+          echo "مباراة قادمة: ${UPCOMING_ID:-لا يوجد}"
+          if [ -n "$UPCOMING_ID" ]; then
+            match_shot "$UPCOMING_ID" lineups match-upcoming
+            match_shot "$UPCOMING_ID" form match-upcoming-form
+          fi
+          xcrun simctl terminate "$UDID" com.koratime.app >/dev/null 2>&1 || true
+
           # لقطات متطابقة تعني أن الأربع كلها لشاشة واحدة — وهو ما حدث فعلاً
           # قبل تخطّي شاشة أول تشغيل. نكشفه هنا بدل أن يمرّ إلى الدليل.
           UNIQUE=$(shasum -a 256 screenshots/matches.png screenshots/channels.png \

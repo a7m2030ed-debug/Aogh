@@ -12,7 +12,9 @@ struct MatchDetailView: View {
     @State private var tick = Date()
     @State private var detail: MatchDetailData?
     @State private var failed = false
-    @State private var section: MatchSection = .lineups
+    // القسم الأول التشكيلة، ويمكن اختيار غيره عند التشغيل للقطات: -KTMatchSection stats
+    @State private var section: MatchSection = UserDefaults.standard.string(forKey: "KTMatchSection")
+        .flatMap { name in MatchSection.allCases.first { "\($0)" == name } } ?? .lineups
     @State private var reloadToken = 0
 
     private let ticker = Timer.publish(every: 30, on: .main, in: .common).autoconnect()

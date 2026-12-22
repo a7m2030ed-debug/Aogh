@@ -7,12 +7,13 @@ struct MatchesView: View {
     @Environment(AppRouter.self) private var router
 
     @State private var isSearching = false
+    @State private var path: [Match] = []
     @FocusState private var searchFocused: Bool
 
     var body: some View {
         @Bindable var store = store
 
-        NavigationStack {
+        NavigationStack(path: $path) {
             ZStack {
                 KTBackground()
 
@@ -39,6 +40,13 @@ struct MatchesView: View {
         .task {
             store.loadIfNeeded()
             store.startLiveUpdates()
+        }
+        .task {
+            // يفتح مباراة برقمها عند التشغيل، للقطات الفحص الآلي فقط:
+            //   xcrun simctl launch <device> com.koratime.app -KTOpenMatch 401900900
+            guard let id = UserDefaults.standard.string(forKey: "KTOpenMatch"),
+                  let match = try? await MatchDetailLoader.match(eventID: id) else { return }
+            path = [match]
         }
         .onDisappear { store.stopLiveUpdates() }
     }

@@ -83,6 +83,13 @@ struct MatchDetailData {
     let awayScore: Int?
     let status: Match.Status?
     let clock: String?
+    /// بيانات الرأس، لفتح مباراة برقمها وحده (لقطات الفحص الآلي).
+    let homeName: String?
+    let awayName: String?
+    let homeLogo: URL?
+    let awayLogo: URL?
+    let kickoff: Date?
+    let competition: String?
 }
 
 private typealias JSON = [String: Any]
@@ -195,7 +202,39 @@ enum MatchDetailLoader {
             homeScore: played ? homeSide?.str("score").flatMap { Int($0) } : nil,
             awayScore: played ? awaySide?.str("score").flatMap { Int($0) } : nil,
             status: status,
-            clock: status == .live && clock != "0'" ? clock : nil
+            clock: status == .live && clock != "0'" ? clock : nil,
+            homeName: homeSide?.obj("team")?.str("displayName"),
+            awayName: awaySide?.obj("team")?.str("displayName"),
+            homeLogo: homeSide?.obj("team").flatMap { logo($0) },
+            awayLogo: awaySide?.obj("team").flatMap { logo($0) },
+            kickoff: start,
+            competition: root.obj("header")?.obj("league")?.str("name")
+        )
+    }
+
+    private static func logo(_ team: JSON) -> URL? {
+        (team.str("logo") ?? team.arr("logos").first?.str("href")).flatMap { URL(string: $0) }
+    }
+
+    /// مباراة كاملة من صفحة ملخّصها، لفتحها برقمها وحده.
+    static func match(eventID: String) async throws -> Match {
+        let detail = try await load(eventID: eventID, kickoff: nil, live: false, previous: nil)
+        return Match(
+            id: "espn-" + eventID,
+            kickoff: detail.kickoff,
+            homeName: detail.homeName ?? "",
+            awayName: detail.awayName ?? "",
+            homeBadge: detail.homeLogo,
+            awayBadge: detail.awayLogo,
+            homeScore: detail.homeScore,
+            awayScore: detail.awayScore,
+            status: detail.status ?? .scheduled,
+            progress: detail.clock,
+            competition: detail.competition ?? "",
+            competitionID: nil,
+            competitionBadge: nil,
+            venue: nil,
+            round: nil
         )
     }
 

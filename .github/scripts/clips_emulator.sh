@@ -121,31 +121,7 @@ tap_text "آخر المباريات|Recent form" "150 900"; sleep 2; shot 8-matc
 adb logcat -d -v time -s AndroidRuntime:E > "$OUT/logcat-match.txt" || true
 
 # أول مباراة لم تبدأ بعد في الأيام الثلاثة القادمة، من البطولات الكبرى إن وُجدت
-UPCOMING_ID=$(python3 - <<'PY'
-import json, urllib.request, gzip, datetime
-prefer = ["ksa.1", "eng.1", "esp.1", "ita.1", "ger.1", "fra.1", "uefa.champions", "afc.champions"]
-found = []
-for offset in range(0, 4):
-    day = (datetime.datetime.utcnow() + datetime.timedelta(days=offset)).strftime("%Y%m%d")
-    try:
-        req = urllib.request.Request(f"https://site.api.espn.com/apis/site/v2/sports/soccer/scorepanel?dates={day}",
-                                     headers={"Accept-Encoding": "gzip"})
-        raw = urllib.request.urlopen(req, timeout=20)
-        body = raw.read()
-        if raw.headers.get("Content-Encoding") == "gzip":
-            body = gzip.decompress(body)
-        data = json.loads(body)
-    except Exception:
-        continue
-    for group in data.get("scores", []):
-        slug = (group.get("leagues") or [{}])[0].get("slug", "")
-        for event in group.get("events", []):
-            if event["status"]["type"]["state"] == "pre":
-                rank = prefer.index(slug) if slug in prefer else len(prefer)
-                found.append((rank, offset, event["id"]))
-print(sorted(found)[0][2] if found else "")
-PY
-)
+UPCOMING_ID=$(python3 "$(dirname "$0")/upcoming_match.py" || true)
 echo "مباراة قادمة للفحص: ${UPCOMING_ID:-لا يوجد}"
 if [ -n "$UPCOMING_ID" ]; then
   open_match "$UPCOMING_ID"
