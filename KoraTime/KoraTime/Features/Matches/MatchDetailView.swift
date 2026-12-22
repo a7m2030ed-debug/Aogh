@@ -10,6 +10,10 @@ struct MatchDetailView: View {
     @Environment(\.openURL) private var openURL
 
     @State private var tick = Date()
+    @State private var detail: MatchDetailData?
+    @State private var failed = false
+    @State private var section: MatchSection = .lineups
+    @State private var reloadToken = 0
 
     private let ticker = Timer.publish(every: 30, on: .main, in: .common).autoconnect()
 
@@ -29,6 +33,9 @@ struct MatchDetailView: View {
                             .background(Capsule().fill(KT.accent.opacity(0.14)))
                     }
                     actions
+                    if MatchDetailLoader.espnID(match) != nil {
+                        sections
+                    }
                     details
                 }
                 .padding(.horizontal, 16)
@@ -38,6 +45,7 @@ struct MatchDetailView: View {
         .navigationTitle(match.competitionTitle(arabic: settings.arabicNames))
         .navigationBarTitleDisplayMode(.inline)
         .onReceive(ticker) { tick = $0 }
+        .task(id: reloadToken) { await keepLoading() }
     }
 
     // MARK: - لوحة النتيجة
@@ -65,14 +73,14 @@ struct MatchDetailView: View {
                            badge: match.homeBadge)
 
                 VStack(spacing: 6) {
-                    if match.hasScore, match.status != .scheduled {
+                    if let home = homeScore, let away = awayScore, status != .scheduled {
                         HStack(spacing: 8) {
-                            Text("\(match.homeScore ?? 0)")
+                            Text("\(home)")
                             Text("−").foregroundStyle(KT.textFaint)
-                            Text("\(match.awayScore ?? 0)")
+                            Text("\(away)")
                         }
                         .font(.system(size: 34, weight: .heavy))
-                        .foregroundStyle(match.isLive ? KT.accent : KT.text)
+                        .foregroundStyle(status == .live ? KT.accent : KT.text)
                         .monospacedDigit()
                     } else if let kickoff = match.kickoff {
                         Text(KTDate.time(kickoff))
@@ -85,10 +93,10 @@ struct MatchDetailView: View {
                             .foregroundStyle(KT.textFaint)
                     }
 
-                    if match.isLive {
-                        LiveBadge(text: match.progress ?? L.s("status_live"))
+                    if status == .live {
+                        LiveBadge(text: progressText ?? L.s("status_live"))
                     } else {
-                        Text(match.status.label)
+                        Text(status.label)
                             .font(.system(size: 11, weight: .semibold))
                             .foregroundStyle(KT.textSecondary)
                     }
@@ -178,7 +186,7 @@ struct MatchDetailView: View {
             detailRow(icon: "flag.2.crossed", title: L.s("detail_competition"),
                       value: match.competitionTitle(arabic: settings.arabicNames))
             divider
-            detailRow(icon: "clock.arrow.circlepath", title: L.s("detail_status"), value: match.status.label)
+            detailRow(icon: "clock.arrow.circlepath", title: L.s("detail_status"), value: status.label)
         }
         .ktCard(padding: 4, radius: 18)
     }
@@ -211,8 +219,69 @@ struct MatchDetailView: View {
     }
 
     private var countdownText: String? {
-        guard match.status == .scheduled, let kickoff = match.kickoff else { return nil }
+        guard status == .scheduled, let kickoff = match.kickoff else { return nil }
         _ = tick // يعيد الحساب مع كل نبضة مؤقّت
         return KTDate.countdown(to: kickoff).map { L.s("starts_in", $0) }
+    }
+
+    // MARK: - التشكيلة والأحداث والإحصائيات
+
+    /// الحالة والنتيجة من صفحة المباراة إن وصلت، فتتحدّث وهي مفتوحة.
+    private var status: Match.Status {
+        if match.status == .postponed || match.status == .canceled { return match.status }
+        return detail?.status ?? match.status
+    }
+
+    private var homeScore: Int? { detail?.homeScore ?? match.homeScore }
+    private var awayScore: Int? { detail?.awayScore ?? match.awayScore }
+    private var progressText: String? { detail?.clock ?? match.progress }
+
+    @ViewBuilder
+    private var sections: some View {
+        if let detail {
+            VStack(spacing: 12) {
+                MatchSectionTabs(selection: $section)
+                switch section {
+                case .lineups:
+                    LineupSectionView(match: match, detail: detail, arabic: settings.arabicNames)
+                case .events:
+                    EventsSectionView(detail: detail)
+                case .stats:
+                    StatsSectionView(detail: detail)
+                case .form:
+                    FormSectionView(match: match, detail: detail, arabic: settings.arabicNames)
+                }
+            }
+        } else if failed {
+            MatchNotice(text: L.s("match_details_error")) {
+                failed = false
+                reloadToken += 1
+            }
+        } else {
+            ProgressView()
+                .tint(KT.accent)
+                .frame(maxWidth: .infinity)
+                .padding(.vertical, 40)
+        }
+    }
+
+    /// يجلب التفاصيل ثم يحدّثها: كل نصف دقيقة والمباراة جارية، وإلا كل دقيقتين.
+    @MainActor
+    private func keepLoading() async {
+        guard let eventID = MatchDetailLoader.espnID(match) else { return }
+        while !Task.isCancelled {
+            do {
+                detail = try await MatchDetailLoader.load(eventID: eventID,
+                                                          kickoff: match.kickoff,
+                                                          live: status == .live,
+                                                          previous: detail)
+                failed = false
+            } catch {
+                if Task.isCancelled { return }
+                if detail == nil { failed = true }
+            }
+            let seconds: UInt64 = status == .live ? 30 : 120
+            try? await Task.sleep(nanoseconds: seconds * 1_000_000_000)
+        }
     }
 }
