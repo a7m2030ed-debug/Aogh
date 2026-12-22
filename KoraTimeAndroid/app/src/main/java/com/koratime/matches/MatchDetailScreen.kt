@@ -66,7 +66,9 @@ import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
@@ -120,7 +122,12 @@ fun MatchDetailScreen(match: Match, arabicNames: Boolean, onBack: () -> Unit) {
         }
     }
 
-    Column(
+    val scroll = rememberScrollState()
+    var headerHeight by remember { mutableIntStateOf(0) }
+    val compactHeight = with(LocalDensity.current) { 52.dp.roundToPx() }
+    val predicted = detail?.let { it.home?.isPredicted == true || it.away?.isPredicted == true } == true
+
+    Box(
         modifier = Modifier
             .fillMaxSize()
             .background(MS.bg)
@@ -130,41 +137,105 @@ fun MatchDetailScreen(match: Match, arabicNames: Boolean, onBack: () -> Unit) {
                     while (true) awaitPointerEvent().changes.forEach { it.consume() }
                 }
             }
-            .verticalScroll(rememberScrollState())
     ) {
-        val current = detail
-        MatchHeader(match, current, arabicNames, onBack)
-        if (eventId != null && current != null) {
-            SectionTabs(
-                selected = section,
-                predicted = current.home?.isPredicted == true || current.away?.isPredicted == true,
-                onSelect = { section = it }
-            )
-        }
-        Column(
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(horizontal = 10.dp)
-                .padding(top = 12.dp, bottom = 24.dp),
-            verticalArrangement = Arrangement.spacedBy(12.dp)
-        ) {
-            when {
-                eventId == null -> Notice(stringResource(R.string.match_details_unavailable))
-                current == null && failed -> Notice(stringResource(R.string.match_details_error)) {
-                    failed = false
-                    attempt++
-                }
-                current == null -> Box(Modifier.fillMaxWidth().padding(40.dp), contentAlignment = Alignment.Center) {
-                    CircularProgressIndicator(color = MS.accent)
-                }
-                else -> when (section) {
-                    0 -> DetailsSection(match, current, arabicNames)
-                    1 -> LineupSection(match, current, arabicNames)
-                    2 -> EventsSection(current)
-                    3 -> StatsSection(current)
-                    else -> HeadToHeadSection(match, current, arabicNames)
+        Column(modifier = Modifier.fillMaxSize().verticalScroll(scroll)) {
+            val current = detail
+            Box(Modifier.onSizeChanged { headerHeight = it.height }) {
+                MatchHeader(match, current, arabicNames, onBack)
+            }
+            if (eventId != null && current != null) {
+                SectionTabs(selected = section, predicted = predicted, onSelect = { section = it })
+            }
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = 10.dp)
+                    .padding(top = 12.dp, bottom = 24.dp),
+                verticalArrangement = Arrangement.spacedBy(12.dp)
+            ) {
+                when {
+                    eventId == null -> Notice(stringResource(R.string.match_details_unavailable))
+                    current == null && failed -> Notice(stringResource(R.string.match_details_error)) {
+                        failed = false
+                        attempt++
+                    }
+                    current == null -> Box(Modifier.fillMaxWidth().padding(40.dp), contentAlignment = Alignment.Center) {
+                        CircularProgressIndicator(color = MS.accent)
+                    }
+                    else -> when (section) {
+                        0 -> DetailsSection(match, current, arabicNames)
+                        1 -> LineupSection(match, current, arabicNames)
+                        2 -> EventsSection(current)
+                        3 -> StatsSection(current)
+                        else -> HeadToHeadSection(match, current, arabicNames)
+                    }
                 }
             }
+        }
+
+        // كما في 365: بالسحب للأسفل ينطوي الرأس في شريط صغير بالشعارين والعدّ،
+        // وتبقى الأقسام ثابتة تحته
+        if (headerHeight > 0 && scroll.value >= headerHeight - compactHeight) {
+            Column(Modifier.fillMaxWidth()) {
+                CompactHeader(match, detail, onBack)
+                if (eventId != null && detail != null) {
+                    SectionTabs(selected = section, predicted = predicted, onSelect = { section = it })
+                }
+            }
+        }
+    }
+}
+
+/** الرأس المطوي: الرجوع يساراً، وفي الوسط شعارا الفريقين وبينهما العدّ أو النتيجة. */
+@Composable
+private fun CompactHeader(match: Match, detail: MatchDetail?, onBack: () -> Unit) {
+    val status = detail?.status ?: match.status
+    val homeScore = detail?.homeScore ?: match.homeScore
+    val awayScore = detail?.awayScore ?: match.awayScore
+    val kickoff = match.kickoff ?: detail?.kickoff
+    val natural = LocalLayoutDirection.current
+    val now by produceState(System.currentTimeMillis(), kickoff) {
+        while (true) {
+            value = System.currentTimeMillis()
+            delay(1_000)
+        }
+    }
+    val center = when {
+        status == MatchStatus.SCHEDULED && kickoff != null -> {
+            val left = (kickoff.time - now) / 1000
+            if (left in 1 until 24 * 3600) {
+                String.format(Locale.US, "%d:%02d:%02d", left / 3600, (left % 3600) / 60, left % 60)
+            } else {
+                KTDate.time12(kickoff)
+            }
+        }
+        homeScore != null && awayScore != null -> "$homeScore - $awayScore"
+        else -> status.label
+    }
+    CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Ltr) {
+        Row(
+            verticalAlignment = Alignment.CenterVertically,
+            modifier = Modifier
+                .fillMaxWidth()
+                .height(52.dp)
+                .background(MS.headerTop)
+                .padding(horizontal = 4.dp)
+        ) {
+            IconButton(onClick = onBack) {
+                Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = stringResource(R.string.back), tint = MS.text)
+            }
+            CompositionLocalProvider(LocalLayoutDirection provides natural) {
+                Row(
+                    modifier = Modifier.weight(1f),
+                    horizontalArrangement = Arrangement.spacedBy(12.dp, Alignment.CenterHorizontally),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    TeamBadge(match.homeName, match.homeBadge ?: detail?.homeLogo, size = 26)
+                    Text(center, fontSize = 17.sp, fontWeight = FontWeight.Bold, color = MS.text, maxLines = 1)
+                    TeamBadge(match.awayName, match.awayBadge ?: detail?.awayLogo, size = 26)
+                }
+            }
+            Spacer(Modifier.width(48.dp))
         }
     }
 }

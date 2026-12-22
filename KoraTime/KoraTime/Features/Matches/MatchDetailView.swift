@@ -18,10 +18,17 @@ struct MatchDetailView: View {
 
     @Environment(\.dismiss) private var dismiss
 
+    /// أسفل الرأس الكبير داخل الصفحة: إذا صعد تحت الشريط المطوي يظهر الشريط.
+    @State private var headerBottom: CGFloat = .infinity
+    private let compactHeight: CGFloat = 52
+
     var body: some View {
         ScrollView {
             VStack(spacing: 0) {
                 header
+                    .background(GeometryReader { geo in
+                        Color.clear.preference(key: HeaderBottomKey.self, value: geo.frame(in: .named("detail")).maxY)
+                    })
                 if MatchDetailLoader.espnID(match) != nil, let detail {
                     MatchDetailTabs(selection: $section,
                                     predicted: detail.home?.isPredicted == true || detail.away?.isPredicted == true)
@@ -36,6 +43,21 @@ struct MatchDetailView: View {
                 .padding(.horizontal, 10)
                 .padding(.top, 12)
                 .padding(.bottom, 24)
+            }
+        }
+        .coordinateSpace(name: "detail")
+        .onPreferenceChange(HeaderBottomKey.self) { headerBottom = $0 }
+        // كما في 365: بالسحب للأسفل ينطوي الرأس في شريط صغير بالشعارين والعدّ،
+        // وتبقى الأقسام ثابتة تحته
+        .overlay(alignment: .top) {
+            if headerBottom <= compactHeight {
+                VStack(spacing: 0) {
+                    compactHeader
+                    if MatchDetailLoader.espnID(match) != nil, let detail {
+                        MatchDetailTabs(selection: $section,
+                                        predicted: detail.home?.isPredicted == true || detail.away?.isPredicted == true)
+                    }
+                }
             }
         }
         .background(MS.bg.ignoresSafeArea())
@@ -121,6 +143,47 @@ struct MatchDetailView: View {
             text += " · " + KTDate.fullDay.string(from: kickoff) + " " + KTDate.time12(kickoff)
         }
         return text
+    }
+
+    /// الرأس المطوي: الرجوع يساراً، وفي الوسط شعارا الفريقين وبينهما العدّ أو النتيجة.
+    private var compactHeader: some View {
+        HStack(spacing: 0) {
+            Button { dismiss() } label: {
+                Image(systemName: "chevron.left")
+                    .font(.system(size: 19, weight: .semibold))
+                    .foregroundStyle(MS.text)
+                    .frame(width: 48, height: compactHeight)
+                    .contentShape(Rectangle())
+            }
+            .buttonStyle(.plain)
+            .accessibilityLabel(L.s("back"))
+            HStack(spacing: 12) {
+                TeamBadge(name: match.homeName, url: match.homeBadge, size: 26)
+                TimelineView(.periodic(from: .now, by: 1)) { context in
+                    Text(compactCenter(now: context.date))
+                        .font(.system(size: 17, weight: .bold))
+                        .foregroundStyle(MS.text)
+                        .monospacedDigit()
+                        .lineLimit(1)
+                }
+                TeamBadge(name: match.awayName, url: match.awayBadge, size: 26)
+            }
+            .frame(maxWidth: .infinity)
+            .environment(\.layoutDirection, L.current == .ar ? .rightToLeft : .leftToRight)
+            Color.clear.frame(width: 48, height: compactHeight)
+        }
+        .environment(\.layoutDirection, .leftToRight)
+        .padding(.horizontal, 4)
+        .frame(height: compactHeight)
+        .background(MS.headerTop.ignoresSafeArea(edges: .top))
+    }
+
+    private func compactCenter(now: Date) -> String {
+        if status == .scheduled, let kickoff = match.kickoff {
+            return Self.countdownText(to: kickoff, now: now) ?? KTDate.time12(kickoff)
+        }
+        if let homeScore, let awayScore { return "\(homeScore) - \(awayScore)" }
+        return status.label
     }
 
     @ViewBuilder
@@ -269,5 +332,13 @@ struct MatchDetailView: View {
             let seconds: UInt64 = status == .live ? 30 : 120
             try? await Task.sleep(nanoseconds: seconds * 1_000_000_000)
         }
+    }
+}
+
+/// موضع أسفل رأس صفحة المباراة أثناء السحب.
+private struct HeaderBottomKey: PreferenceKey {
+    static var defaultValue: CGFloat = .infinity
+    static func reduce(value: inout CGFloat, nextValue: () -> CGFloat) {
+        value = min(value, nextValue())
     }
 }
