@@ -29,25 +29,28 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.res.stringResource
 
-/** لوحة ألوان كورة تايم — مطابقة لنسخة الآيفون حرفياً. */
+/**
+ * لوحة ألوان التطبيق كله بأسلوب 365: خلفية سوداء وبطاقات رمادية وأزرق
+ * للتحديد. مطابقة لنسخة الآيفون حرفياً، ولـ MS في تبويب المباريات.
+ */
 object KT {
-    val bg = Color(0xFF04120E)
-    val bgSoft = Color(0xFF081B15)
-    val card = Color(0xFF0C231C)
-    val cardHigh = Color(0xFF112E25)
-    val accent = Color(0xFF00D68F)
-    val accentDim = Color(0xFF008B5D)
+    val bg = Color(0xFF000000)
+    val bgSoft = Color(0xFF141519)
+    val card = Color(0xFF1C1D22)
+    val cardHigh = Color(0xFF27282E)
+    val accent = Color(0xFF2D8CFF)
+    val accentDim = Color(0xFF1F5FB0)
     val live = Color(0xFFFF4A55)
     val gold = Color(0xFFFFC74B)
-    val text = Color(0xFFF7F7F7)
-    val textSecondary = Color(0xFFADADAD)
-    val textFaint = Color(0xFF7A7A7A)
-    val hairline = Color(0x12FFFFFF)
+    val text = Color(0xFFF2F2F2)
+    val textSecondary = Color(0xFFA2A3AA)
+    val textFaint = Color(0xFF6F7077)
+    val hairline = Color(0xFF2A2B31)
 }
 
 private val colorScheme = darkColorScheme(
     primary = KT.accent,
-    onPrimary = KT.bg,
+    onPrimary = Color.White,
     background = KT.bg,
     onBackground = KT.text,
     surface = KT.card,
@@ -67,7 +70,7 @@ fun KoraTimeTheme(content: @Composable () -> Unit) {
 fun KTBackground(modifier: Modifier = Modifier, content: @Composable () -> Unit) {
     Box(
         modifier = modifier.background(
-            Brush.verticalGradient(listOf(Color(0xFF0A2A1F), KT.bg, KT.bg))
+            Brush.verticalGradient(listOf(KT.bg, KT.bg))
         )
     ) {
         content()

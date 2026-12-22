@@ -75,7 +75,7 @@ struct KoraTimeApp: App {
 
     /// شريطا التبويب والتنقّل بلون التطبيق بدل الرمادي الافتراضي.
     private static func applyBarAppearance() {
-        let background = UIColor(red: 0.024, green: 0.086, blue: 0.067, alpha: 1)
+        let background = UIColor(red: 0.078, green: 0.082, blue: 0.098, alpha: 1)
 
         let tabBar = UITabBarAppearance()
         tabBar.configureWithOpaqueBackground()
