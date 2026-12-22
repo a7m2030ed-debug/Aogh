@@ -69,6 +69,42 @@ data class FormGame(
     val competition: String?
 )
 
+/** معلومات المباراة: الملعب والحضور والحكم، كما يرسلها المصدر. */
+data class MatchInfo(
+    val venue: String?,
+    val city: String?,
+    val attendance: Int?,
+    val referee: String?
+)
+
+data class HeadToHeadGame(
+    val date: Date?,
+    val homeName: String,
+    val awayName: String,
+    val homeLogo: String?,
+    val awayLogo: String?,
+    val homeScore: Int?,
+    val awayScore: Int?
+)
+
+/** المواجهات السابقة من جهة مضيف هذه المباراة: فوزه، التعادل، فوز ضيفه. */
+data class HeadToHead(
+    val homeWins: Int,
+    val draws: Int,
+    val awayWins: Int,
+    val games: List<HeadToHeadGame>
+)
+
+data class StandingRow(
+    val teamId: String,
+    val name: String,
+    val logo: String?,
+    val rank: Int,
+    val played: Int,
+    val goalDiff: String,
+    val points: Int
+)
+
 data class MatchDetail(
     val homeId: String?,
     val awayId: String?,
@@ -91,7 +127,11 @@ data class MatchDetail(
     val homeLogo: String? = null,
     val awayLogo: String? = null,
     val kickoff: Date? = null,
-    val competition: String? = null
+    val competition: String? = null,
+    val info: MatchInfo? = null,
+    val headToHead: HeadToHead? = null,
+    /** ترتيب المجموعة التي فيها الفريقان (أو الدوري كاملاً). */
+    val standings: List<StandingRow> = emptyList()
 )
 
 object MatchDetailLoader {
@@ -175,8 +215,85 @@ object MatchDetailLoader {
             homeLogo = homeSide?.obj("team")?.let { logo(it) },
             awayLogo = awaySide?.obj("team")?.let { logo(it) },
             kickoff = start,
-            competition = root.obj("header")?.obj("league")?.str("name")
+            competition = root.obj("header")?.obj("league")?.str("name"),
+            info = info(root),
+            headToHead = headToHead(root, homeId),
+            standings = standings(root, homeId, awayId)
         )
+    }
+
+    private fun info(root: JsonObject): MatchInfo? {
+        val game = root.obj("gameInfo") ?: return null
+        val venue = game.obj("venue")
+        val name = venue?.str("fullName")
+        // المصدر يكتب أحياناً اسم ملعب في خانة المدينة
+        val city = venue?.obj("address")?.str("city")?.takeIf { city ->
+            !city.contains("Stadium", ignoreCase = true) && name?.contains(city, ignoreCase = true) != true
+        }
+        val attendance = game.str("attendance")?.toDoubleOrNull()?.toInt()?.takeIf { it > 0 }
+        val referee = game.arr("officials")?.objects()?.firstOrNull()?.let { it.str("displayName") ?: it.str("fullName") }
+        if (name == null && attendance == null && referee == null) return null
+        return MatchInfo(venue = name, city = city, attendance = attendance, referee = referee)
+    }
+
+    /** آخر المواجهات بين الفريقين، الأحدث أولاً، وحصيلتها من جهة المضيف. */
+    private fun headToHead(root: JsonObject, homeId: String?): HeadToHead? {
+        val series = root.arr("seasonseries")?.objects()?.firstOrNull { it.str("type") == "head-to-head" }
+            ?: root.arr("seasonseries")?.firstObj() ?: return null
+        val games = series.arr("events")?.objects().orEmpty().mapNotNull { event ->
+            val sides = event.arr("competitors")?.objects().orEmpty()
+            val home = sides.firstOrNull { it.str("homeAway") == "home" } ?: return@mapNotNull null
+            val away = sides.firstOrNull { it.str("homeAway") == "away" } ?: return@mapNotNull null
+            val done = event.obj("statusType")?.bool("completed") == true || event.str("status") == "post"
+            Triple(event, home, away).takeIf { done }
+        }.map { (event, home, away) ->
+            HeadToHeadGame(
+                date = espnDate(event.str("date")),
+                homeName = home.obj("team")?.str("displayName").orEmpty(),
+                awayName = away.obj("team")?.str("displayName").orEmpty(),
+                homeLogo = home.obj("team")?.let { logo(it) },
+                awayLogo = away.obj("team")?.let { logo(it) },
+                homeScore = home.str("score")?.toIntOrNull(),
+                awayScore = away.str("score")?.toIntOrNull()
+            ) to (home.obj("team")?.str("id") == homeId)
+        }.sortedByDescending { it.first.date?.time ?: 0L }
+        if (games.isEmpty()) return null
+
+        var wins = 0
+        var draws = 0
+        var losses = 0
+        for ((game, ourHomeAtHome) in games) {
+            val ours = (if (ourHomeAtHome) game.homeScore else game.awayScore) ?: continue
+            val theirs = (if (ourHomeAtHome) game.awayScore else game.homeScore) ?: continue
+            when {
+                ours > theirs -> wins++
+                ours < theirs -> losses++
+                else -> draws++
+            }
+        }
+        return HeadToHead(homeWins = wins, draws = draws, awayWins = losses, games = games.map { it.first })
+    }
+
+    /** ترتيب المجموعة التي فيها أحد الفريقين، أو أول مجموعة. */
+    private fun standings(root: JsonObject, homeId: String?, awayId: String?): List<StandingRow> {
+        val groups = root.obj("standings")?.arr("groups")?.objects().orEmpty()
+        fun entries(group: JsonObject) = group.obj("standings")?.arr("entries")?.objects().orEmpty()
+        val group = groups.firstOrNull { group -> entries(group).any { it.str("id") == homeId || it.str("id") == awayId } }
+            ?: groups.firstOrNull() ?: return emptyList()
+        return entries(group).mapNotNull { entry ->
+            val id = entry.str("id") ?: return@mapNotNull null
+            val stats = entry.arr("stats")?.objects().orEmpty()
+                .associate { (it.str("name") ?: "") to (it.str("displayValue") ?: it.str("value") ?: "") }
+            StandingRow(
+                teamId = id,
+                name = entry.str("team").orEmpty(),
+                logo = (entry["logo"] as? JsonArray)?.firstObj()?.str("href") ?: entry.str("logo"),
+                rank = stats["rank"]?.toDoubleOrNull()?.toInt() ?: 0,
+                played = stats["gamesPlayed"]?.toDoubleOrNull()?.toInt() ?: 0,
+                goalDiff = stats["pointDifferential"].orEmpty(),
+                points = stats["points"]?.toDoubleOrNull()?.toInt() ?: 0
+            )
+        }.sortedBy { if (it.rank > 0) it.rank else Int.MAX_VALUE }
     }
 
     private fun logo(team: JsonObject): String? =

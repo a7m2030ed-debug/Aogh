@@ -37,6 +37,25 @@ PY
   fi
 }
 
+# يسحب شريط أقسام صفحة المباراة أفقياً حتى يظهر آخره (خمسة أقسام لا تتّسع)
+swipe_tabs() {
+  adb shell uiautomator dump /sdcard/ui.xml >/dev/null 2>&1
+  adb pull /sdcard/ui.xml "$OUT/ui.xml" >/dev/null 2>&1
+  local Y
+  Y=$(python3 - "$OUT/ui.xml" <<'PY'
+import re, sys
+xml = open(sys.argv[1], encoding="utf-8").read()
+for node in re.findall(r"<node [^>]*>", xml):
+    if 'text="التفاصيل"' in node or 'text="Details"' in node:
+        a, b, c, d = map(int, re.search(r'bounds="\[(\d+),(\d+)\]\[(\d+),(\d+)\]"', node).groups())
+        print((b + d) // 2)
+        break
+PY
+)
+  [ -n "$Y" ] && adb shell input swipe 150 "$Y" 950 "$Y" 300
+  sleep 1
+}
+
 shot() {
   adb exec-out screencap -p > "$OUT/$1.png"
   echo "لقطة $1 بعد $(( $(date +%s) - START )) ثانية"
@@ -57,6 +76,14 @@ for TAB in MATCHES CHANNELS NEWS SETTINGS; do
   adb logcat -d -v time -s AndroidRuntime:E >> "$OUT/logcat-tab-$TAB.txt" || true
   adb shell am force-stop "$PKG"
 done
+
+# جدول المباريات: النزول للبطاقات، ثم التقويم لاختيار يوم
+adb shell am start -W -n "$ACT" --es KTStartTab MATCHES --ez KTSkipIntro true
+sleep 12
+adb shell input swipe 540 1900 540 900 300; sleep 2; shot 0-matches-scrolled
+tap_text "اختر تاريخاً|Pick a date" "120 350"; sleep 2; shot 0-matches-calendar
+adb shell input keyevent KEYCODE_BACK; sleep 1
+adb shell am force-stop "$PKG"
 
 # ١) يوتيوب كما هو، بلا مصغّرة تغطّي المشغّل: يُظهر ما يعرضه يوتيوب فعلاً
 adb logcat -c
@@ -112,11 +139,15 @@ open_match() {
 }
 FINISHED_ID=401900900   # الرياض والهلال، دوري روشن ٢١ ديسمبر
 open_match "$FINISHED_ID"
-shot 8-match-lineup
+shot 8-match-details
+adb shell input swipe 540 1900 540 700 300; sleep 2; shot 8-match-details-more
+adb shell input swipe 540 700 540 1900 300; sleep 1
+tap_text "التشكيلة|Lineups" "800 900"; sleep 2; shot 8-match-lineup
 adb shell input swipe 540 1900 540 700 300; sleep 2; shot 8-match-lineup-subs
 adb shell input swipe 540 700 540 1900 300; sleep 1
 tap_text "الأحداث|Events" "600 900"; sleep 2; shot 8-match-events
 tap_text "الإحصائيات|Stats" "400 900"; sleep 2; shot 8-match-stats
+swipe_tabs
 tap_text "آخر المباريات|Recent form" "150 900"; sleep 2; shot 8-match-form
 adb logcat -d -v time -s AndroidRuntime:E > "$OUT/logcat-match.txt" || true
 
@@ -125,8 +156,8 @@ UPCOMING_ID=$(python3 "$(dirname "$0")/upcoming_match.py" || true)
 echo "مباراة قادمة للفحص: ${UPCOMING_ID:-لا يوجد}"
 if [ -n "$UPCOMING_ID" ]; then
   open_match "$UPCOMING_ID"
-  sleep 6; shot 9-upcoming-lineup
-  tap_text "آخر المباريات|Recent form" "150 900"; sleep 2; shot 9-upcoming-form
+  sleep 6; shot 9-upcoming-details
+  tap_text "التشكيلة|Lineups" "800 900"; sleep 2; shot 9-upcoming-lineup
   adb logcat -d -v time -s AndroidRuntime:E > "$OUT/logcat-upcoming.txt" || true
 fi
 adb shell am force-stop "$PKG"

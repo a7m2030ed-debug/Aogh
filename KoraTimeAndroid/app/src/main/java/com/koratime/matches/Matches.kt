@@ -247,10 +247,13 @@ class MatchesViewModel(private val settings: Settings) : ViewModel() {
     private var loadToken = 0
     private var refreshJob: Job? = null
 
+    /** شريط الأيام حول اليوم، أو حول تاريخ اختير من التقويم خارجه. */
     val days: List<Date>
         get() {
             val today = KTDate.startOfDay(Date())
-            return (-4..10).map { KTDate.adding(it, today) }
+            val around = (-4..10).map { KTDate.adding(it, today) }
+            if (around.any { KTDate.isSameDay(it, selectedDay) }) return around
+            return (-4..10).map { KTDate.adding(it, selectedDay) }
         }
 
     val attribution: String
@@ -301,16 +304,23 @@ class MatchesViewModel(private val settings: Settings) : ViewModel() {
         return favorites.leagues.size + 1
     }
 
-    /** «اعرض كل المباريات» مؤقتاً، متجاوزاً البطولات المختارة. */
-    var showAllLeagues by mutableStateOf(false)
+    /**
+     * «كل المباريات» بدل «مبارياتي». من اختار بطولات يبدأ بمبارياته، ومن
+     * اختار فرقاً فقط يبدأ بالكل: مبارياته وحدها قد لا تتجاوز واحدة في اليوم.
+     */
+    var showAllLeagues by mutableStateOf(settings.matchLeagues.isEmpty())
 
     /** هل اختار المستخدم بطولات بعينها؟ لا شيء يعني كل البطولات. */
     val hasLeagueChoice: Boolean
         get() = settings.matchLeagues.isNotEmpty()
 
-    /** هل الجدول يُظهر بطولات المستخدم فقط الآن؟ البحث يتجاوز الاختيار. */
+    /** لـ«مبارياتي» معنى: بطولات مختارة أو فرق مفضّلة. */
+    val hasMine: Boolean
+        get() = hasLeagueChoice || settings.favoriteTeams.isNotEmpty()
+
+    /** هل الجدول يُظهر مباريات المستخدم فقط الآن؟ البحث يتجاوز الاختيار. */
     val isLeagueFiltered: Boolean
-        get() = hasLeagueChoice && !showAllLeagues && query.isBlank()
+        get() = hasMine && !showAllLeagues && query.isBlank()
 
     /** مباريات اليوم التي أخفاها اختيار البطولات، لزرّ «اعرض الكل». */
     val hiddenCount: Int
@@ -333,7 +343,7 @@ class MatchesViewModel(private val settings: Settings) : ViewModel() {
         val leagues = MatchLeagueFilter(settings.matchLeagues)
         val favorites = FavoriteTeams(settings.favoriteTeams)
         val shown = candidates.filter {
-            leagues.shows(it.competition) ||
+            (hasLeagueChoice && leagues.shows(it.competition)) ||
                 favorites.isFavorite(it.homeName) || favorites.isFavorite(it.awayName)
         }
         return shown to candidates
@@ -374,6 +384,38 @@ class MatchesViewModel(private val settings: Settings) : ViewModel() {
                         .thenByDescending { it.liveCount > 0 }
                         .thenBy { it.title }
                 )
+        }
+
+    /** عدد المباريات الظاهرة في اليوم بعد التصفية. */
+    val visibleCount: Int get() = filteredDay().first.size
+
+    /**
+     * أبرز مباراة في اليوم: مباراة فريق المستخدم، وإلا الجارية في أهم بطولة،
+     * وإلا أقرب مباراة لم تبدأ في أهم بطولة. لا تظهر مع البحث ولا «المباشرة».
+     */
+    val featured: Match?
+        get() {
+            if (liveOnly || query.isNotBlank()) return null
+            val favorites = FavoriteTeams(settings.favoriteTeams)
+            val all = filteredDay().first
+            if (all.size < 3) return null
+            val now = System.currentTimeMillis()
+            fun soonest(list: List<Match>) = list
+                .filter { it.status == MatchStatus.SCHEDULED && (it.kickoff?.time ?: 0) > now }
+                .minByOrNull { it.kickoff?.time ?: Long.MAX_VALUE }
+            val mine = all.filter { favorites.isFavorite(it.homeName) || favorites.isFavorite(it.awayName) }
+            mine.firstOrNull { it.isLive }?.let { return it }
+            soonest(mine)?.let { return it }
+            mine.firstOrNull()?.let { return it }
+            // الأقسام مرتّبة بالأهمية: الجارية في أهمها، ثم أقرب مباراة فيه،
+            // ثم جارية في غيره، ثم أقرب مباراة في أول قسم فيه مباريات قادمة
+            val ranked = sections
+            val top = ranked.firstOrNull() ?: return null
+            top.matches.firstOrNull { it.isLive }?.let { return it }
+            soonest(top.matches)?.let { return it }
+            ranked.firstNotNullOfOrNull { section -> section.matches.firstOrNull { it.isLive } }?.let { return it }
+            ranked.firstNotNullOfOrNull { section -> soonest(section.matches) }?.let { return it }
+            return top.matches.firstOrNull()
         }
 
     fun select(day: Date) {
@@ -480,7 +522,7 @@ class MatchesViewModel(private val settings: Settings) : ViewModel() {
 
     fun invalidate() {
         cache.clear()
-        showAllLeagues = false
+        showAllLeagues = settings.matchLeagues.isEmpty()
         load(force = true)
     }
 }
