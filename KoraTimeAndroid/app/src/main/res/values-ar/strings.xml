@@ -237,4 +237,40 @@
     <string name="brand_second">تايم</string>
     <string name="splash_sound">صوت الجماهير عند فتح التطبيق</string>
     <string name="splash_tagline">تابع • استمتع • في الوقت المناسب</string>
+
+    <!-- تفاصيل المباراة -->
+    <string name="match_tab_lineups">التشكيلة</string>
+    <string name="match_tab_events">الأحداث</string>
+    <string name="match_tab_stats">الإحصائيات</string>
+    <string name="match_tab_form">آخر المباريات</string>
+    <string name="match_lineup_predicted">تشكيلة متوقعة — من آخر مباراة لعبها كل فريق، والرسمية تظهر هنا قبل البداية بساعة تقريباً</string>
+    <string name="match_lineup_from">متوقعة · حسب مباراته أمام %1$s (%2$s)</string>
+    <string name="match_lineup_unavailable">التشكيلة غير متوفرة بعد. تُعلن عادةً قبل المباراة بساعة.</string>
+    <string name="match_lineup_missing_team">لا تشكيلة لهذا الفريق بعد</string>
+    <string name="match_subs">البدلاء</string>
+    <string name="match_no_events">لا أحداث بعد</string>
+    <string name="match_no_stats">الإحصائيات تظهر بعد بداية المباراة</string>
+    <string name="match_no_form">لا توجد مباريات سابقة</string>
+    <string name="match_details_unavailable">تفاصيل هذه المباراة غير متوفرة من المصدر الحالي</string>
+    <string name="match_details_error">تعذّر جلب تفاصيل المباراة</string>
+    <string name="back">رجوع</string>
+    <string name="match_event_penalty">ركلة جزاء</string>
+    <string name="match_event_own_goal">هدف عكسي</string>
+    <string name="match_event_penalty_missed">ركلة جزاء ضائعة</string>
+    <string name="match_event_red">طرد</string>
+    <string name="match_assist">صناعة: %1$s</string>
+    <string name="match_sub_out">خرج: %1$s</string>
+    <string name="match_sub_in_at">دخل %1$s</string>
+    <string name="stat_possessionPct">الاستحواذ</string>
+    <string name="stat_totalShots">التسديدات</string>
+    <string name="stat_shotsOnTarget">على المرمى</string>
+    <string name="stat_wonCorners">الركنيات</string>
+    <string name="stat_foulsCommitted">الأخطاء</string>
+    <string name="stat_offsides">التسلل</string>
+    <string name="stat_saves">التصديات</string>
+    <string name="stat_yellowCards">الإنذارات</string>
+    <string name="stat_redCards">الطرد</string>
+    <string name="form_W">ف</string>
+    <string name="form_D">ت</string>
+    <string name="form_L">خ</string>
 </resources>

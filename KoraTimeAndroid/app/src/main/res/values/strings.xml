@@ -241,4 +241,40 @@
     <string name="brand_second">Time</string>
     <string name="splash_sound">Crowd sound when the app opens</string>
     <string name="splash_tagline">Follow • Enjoy • Right on time</string>
+
+    <!-- تفاصيل المباراة -->
+    <string name="match_tab_lineups">Lineups</string>
+    <string name="match_tab_events">Events</string>
+    <string name="match_tab_stats">Stats</string>
+    <string name="match_tab_form">Recent form</string>
+    <string name="match_lineup_predicted">Expected lineup — from each team\'s last match. The official one appears here about an hour before kickoff</string>
+    <string name="match_lineup_from">Expected · based on the match vs %1$s (%2$s)</string>
+    <string name="match_lineup_unavailable">Lineups aren\'t out yet. They\'re usually announced an hour before kickoff.</string>
+    <string name="match_lineup_missing_team">No lineup for this team yet</string>
+    <string name="match_subs">Substitutes</string>
+    <string name="match_no_events">No events yet</string>
+    <string name="match_no_stats">Stats appear once the match starts</string>
+    <string name="match_no_form">No recent matches</string>
+    <string name="match_details_unavailable">Details aren\'t available for this match from the current source</string>
+    <string name="match_details_error">Couldn\'t load match details</string>
+    <string name="back">Back</string>
+    <string name="match_event_penalty">Penalty</string>
+    <string name="match_event_own_goal">Own goal</string>
+    <string name="match_event_penalty_missed">Missed penalty</string>
+    <string name="match_event_red">Red card</string>
+    <string name="match_assist">Assist: %1$s</string>
+    <string name="match_sub_out">Off: %1$s</string>
+    <string name="match_sub_in_at">On %1$s</string>
+    <string name="stat_possessionPct">Possession</string>
+    <string name="stat_totalShots">Shots</string>
+    <string name="stat_shotsOnTarget">On target</string>
+    <string name="stat_wonCorners">Corners</string>
+    <string name="stat_foulsCommitted">Fouls</string>
+    <string name="stat_offsides">Offsides</string>
+    <string name="stat_saves">Saves</string>
+    <string name="stat_yellowCards">Yellow cards</string>
+    <string name="stat_redCards">Red cards</string>
+    <string name="form_W">W</string>
+    <string name="form_D">D</string>
+    <string name="form_L">L</string>
 </resources>

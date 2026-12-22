@@ -102,6 +102,59 @@ sleep 35; shot 7-live-channels
 adb logcat -d -v time -s KTLive:D AndroidRuntime:E > "$OUT/logcat-live.txt" || true
 adb shell am force-stop "$PKG"
 
+# ٤) صفحة المباراة: مباراة منتهية (تشكيلة رسمية وأحداث وإحصائيات) ثم مباراة
+# قادمة (تشكيلة متوقعة من آخر مباراة لكل فريق)
+open_match() {
+  adb shell am force-stop "$PKG"
+  adb logcat -c
+  adb shell am start -W -n "$ACT" --es KTStartTab MATCHES --ez KTSkipIntro true --es KTOpenMatch "$1"
+  sleep 14
+}
+FINISHED_ID=401900900   # الرياض والهلال، دوري روشن ٢١ ديسمبر
+open_match "$FINISHED_ID"
+shot 8-match-lineup
+adb shell input swipe 540 1900 540 700 300; sleep 2; shot 8-match-lineup-subs
+adb shell input swipe 540 700 540 1900 300; sleep 1
+tap_text "الأحداث|Events" "600 900"; sleep 2; shot 8-match-events
+tap_text "الإحصائيات|Stats" "400 900"; sleep 2; shot 8-match-stats
+tap_text "آخر المباريات|Recent form" "150 900"; sleep 2; shot 8-match-form
+adb logcat -d -v time -s AndroidRuntime:E > "$OUT/logcat-match.txt" || true
+
+# أول مباراة لم تبدأ بعد في الأيام الثلاثة القادمة، من البطولات الكبرى إن وُجدت
+UPCOMING_ID=$(python3 - <<'PY'
+import json, urllib.request, gzip, datetime
+prefer = ["ksa.1", "eng.1", "esp.1", "ita.1", "ger.1", "fra.1", "uefa.champions", "afc.champions"]
+found = []
+for offset in range(0, 4):
+    day = (datetime.datetime.utcnow() + datetime.timedelta(days=offset)).strftime("%Y%m%d")
+    try:
+        req = urllib.request.Request(f"https://site.api.espn.com/apis/site/v2/sports/soccer/scorepanel?dates={day}",
+                                     headers={"Accept-Encoding": "gzip"})
+        raw = urllib.request.urlopen(req, timeout=20)
+        body = raw.read()
+        if raw.headers.get("Content-Encoding") == "gzip":
+            body = gzip.decompress(body)
+        data = json.loads(body)
+    except Exception:
+        continue
+    for group in data.get("scores", []):
+        slug = (group.get("leagues") or [{}])[0].get("slug", "")
+        for event in group.get("events", []):
+            if event["status"]["type"]["state"] == "pre":
+                rank = prefer.index(slug) if slug in prefer else len(prefer)
+                found.append((rank, offset, event["id"]))
+print(sorted(found)[0][2] if found else "")
+PY
+)
+echo "مباراة قادمة للفحص: ${UPCOMING_ID:-لا يوجد}"
+if [ -n "$UPCOMING_ID" ]; then
+  open_match "$UPCOMING_ID"
+  sleep 6; shot 9-upcoming-lineup
+  tap_text "آخر المباريات|Recent form" "150 900"; sleep 2; shot 9-upcoming-form
+  adb logcat -d -v time -s AndroidRuntime:E > "$OUT/logcat-upcoming.txt" || true
+fi
+adb shell am force-stop "$PKG"
+
 for f in "$OUT"/logcat-*.txt; do
   echo "::group::$f"
   grep -E "KTClips|KTLive|AndroidRuntime|FATAL|Uncaught|Exception" "$f" | grep -vE "progress|frames" | head -40

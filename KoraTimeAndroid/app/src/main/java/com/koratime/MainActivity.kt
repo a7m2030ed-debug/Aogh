@@ -62,6 +62,9 @@ import com.koratime.core.Lang
 import com.koratime.core.LangManager
 import com.koratime.core.Settings
 import com.koratime.core.UpdateViewModel
+import com.koratime.matches.Match
+import com.koratime.matches.MatchStatus
+import com.koratime.matches.MatchDetailScreen
 import com.koratime.matches.MatchesScreen
 import com.koratime.matches.MatchesViewModel
 import com.koratime.news.NewsScreen
@@ -105,6 +108,7 @@ class MainActivity : AppCompatActivity() {
         ClipsDebug.reveal = intent.getBooleanExtra("KTClipsReveal", false)
         ClipsDebug.testVideo = intent.getStringExtra("KTClipsTestVideo")
         ChannelsDebug.testStream = intent.getStringExtra("KTTestStream")
+        val startMatch = intent.getStringExtra("KTOpenMatch")
 
         setContent {
             KoraTimeTheme {
@@ -144,6 +148,7 @@ class MainActivity : AppCompatActivity() {
                             RootScreen(
                                 settings = settings,
                                 startTab = startTab,
+                                startMatch = startMatch,
                                 favoritesVersion = favoritesVersion,
                                 onEditFavorites = { only ->
                                     matchesOnly = only
@@ -198,6 +203,7 @@ private class KTViewModelFactory(
 private fun RootScreen(
     settings: Settings,
     startTab: String?,
+    startMatch: String? = null,
     favoritesVersion: Int,
     onEditFavorites: (matchesOnly: Boolean) -> Unit
 ) {
@@ -240,6 +246,17 @@ private fun RootScreen(
     }
     // الإعدادات صفحة تُفتح من الترس أعلى الشاشة، لا تبويب
     var showSettings by remember { mutableStateOf(startTab.equals("settings", ignoreCase = true)) }
+    // صفحة المباراة المفتوحة فوق الجدول، أو null. KTOpenMatch للفحص الآلي فقط.
+    var openMatch by remember {
+        mutableStateOf(startMatch?.let {
+            Match(
+                id = "espn-$it", kickoff = null, homeName = "", awayName = "",
+                homeBadge = null, awayBadge = null, homeScore = null, awayScore = null,
+                status = MatchStatus.SCHEDULED, progress = null, competition = "",
+                competitionBadge = null, venue = null, round = null
+            )
+        })
+    }
     var fullscreen by remember { mutableStateOf(false) }
     val stateHolder = rememberSaveableStateHolder()
 
@@ -347,11 +364,21 @@ private fun RootScreen(
                         )
                     } else stateHolder.SaveableStateProvider(tab.name) {
                         when (tab) {
-                            Tab.MATCHES -> MatchesScreen(
-                                model = matches,
-                                arabicNames = settings.arabicNames,
-                                onOpenMatch = { }
-                            )
+                            // الصفحة فوق الجدول لا مكانه: يبقى موضع التمرير عند الرجوع
+                            Tab.MATCHES -> Box(modifier = Modifier.fillMaxSize()) {
+                                MatchesScreen(
+                                    model = matches,
+                                    arabicNames = settings.arabicNames,
+                                    onOpenMatch = { openMatch = it }
+                                )
+                                openMatch?.let { match ->
+                                    MatchDetailScreen(
+                                        match = match,
+                                        arabicNames = settings.arabicNames,
+                                        onBack = { openMatch = null }
+                                    )
+                                }
+                            }
 
                             Tab.CHANNELS -> ChannelsScreen(
                                 model = channels,
