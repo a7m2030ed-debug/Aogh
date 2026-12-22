@@ -13,8 +13,8 @@ struct MatchDetailView: View {
     @State private var detail: MatchDetailData?
     @State private var failed = false
     // القسم الأول التشكيلة، ويمكن اختيار غيره عند التشغيل للقطات: -KTMatchSection stats
-    @State private var section: MatchSection = UserDefaults.standard.string(forKey: "KTMatchSection")
-        .flatMap { name in MatchSection.allCases.first { "\($0)" == name } } ?? .lineups
+    @State private var section: MatchDetailTab = UserDefaults.standard.string(forKey: "KTMatchSection")
+        .flatMap { name in MatchDetailTab.allCases.first { "\($0)" == name } } ?? .lineups
     @State private var reloadToken = 0
 
     private let ticker = Timer.publish(every: 30, on: .main, in: .common).autoconnect()
@@ -242,7 +242,7 @@ struct MatchDetailView: View {
     private var sections: some View {
         if let detail {
             VStack(spacing: 12) {
-                MatchSectionTabs(selection: $section)
+                MatchDetailTabs(selection: $section)
                 switch section {
                 case .lineups:
                     LineupSectionView(match: match, detail: detail, arabic: settings.arabicNames)

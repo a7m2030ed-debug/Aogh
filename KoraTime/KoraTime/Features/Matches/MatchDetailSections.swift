@@ -3,7 +3,7 @@ import SwiftUI
 // MARK: - أقسام صفحة المباراة: التشكيلة والأحداث والإحصائيات وآخر المباريات
 // نسخة مطابقة لـ MatchDetailScreen.kt في أندرويد.
 
-enum MatchSection: Int, CaseIterable {
+enum MatchDetailTab: Int, CaseIterable {
     case lineups, events, stats, form
 
     var title: String {
@@ -16,12 +16,12 @@ enum MatchSection: Int, CaseIterable {
     }
 }
 
-struct MatchSectionTabs: View {
-    @Binding var selection: MatchSection
+struct MatchDetailTabs: View {
+    @Binding var selection: MatchDetailTab
 
     var body: some View {
         HStack(spacing: 4) {
-            ForEach(MatchSection.allCases, id: \.self) { item in
+            ForEach(MatchDetailTab.allCases, id: \.self) { item in
                 let selected = item == selection
                 Button { selection = item } label: {
                     Text(item.title)
