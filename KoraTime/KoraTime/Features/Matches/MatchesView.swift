@@ -9,6 +9,7 @@ struct MatchesView: View {
     @Environment(AppRouter.self) private var router
 
     @State private var path: [Match] = []
+    @State private var editingLeagues = false
     @FocusState private var searchFocused: Bool
 
     var body: some View {
@@ -62,6 +63,13 @@ struct MatchesView: View {
             }
         }
         .onChange(of: store.searchOpen) { _, open in searchFocused = open }
+        // «البطولات المفضلة»: اختيار بطولات الجدول نفسه الذي في الإعدادات
+        .sheet(isPresented: $editingLeagues) {
+            OnboardingView(settings: settings, matchesOnly: true) {
+                editingLeagues = false
+                store.showAllLeagues = false
+            }
+        }
     }
 
     // MARK: - نتائجي
@@ -97,6 +105,9 @@ struct MatchesView: View {
                 .frame(maxHeight: .infinity, alignment: .top)
                 .padding(.top, 24)
             } else {
+                // زرّ «البطولات المفضلة» مرة واحدة قبل أول بطاقات بطولة من اليوم فصاعداً
+                let today = KTDate.startOfDay(Date())
+                let pillDay = feed.first(where: { !$0.sections.isEmpty && $0.day >= today })?.id
                 ScrollViewReader { proxy in
                     ScrollView {
                         LazyVStack(spacing: 0, pinnedViews: [.sectionHeaders]) {
@@ -110,6 +121,9 @@ struct MatchesView: View {
                                         }
                                         .buttonStyle(.plain)
                                         .padding(.bottom, 12)
+                                    }
+                                    if block.id == pillDay {
+                                        favoriteLeaguesPill
                                     }
                                     ForEach(block.sections) { section in
                                         LeagueCard(section: section, arabicNames: settings.arabicNames)
@@ -190,6 +204,23 @@ struct MatchesView: View {
             .refreshable { await store.refresh() }
             .ktDismissKeyboardOnScroll()
         }
+    }
+
+    /// «البطولات المفضلة»: كبسولة في بداية السطر تفتح اختيار بطولات الجدول.
+    private var favoriteLeaguesPill: some View {
+        Button { editingLeagues = true } label: {
+            Text(L.s("matches_fav_leagues"))
+                .font(.system(size: 13))
+                .foregroundStyle(MS.text)
+                .padding(.horizontal, 16)
+                .padding(.vertical, 8)
+                .background(Capsule().fill(MS.card))
+                .overlay(Capsule().stroke(MS.hairline, lineWidth: 1))
+        }
+        .buttonStyle(.plain)
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .padding(.horizontal, 10)
+        .padding(.bottom, 12)
     }
 
     private var attribution: some View {

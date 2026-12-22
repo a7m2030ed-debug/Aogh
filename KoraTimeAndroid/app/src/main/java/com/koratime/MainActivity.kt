@@ -391,7 +391,8 @@ private fun RootScreen(
                                 MatchesScreen(
                                     model = matches,
                                     arabicNames = settings.arabicNames,
-                                    onOpenMatch = { openMatch = it }
+                                    onOpenMatch = { openMatch = it },
+                                    onEditLeagues = { onEditFavorites(true) }
                                 )
                                 openMatch?.let { match ->
                                     MatchDetailScreen(

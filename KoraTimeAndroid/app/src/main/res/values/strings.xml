@@ -281,6 +281,7 @@
     <string name="detail_attendance">Attendance</string>
     <string name="detail_referee">Referee</string>
     <string name="match_share">Share match</string>
+    <string name="matches_fav_leagues">Favorite competitions</string>
     <string name="match_h2h_title">Head to head</string>
     <string name="match_h2h_wins">Wins</string>
     <string name="match_h2h_draws">Draws</string>

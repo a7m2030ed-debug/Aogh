@@ -76,7 +76,8 @@ import kotlinx.coroutines.delay
 fun MatchesScreen(
     model: MatchesViewModel,
     arabicNames: Boolean,
-    onOpenMatch: (Match) -> Unit
+    onOpenMatch: (Match) -> Unit,
+    onEditLeagues: () -> Unit = {}
 ) {
     LaunchedEffect(Unit) {
         model.loadIfNeeded()
@@ -119,7 +120,7 @@ fun MatchesScreen(
         if (model.showAllLeagues) {
             AllScores(model, arabicNames, onOpenMatch)
         } else {
-            MyScores(model, arabicNames, onOpenMatch)
+            MyScores(model, arabicNames, onOpenMatch, onEditLeagues)
         }
     }
 }
@@ -214,7 +215,7 @@ private fun ScoresTabs(showAll: Boolean, onSelect: (Boolean) -> Unit) {
 
 @OptIn(ExperimentalFoundationApi::class)
 @Composable
-private fun MyScores(model: MatchesViewModel, arabicNames: Boolean, onOpenMatch: (Match) -> Unit) {
+private fun MyScores(model: MatchesViewModel, arabicNames: Boolean, onOpenMatch: (Match) -> Unit, onEditLeagues: () -> Unit) {
     if (!model.hasMine) {
         KTMessage(
             title = stringResource(R.string.no_matches_mine),
@@ -252,6 +253,10 @@ private fun MyScores(model: MatchesViewModel, arabicNames: Boolean, onOpenMatch:
         if (!touched && todayIndex > 0) state.scrollToItem(todayIndex)
     }
 
+    // زرّ «البطولات المفضلة» مرة واحدة قبل أول بطاقات بطولة من اليوم فصاعداً
+    val today = KTDate.startOfDay(Date())
+    val pillDay = feed.firstOrNull { it.sections.isNotEmpty() && !it.day.before(today) }?.day
+
     LazyColumn(state = state, contentPadding = PaddingValues(bottom = 16.dp)) {
         feed.forEach { block ->
             val dayKey = block.day.time
@@ -267,9 +272,30 @@ private fun MyScores(model: MatchesViewModel, arabicNames: Boolean, onOpenMatch:
                     Spacer(Modifier.height(12.dp))
                 }
             }
+            if (block.day == pillDay) {
+                item(key = "fav-leagues") { FavoriteLeaguesPill(onEditLeagues) }
+            }
             leagueCards(block.sections, "d$dayKey", arabicNames, onOpenMatch)
         }
         item(key = "attribution") { Attribution(model.attribution) }
+    }
+}
+
+/** «البطولات المفضلة»: كبسولة في بداية السطر تفتح اختيار بطولات الجدول. */
+@Composable
+private fun FavoriteLeaguesPill(onClick: () -> Unit) {
+    Box(Modifier.fillMaxWidth().padding(horizontal = 10.dp).padding(bottom = 12.dp)) {
+        Text(
+            stringResource(R.string.matches_fav_leagues),
+            fontSize = 13.sp,
+            color = MS.text,
+            modifier = Modifier
+                .clip(CircleShape)
+                .background(MS.card)
+                .border(1.dp, MS.hairline, CircleShape)
+                .clickable(onClick = onClick)
+                .padding(horizontal = 16.dp, vertical = 8.dp)
+        )
     }
 }
 

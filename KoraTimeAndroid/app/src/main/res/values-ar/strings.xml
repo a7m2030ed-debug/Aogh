@@ -277,6 +277,7 @@
     <string name="detail_attendance">الحضور</string>
     <string name="detail_referee">الحكم</string>
     <string name="match_share">مشاركة المباراة</string>
+    <string name="matches_fav_leagues">البطولات المفضلة</string>
     <string name="match_h2h_title">المواجهات المباشرة</string>
     <string name="match_h2h_wins">فوز</string>
     <string name="match_h2h_draws">تعادل</string>
