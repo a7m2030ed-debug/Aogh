@@ -20,7 +20,21 @@ actor PlayerPhotos {
     private var permits = 3
     private var waiters: [CheckedContinuation<Void, Never>] = []
 
+    private static let espnHeadshot = "https://a.espncdn.com/i/headshots/soccer/players/full/"
+    private static let dbPrefix = "https://r2.thesportsdb.com/images/media/player/"
+    private static let sharedMaxAge: TimeInterval = 12 * 60 * 60
+
+    private var shared: [String: [String]]?
+    private var sharedFailedAt = Date.distantPast
+    private var sharedTask: Task<[String: [String]]?, Never>?
+
     func info(for player: LineupPlayer) async -> PlayerInfo {
+        if let hit = cache[player.id] { return hit }
+        // أولاً الملف المُعدّ مسبقاً: فيه لاعبو الدوريات الكبرى ومباريات الأيام القريبة
+        if let ready = await fromShared(player) {
+            cache[player.id] = ready
+            return ready
+        }
         if let hit = cache[player.id] { return hit }
         if let task = running[player.id] { return await task.value }
         let task = Task { await self.resolve(player) }
@@ -28,6 +42,69 @@ actor PlayerPhotos {
         let result = await task.value
         running[player.id] = nil
         return result
+    }
+
+    private func fromShared(_ player: LineupPlayer) async -> PlayerInfo? {
+        guard let entry = await sharedPlayers()?[player.id] else { return nil }
+        func at(_ index: Int) -> String {
+            index < entry.count ? entry[index].trimmingCharacters(in: .whitespaces) : ""
+        }
+        let raw = at(0)
+        let photo: URL?
+        if raw.isEmpty {
+            photo = nil
+        } else if raw == "e" {
+            photo = URL(string: "\(Self.espnHeadshot)\(player.id).png")
+        } else if raw.hasPrefix("~") {
+            photo = URL(string: Self.dbPrefix + String(raw.dropFirst()))
+        } else {
+            photo = URL(string: raw)
+        }
+        let detailed = at(2).isEmpty ? nil : Self.positionLabel(at(2))
+        let general = at(3).isEmpty ? nil : Self.positionLabel(at(3))
+        return PlayerInfo(
+            photo: photo,
+            flag: at(1).isEmpty ? nil : Self.flag(at(1)),
+            position: detailed ?? Self.positionFromESPN(player.position) ?? general
+        )
+    }
+
+    /// الملف المنشور: من الجهاز إن كان عمره أقل من ١٢ ساعة، وإلا من الشبكة.
+    private func sharedPlayers() async -> [String: [String]]? {
+        if let shared { return shared }
+        if Date().timeIntervalSince(sharedFailedAt) < 120 { return nil }
+        if let sharedTask { return await sharedTask.value }
+        let task = Task { await Self.loadShared() }
+        sharedTask = task
+        let result = await task.value
+        sharedTask = nil
+        if let result { shared = result } else { sharedFailedAt = Date() }
+        return result
+    }
+
+    private struct SharedFile: Decodable {
+        let players: [String: [String]]
+    }
+
+    private static func loadShared() async -> [String: [String]]? {
+        let file = FileManager.default.urls(for: .cachesDirectory, in: .userDomainMask).first?
+            .appendingPathComponent("players.json")
+        let modified = file
+            .flatMap { try? FileManager.default.attributesOfItem(atPath: $0.path) }?[.modificationDate] as? Date
+        var data: Data?
+        if let file, let modified, Date().timeIntervalSince(modified) < sharedMaxAge {
+            data = try? Data(contentsOf: file)
+        }
+        if data == nil, let url = LiveData.players,
+           let result = try? await URLSession.shared.data(for: URLRequest(url: url, timeoutInterval: 20)),
+           (result.1 as? HTTPURLResponse)?.statusCode == 200 {
+            data = result.0
+            if let file { try? result.0.write(to: file, options: .atomic) }
+        }
+        // بلا شبكة: النسخة القديمة خير من لا شيء
+        if data == nil, let file { data = try? Data(contentsOf: file) }
+        guard let data, let decoded = try? JSONDecoder().decode(SharedFile.self, from: data) else { return nil }
+        return decoded.players
     }
 
     private func acquire() async {
@@ -49,7 +126,7 @@ actor PlayerPhotos {
     private func resolve(_ player: LineupPlayer) async -> PlayerInfo {
         await acquire()
         let numeric = !player.id.isEmpty && player.id.allSatisfy(\.isNumber)
-        let espn = numeric ? URL(string: "https://a.espncdn.com/i/headshots/soccer/players/full/\(player.id).png") : nil
+        let espn = numeric ? URL(string: "\(Self.espnHeadshot)\(player.id).png") : nil
         async let hasEspn = Self.exists(espn)
         async let found = Self.sportsDB(name: player.name)
         let (espnOK, db) = await (hasEspn, found)
@@ -141,7 +218,13 @@ actor PlayerPhotos {
     /// نص الصفحة، أو nil. إذا ردّ المصدر «طلبات كثيرة» (429) ننتظر ما يطلبه
     /// ونعيد حتى ثلاث مرات: التشكيلة تطلب أربعين لاعباً دفعة واحدة.
     private static func fetch(_ url: URL) async -> Data? {
+        let host = url.host ?? ""
+        if await HostGate.shared.isBlocked(host) { return nil }
         for attempt in 1...3 {
+            if host.hasSuffix("thesportsdb.com") {
+                let wait = await HostGate.shared.reserveSlot()
+                if wait > 0 { try? await Task.sleep(nanoseconds: UInt64(wait * 1_000_000_000)) }
+            }
             var request = URLRequest(url: url, timeoutInterval: 10)
             request.setValue("KoraTime/1.0 (football app)", forHTTPHeaderField: "User-Agent")
             guard let result = try? await URLSession.shared.data(for: request),
@@ -150,8 +233,13 @@ actor PlayerPhotos {
             guard http.statusCode == 429 else { return nil }
             let asked = http.value(forHTTPHeaderField: "Retry-After")
                 .flatMap { Int($0.trimmingCharacters(in: .whitespaces)) }
-            let wait = min(max(asked ?? 3 * attempt, 1), 10)
-            try? await Task.sleep(nanoseconds: UInt64(wait) * 1_000_000_000)
+            let wait = asked ?? 3 * attempt
+            if wait > 10 {
+                // طلب انتظاراً طويلاً: نتركه حتى ينقضي بدل أن نطرق بابه
+                await HostGate.shared.block(host, seconds: wait)
+                return nil
+            }
+            try? await Task.sleep(nanoseconds: UInt64(max(wait, 1)) * 1_000_000_000)
         }
         return nil
     }
@@ -231,6 +319,11 @@ actor PlayerPhotos {
         "right midfield": "لاعب الوسط الجناح",
         "left winger": "جناح أيسر",
         "right winger": "جناح أيمن",
+        "left wing": "جناح أيسر",
+        "right wing": "جناح أيمن",
+        "centre midfield": "لاعب الوسط المحور",
+        "center midfield": "لاعب الوسط المحور",
+        "wing-back": "ظهير جناح",
         "winger": "جناح",
         "second striker": "مهاجم ثانٍ",
         "centre-forward": "المهاجم الصريح",
@@ -267,5 +360,30 @@ actor PlayerPhotos {
         default: return nil
         }
         return positionLabel(english)
+    }
+}
+
+/// TheSportsDB يقبل نحو ثلاثين طلباً في الدقيقة: موعد لكل طلب بفاصل ٢٫١ ثانية،
+/// ومن طلب انتظاراً طويلاً نتركه حتى ينقضي.
+private actor HostGate {
+    static let shared = HostGate()
+
+    private var next = Date.distantPast
+    private var blocked: [String: Date] = [:]
+
+    func isBlocked(_ host: String) -> Bool {
+        (blocked[host] ?? .distantPast) > Date()
+    }
+
+    func block(_ host: String, seconds: Int) {
+        blocked[host] = Date().addingTimeInterval(TimeInterval(seconds))
+    }
+
+    /// كم ينتظر الطلب قبل أن يُرسل.
+    func reserveSlot() -> TimeInterval {
+        let now = Date()
+        let start = max(now, next)
+        next = start.addingTimeInterval(2.1)
+        return start.timeIntervalSince(now)
     }
 }

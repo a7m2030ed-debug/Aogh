@@ -1,15 +1,21 @@
 package com.koratime.matches
 
+import android.content.Context
 import androidx.appcompat.app.AppCompatDelegate
+import com.koratime.core.Http
+import com.koratime.core.LiveData
 import com.koratime.core.ktJson
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.Semaphore
+import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.sync.withPermit
 import kotlinx.coroutines.withContext
 import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
+import java.io.File
 import java.net.HttpURLConnection
 import java.net.URL
 import java.net.URLEncoder
@@ -26,17 +32,41 @@ data class PlayerInfo(val photo: String?, val flag: String?, val position: Strin
  */
 object PlayerPhotos {
 
+    private const val ESPN_HEADSHOT = "https://a.espncdn.com/i/headshots/soccer/players/full/"
+    private const val DB_PREFIX = "https://r2.thesportsdb.com/images/media/player/"
+    private const val SHARED_MAX_AGE = 12L * 60 * 60 * 1000
+
     private val cache = ConcurrentHashMap<String, PlayerInfo>()
     // طلبات قليلة في وقت واحد: المصدر المجاني يرفض الكثرة
     private val gate = Semaphore(3)
+
+    private var sharedFile: File? = null
+    @Volatile private var shared: JsonObject? = null
+    @Volatile private var sharedFailedAt = 0L
+    private val sharedLock = Mutex()
+
+    // TheSportsDB يقبل نحو ثلاثين طلباً في الدقيقة: طلب كل ٢٫١ ثانية، وإذا
+    // طلب انتظاراً طويلاً نتركه حتى ينقضي بدل أن نطرق بابه
+    private val paceLock = Mutex()
+    @Volatile private var nextDbRequest = 0L
+    private val blockedUntil = ConcurrentHashMap<String, Long>()
+
+    fun init(context: Context) {
+        sharedFile = File(context.applicationContext.cacheDir, "players.json")
+    }
 
     fun cached(player: LineupPlayer): PlayerInfo? = cache[player.id]
 
     suspend fun info(player: LineupPlayer): PlayerInfo {
         cache[player.id]?.let { return it }
+        // أولاً الملف المُعدّ مسبقاً: فيه لاعبو الدوريات الكبرى ومباريات الأيام القريبة
+        fromShared(player)?.let {
+            cache[player.id] = it
+            return it
+        }
         return gate.withPermit {
             cache[player.id] ?: withContext(Dispatchers.IO) {
-                val espn = "https://a.espncdn.com/i/headshots/soccer/players/full/${player.id}.png"
+                val espn = "$ESPN_HEADSHOT${player.id}.png"
                 val hasEspn = player.id.isNotEmpty() && player.id.all { it.isDigit() } && exists(espn)
                 val db = runCatching { sportsDb(player.name) }.getOrNull()
                 // ثالثاً صورة صفحته في ويكيبيديا، وفيها كثير من لاعبي الدوريات العربية
@@ -50,6 +80,48 @@ object PlayerPhotos {
                 // خطأ شبكة عابر لا يُحفظ، ليُعاد السؤال في المرة القادمة
                 if (info.photo != null || db != null) cache[player.id] = info
                 info
+            }
+        }
+    }
+
+    private suspend fun fromShared(player: LineupPlayer): PlayerInfo? {
+        val entry = sharedPlayers()?.get(player.id) as? JsonArray ?: return null
+        fun at(index: Int): String =
+            ((entry.getOrNull(index) as? JsonPrimitive)?.takeIf { it.isString }?.content ?: "").trim()
+        val photo = at(0)
+        return PlayerInfo(
+            photo = when {
+                photo.isEmpty() -> null
+                photo == "e" -> "$ESPN_HEADSHOT${player.id}.png"
+                photo.startsWith("~") -> DB_PREFIX + photo.substring(1)
+                else -> photo
+            },
+            flag = at(1).takeIf { it.isNotEmpty() }?.let(::flagOf),
+            position = at(2).takeIf { it.isNotEmpty() }?.let(::positionLabel)
+                ?: positionFromEspn(player.position)
+                ?: at(3).takeIf { it.isNotEmpty() }?.let(::positionLabel)
+        )
+    }
+
+    /** الملف المنشور: من الجهاز إن كان عمره أقل من ١٢ ساعة، وإلا من الشبكة. */
+    private suspend fun sharedPlayers(): JsonObject? {
+        shared?.let { return it }
+        if (System.currentTimeMillis() - sharedFailedAt < 120_000) return null
+        return sharedLock.withLock {
+            shared ?: withContext(Dispatchers.IO) {
+                val saved = sharedFile?.takeIf { it.exists() }
+                val fresh = saved != null && System.currentTimeMillis() - saved.lastModified() < SHARED_MAX_AGE
+                val text: String? = (if (fresh) runCatching { saved?.readText() }.getOrNull() else null)
+                    ?: runCatching { Http.text(LiveData.PLAYERS) }.getOrNull()?.also { body ->
+                        runCatching { sharedFile?.writeText(body) }
+                    }
+                    // بلا شبكة: النسخة القديمة خير من لا شيء
+                    ?: runCatching { saved?.readText() }.getOrNull()
+                val players = text?.let {
+                    runCatching { (ktJson.parseToJsonElement(it) as? JsonObject)?.get("players") as? JsonObject }.getOrNull()
+                }
+                if (players == null) sharedFailedAt = System.currentTimeMillis() else shared = players
+                players
             }
         }
     }
@@ -115,7 +187,16 @@ object PlayerPhotos {
      * ونعيد حتى ثلاث مرات: التشكيلة تطلب أربعين لاعباً دفعة واحدة.
      */
     private suspend fun fetch(url: String): String? {
+        val host = URL(url).host
+        if (System.currentTimeMillis() < (blockedUntil[host] ?: 0L)) return null
         for (attempt in 1..3) {
+            if (host.endsWith("thesportsdb.com")) {
+                paceLock.withLock {
+                    val wait = nextDbRequest - System.currentTimeMillis()
+                    if (wait > 0) delay(wait)
+                    nextDbRequest = System.currentTimeMillis() + 2_100
+                }
+            }
             val connection = URL(url).openConnection() as HttpURLConnection
             var code = 0
             var retryAfter: Long? = null
@@ -132,7 +213,12 @@ object PlayerPhotos {
                 connection.disconnect()
             }
             if (code != 429) return body
-            delay((retryAfter ?: (3L * attempt)).coerceIn(1, 10) * 1_000)
+            val wait = retryAfter ?: (3L * attempt)
+            if (wait > 10) {
+                blockedUntil[host] = System.currentTimeMillis() + wait * 1_000
+                return null
+            }
+            delay(wait.coerceAtLeast(1) * 1_000)
         }
         return null
     }
@@ -203,6 +289,11 @@ object PlayerPhotos {
         "right midfield" to "لاعب الوسط الجناح",
         "left winger" to "جناح أيسر",
         "right winger" to "جناح أيمن",
+        "left wing" to "جناح أيسر",
+        "right wing" to "جناح أيمن",
+        "centre midfield" to "لاعب الوسط المحور",
+        "center midfield" to "لاعب الوسط المحور",
+        "wing-back" to "ظهير جناح",
         "winger" to "جناح",
         "second striker" to "مهاجم ثانٍ",
         "centre-forward" to "المهاجم الصريح",

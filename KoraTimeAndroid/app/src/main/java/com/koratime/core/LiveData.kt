@@ -24,6 +24,8 @@ object LiveData {
     const val CHANNELS = "$BASE/channels.json"
     const val AR_NAMES = "$BASE/ar-names.json"
     const val APP_VERSION = "$BASE/app-version.json"
+    /** صور اللاعبين وجنسياتهم، يجمعها سير عمل players.yml مسبقاً. */
+    const val PLAYERS = "$BASE/players.json"
 
     /** ست ساعات: أطول من جلسة استخدام، وأقصر من أن تبقى قناة ميتة يوماً. */
     const val MAX_AGE_SECONDS = 6L * 60 * 60

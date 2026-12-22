@@ -103,6 +103,7 @@ class MainActivity : AppCompatActivity() {
         val settings = Settings(applicationContext)
         AppText.init(applicationContext)
         AppConfig.init(applicationContext)
+        com.koratime.matches.PlayerPhotos.init(applicationContext)
         LangManager.apply(settings)
         ArabicNames.load(applicationContext)
 

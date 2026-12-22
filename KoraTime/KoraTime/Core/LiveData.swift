@@ -16,6 +16,8 @@ enum LiveData {
     static var channels: URL? { URL(string: "\(base)/channels.json") }
     static var arabicNames: URL? { URL(string: "\(base)/ar-names.json") }
     static var appVersion: URL? { URL(string: "\(base)/app-version.json") }
+    /// صور اللاعبين وجنسياتهم، يجمعها سير عمل players.yml مسبقاً.
+    static var players: URL? { URL(string: "\(base)/players.json") }
 
     /// ست ساعات: أطول من جلسة استخدام، وأقصر من أن تبقى قناة ميتة يوماً.
     static let maxAge: TimeInterval = 6 * 60 * 60
