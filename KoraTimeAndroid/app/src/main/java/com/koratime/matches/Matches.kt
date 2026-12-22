@@ -243,6 +243,8 @@ class MatchesViewModel(private val settings: Settings) : ViewModel() {
     var selectedDay by mutableStateOf(KTDate.startOfDay(Date()))
         private set
     var query by mutableStateOf("")
+    /** حقل البحث ظاهر؟ زرّه في الشريط العلوي والحقل تحت «جميع النتائج/نتائجي». */
+    var searchOpen by mutableStateOf(false)
     var liveOnly by mutableStateOf(false)
     var isLoading by mutableStateOf(false)
         private set

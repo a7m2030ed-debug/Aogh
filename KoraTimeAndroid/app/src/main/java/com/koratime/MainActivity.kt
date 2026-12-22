@@ -11,6 +11,7 @@ import androidx.appcompat.app.AppCompatActivity
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -311,33 +312,36 @@ private fun RootScreen(
 
     // تبويب المباريات بألوانه: خلفية سوداء وأزرق للتحديد
     val scoresLook = tab == Tab.MATCHES && !showSettings && !fullscreen
-    val navAccent = if (scoresLook) MS.accent else KT.accent
 
     Scaffold(
         containerColor = KT.bg,
         bottomBar = {
-            // في ملء الشاشة لا شريط تبويبات أصلاً
-            if (!fullscreen) NavigationBar(containerColor = if (scoresLook) MS.bar else KT.bgSoft) {
-                // في الاتجاه من اليمين لليسار يظهر أول عنصر في أقصى اليمين
-                Tab.entries.forEach { entry ->
-                    NavigationBarItem(
-                        selected = tab == entry && !showSettings,
-                        onClick = {
-                            tab = entry
-                            showSettings = false
-                        },
-                        icon = {
-                            Icon(entry.icon, contentDescription = stringResource(entry.title))
-                        },
-                        label = { Text(stringResource(entry.title), fontSize = 11.sp) },
-                        colors = NavigationBarItemDefaults.colors(
-                            selectedIconColor = navAccent,
-                            selectedTextColor = navAccent,
-                            unselectedIconColor = KT.textSecondary,
-                            unselectedTextColor = KT.textSecondary,
-                            indicatorColor = navAccent.copy(alpha = 0.16f)
+            // في ملء الشاشة لا شريط تبويبات أصلاً. وكما في 365: شريط أسود بخط
+            // رفيع فوقه، المختار أبيض والبقية رمادية، بلا كبسولة تحت الأيقونة
+            if (!fullscreen) Column {
+                Box(Modifier.fillMaxWidth().height(1.dp).background(MS.hairline))
+                NavigationBar(containerColor = Color.Black, tonalElevation = 0.dp) {
+                    // في الاتجاه من اليمين لليسار يظهر أول عنصر في أقصى اليمين
+                    Tab.entries.forEach { entry ->
+                        NavigationBarItem(
+                            selected = tab == entry && !showSettings,
+                            onClick = {
+                                tab = entry
+                                showSettings = false
+                            },
+                            icon = {
+                                Icon(entry.icon, contentDescription = stringResource(entry.title))
+                            },
+                            label = { Text(stringResource(entry.title), fontSize = 11.sp) },
+                            colors = NavigationBarItemDefaults.colors(
+                                selectedIconColor = Color.White,
+                                selectedTextColor = Color.White,
+                                unselectedIconColor = KT.textSecondary,
+                                unselectedTextColor = KT.textSecondary,
+                                indicatorColor = Color.Transparent
+                            )
                         )
-                    )
+                    }
                 }
             }
         }
@@ -433,19 +437,13 @@ private fun TopBar(
     onToggleSettings: () -> Unit,
     actions: (@Composable () -> Unit)? = null
 ) {
-    Box(modifier = Modifier.fillMaxWidth().height(48.dp)) {
-        Text(
-            stringResource(R.string.app_name),
-            color = KT.text,
-            fontSize = 17.sp,
-            fontWeight = FontWeight.ExtraBold,
-            modifier = Modifier.align(Alignment.CenterStart).padding(horizontal = 16.dp)
-        )
+    // كما في 365: من اليسار الترس واسم التطبيق، ومن اليمين أزرار التبويب
+    // (في المباريات: «مباشر» والتقويم والبحث)، بالترتيب نفسه في اللغتين
+    CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Ltr) {
         Row(
-            modifier = Modifier.align(Alignment.CenterEnd).padding(horizontal = 4.dp),
-            verticalAlignment = Alignment.CenterVertically
+            verticalAlignment = Alignment.CenterVertically,
+            modifier = Modifier.fillMaxWidth().height(48.dp).padding(start = 4.dp, end = 12.dp)
         ) {
-            actions?.invoke()
             IconButton(onClick = onToggleSettings) {
                 Icon(
                     if (settingsOpen) Icons.Filled.Close else Icons.Filled.Settings,
@@ -453,6 +451,14 @@ private fun TopBar(
                     tint = if (settingsOpen) KT.text else KT.textSecondary
                 )
             }
+            Text(
+                stringResource(R.string.app_name),
+                color = KT.text,
+                fontSize = 17.sp,
+                fontWeight = FontWeight.ExtraBold
+            )
+            Spacer(Modifier.weight(1f))
+            actions?.invoke()
         }
     }
 }

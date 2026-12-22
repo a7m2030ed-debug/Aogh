@@ -49,7 +49,8 @@ struct RootView: View {
             }
         }
         .animation(.snappy(duration: 0.25), value: updates.showsBanner)
-        // تبويب المباريات بألوانه: خلفية سوداء وأزرق للتحديد
+        // تبويب المباريات بألوانه: خلفية سوداء وأزرق للتحديد. شريط التبويبات
+        // نفسه أبيض للمختار ورمادي للبقية كما في 365 (KoraTimeApp)
         .tint(scoresLook ? MS.accent : KT.accent)
         .background(scoresLook ? MS.bg : KT.bg)
         .sheet(isPresented: $router.showSettings) {
@@ -71,16 +72,11 @@ struct RootView: View {
 
     private var scoresLook: Bool { router.tab == .matches && !router.isFullscreen }
 
-    /// اسم التطبيق في البداية وترس الإعدادات في النهاية (اليسار بالعربية).
+    /// كما في 365: من اليسار ترس الإعدادات واسم التطبيق، ومن اليمين أزرار
+    /// التبويب (في المباريات: «مباشر» والتقويم والبحث). الترتيب نفسه بالعربية
+    /// والإنجليزية.
     private var topBar: some View {
-        HStack {
-            Text(L.s("app_name"))
-                .font(.system(size: 17, weight: .heavy))
-                .foregroundStyle(KT.text)
-            Spacer()
-            if scoresLook {
-                MatchesTopActions()
-            }
+        HStack(spacing: 0) {
             Button {
                 router.showSettings = true
             } label: {
@@ -90,9 +86,17 @@ struct RootView: View {
                     .frame(width: 44, height: 44)
             }
             .accessibilityLabel(L.s("tab_settings"))
+            Text(L.s("app_name"))
+                .font(.system(size: 17, weight: .heavy))
+                .foregroundStyle(KT.text)
+            Spacer()
+            if scoresLook {
+                MatchesTopActions()
+                    .padding(.trailing, 12)
+            }
         }
-        .padding(.leading, 16)
-        .padding(.trailing, 4)
+        .environment(\.layoutDirection, .leftToRight)
+        .padding(.leading, 4)
         .frame(height: 44)
         .background(scoresLook ? MS.bg : KT.bg)
     }

@@ -79,8 +79,18 @@ struct KoraTimeApp: App {
 
         let tabBar = UITabBarAppearance()
         tabBar.configureWithOpaqueBackground()
-        tabBar.backgroundColor = background
+        // شريط التبويبات أسود كخلفية الصفحات، كما في 365
+        tabBar.backgroundColor = .black
         tabBar.shadowColor = UIColor.white.withAlphaComponent(0.08)
+        // كما في 365: المختار أبيض والبقية رمادية، بلا لون مميّز
+        let selected = UIColor.white
+        let normal = UIColor(red: 0.45, green: 0.46, blue: 0.49, alpha: 1)
+        for item in [tabBar.stackedLayoutAppearance, tabBar.inlineLayoutAppearance, tabBar.compactInlineLayoutAppearance] {
+            item.selected.iconColor = selected
+            item.selected.titleTextAttributes = [.foregroundColor: selected]
+            item.normal.iconColor = normal
+            item.normal.titleTextAttributes = [.foregroundColor: normal]
+        }
         UITabBar.appearance().standardAppearance = tabBar
         UITabBar.appearance().scrollEdgeAppearance = tabBar
 

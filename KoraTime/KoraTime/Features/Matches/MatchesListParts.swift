@@ -56,23 +56,13 @@ struct ScoresTabs: View {
     }
 }
 
-/// أزرار الشريط العلوي لتبويب المباريات: البحث و«مباشر» والتقويم برقم اليوم.
+/// أزرار الشريط العلوي لتبويب المباريات كما في 365، من اليسار: «مباشر»
+/// والتقويم برقم اليوم والبحث.
 struct MatchesTopActions: View {
     @Environment(MatchesStore.self) private var store
 
     var body: some View {
         HStack(spacing: 14) {
-            Button {
-                store.searchOpen.toggle()
-                // البحث في كل مباريات اليوم المختار
-                if store.searchOpen { store.showAllLeagues = true } else { store.query = "" }
-            } label: {
-                Image(systemName: store.searchOpen ? "xmark" : "magnifyingglass")
-                    .font(.system(size: 17, weight: .semibold))
-                    .foregroundStyle(MS.textSecondary)
-            }
-            .accessibilityLabel(L.s("search_hint_matches"))
-
             Button {
                 store.liveOnly.toggle()
             } label: {
@@ -92,6 +82,17 @@ struct MatchesTopActions: View {
             }
             .buttonStyle(.plain)
             .accessibilityLabel(L.s("pick_date"))
+
+            Button {
+                store.searchOpen.toggle()
+                // البحث في كل مباريات اليوم المختار
+                if store.searchOpen { store.showAllLeagues = true } else { store.query = "" }
+            } label: {
+                Image(systemName: store.searchOpen ? "xmark" : "magnifyingglass")
+                    .font(.system(size: 17, weight: .semibold))
+                    .foregroundStyle(MS.textSecondary)
+            }
+            .accessibilityLabel(L.s("search_hint_matches"))
         }
     }
 }

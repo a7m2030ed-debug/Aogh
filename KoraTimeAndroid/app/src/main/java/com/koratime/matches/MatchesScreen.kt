@@ -1,6 +1,15 @@
 package com.koratime.matches
 
 import androidx.compose.foundation.ExperimentalFoundationApi
+import androidx.compose.foundation.text.BasicTextField
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Close
+import androidx.compose.material.icons.filled.Search
+import androidx.compose.material3.Icon
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.graphics.SolidColor
+import androidx.compose.ui.text.TextStyle
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -116,6 +125,9 @@ fun MatchesScreen(
         }
 
         ScoresTabs(showAll = model.showAllLeagues, onSelect = { model.showAllLeagues = it })
+        if (model.searchOpen) {
+            SearchField(model.query) { model.query = it }
+        }
 
         if (model.showAllLeagues) {
             AllScores(model, arabicNames, onOpenMatch)
@@ -125,7 +137,49 @@ fun MatchesScreen(
     }
 }
 
-/** أزرار الشريط العلوي لتبويب المباريات: «مباشر» والتقويم بتاريخ اليوم المختار. */
+/** حقل البحث في مباريات اليوم المختار، يُفتح من زرّ البحث في الشريط العلوي. */
+@Composable
+private fun SearchField(value: String, onChange: (String) -> Unit) {
+    val focus = remember { FocusRequester() }
+    LaunchedEffect(Unit) { runCatching { focus.requestFocus() } }
+    Row(
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(8.dp),
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(horizontal = 16.dp)
+            .padding(top = 8.dp)
+            .clip(RoundedCornerShape(12.dp))
+            .background(MS.card)
+            .border(1.dp, MS.hairline, RoundedCornerShape(12.dp))
+            .padding(horizontal = 12.dp, vertical = 10.dp)
+    ) {
+        Icon(Icons.Filled.Search, contentDescription = null, tint = MS.textFaint, modifier = Modifier.size(18.dp))
+        Box(Modifier.weight(1f)) {
+            if (value.isEmpty()) {
+                Text(stringResource(R.string.search_hint_matches), fontSize = 14.sp, color = MS.textFaint)
+            }
+            BasicTextField(
+                value = value,
+                onValueChange = onChange,
+                singleLine = true,
+                textStyle = TextStyle(color = MS.text, fontSize = 14.sp),
+                cursorBrush = SolidColor(MS.accent),
+                modifier = Modifier.fillMaxWidth().focusRequester(focus)
+            )
+        }
+        if (value.isNotEmpty()) {
+            Icon(
+                Icons.Filled.Close,
+                contentDescription = stringResource(R.string.close),
+                tint = MS.textFaint,
+                modifier = Modifier.size(18.dp).clickable { onChange("") }
+            )
+        }
+    }
+}
+
+/** أزرار الشريط العلوي لتبويب المباريات كما في 365، من اليسار: «مباشر» والتقويم برقم اليوم والبحث. */
 @Composable
 fun MatchesTopActions(model: MatchesViewModel) {
     Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(14.dp)) {
@@ -143,6 +197,20 @@ fun MatchesTopActions(model: MatchesViewModel) {
         CalendarIcon(
             day = if (model.showAllLeagues) model.selectedDay else Date(),
             onClick = { model.calendarOpen = true }
+        )
+        Icon(
+            if (model.searchOpen) Icons.Filled.Close else Icons.Filled.Search,
+            contentDescription = stringResource(R.string.search_hint_matches),
+            tint = MS.textSecondary,
+            modifier = Modifier
+                .size(36.dp)
+                .clip(CircleShape)
+                .clickable {
+                    model.searchOpen = !model.searchOpen
+                    // البحث في كل مباريات اليوم المختار
+                    if (model.searchOpen) model.showAllLeagues = true else model.query = ""
+                }
+                .padding(7.dp)
         )
     }
 }
