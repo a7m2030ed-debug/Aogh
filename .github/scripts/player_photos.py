@@ -352,7 +352,8 @@ def collect(base, out):
     # الترتيب: فرق الدوريات الكبرى في مباريات الأيام القريبة، ثم كل فرق
     # الدوريات الكبرى، ثم بقية فرق الأيام القريبة (بلا السيدات والناشئين)
     near = window_teams()
-    big = [t for t in near if t[0] in LEAGUES]
+    # الدوري السعودي أولاً، ثم بقية الدوريات الكبرى بترتيب LEAGUES
+    big = sorted((t for t in near if t[0] in LEAGUES), key=lambda t: LEAGUES.index(t[0]))
     other = [t for t in near if t[0] not in LEAGUES and not SKIP_SLUGS.search(t[0])]
     teams, seen_teams = [], set()
     for entry in big + [t for slug in LEAGUES for t in league_teams(slug)] + other:
