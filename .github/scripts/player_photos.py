@@ -12,7 +12,7 @@
      «الاسم (footballer, born السنة)» و«الاسم (footballer)»
   ٣) البحث في ويكيبيديا عمّن بقي من لاعبي الدوريات الكبرى، طلب في الثانية
      على الأقل، ويطول الفاصل كلما طلبت ويكيبيديا انتظاراً
-  ٤) TheSportsDB لمن بقي بعد ذلك، بتمهّل شديد: يقبل نحو اثني عشر طلباً ثم
+  ٤) TheSportsDB لمن بقي، في خيط مستقل طوال الجولة، بتمهّل شديد: يقبل نحو اثني عشر طلباً ثم
      يوقف دقيقتين، فنسأله طلباً كل ١٢ ثانية ونحترم ما يطلبه من انتظار
 ويكيبيديا تُقبل صفحتها بشرط أن يكون وصفها «لاعب كرة» وألا تذكر جنسية غير
 جنسيته، فلا تظهر صورة شخص آخر بالاسم نفسه.
@@ -28,8 +28,10 @@ import concurrent.futures
 import datetime
 import json
 import os
+import queue
 import re
 import sys
+import threading
 import time
 import unicodedata
 import urllib.error
@@ -355,6 +357,7 @@ def collect(base, out):
     # الدوري السعودي أولاً، ثم بقية الدوريات الكبرى بترتيب LEAGUES
     big = sorted((t for t in near if t[0] in LEAGUES), key=lambda t: LEAGUES.index(t[0]))
     other = [t for t in near if t[0] not in LEAGUES and not SKIP_SLUGS.search(t[0])]
+    near_ids = {t[1] for t in big}
     teams, seen_teams = [], set()
     for entry in big + [t for slug in LEAGUES for t in league_teams(slug)] + other:
         if entry[1] not in seen_teams:
@@ -372,6 +375,7 @@ def collect(base, out):
         for athlete in roster(slug, team_id, team_name, slug in LEAGUES):
             if athlete["id"] in seen_players:
                 continue
+            athlete["near"] = team_id in near_ids
             seen_players.add(athlete["id"])
             old = players.get(athlete["id"])
             if old:
@@ -388,6 +392,41 @@ def collect(base, out):
             fresh.append(athlete)
     log(f"جدد: {len(fresh)} | ينتظرون TheSportsDB: {len(db_queue)}")
 
+    # ٤) TheSportsDB في خيط مستقل طوال الجولة، بتمهّله هو (طلب كل ١٢ ثانية)،
+    # يأخذ من ينتظرونه بالأولوية ثم من لا تجد له ويكيبيديا صورة أولاً بأول
+    lock = threading.Lock()
+    waiting = queue.Queue()
+    for athlete in db_queue:
+        waiting.put(athlete)
+    wiki_done = threading.Event()
+    stats = {"asked": 0, "found": 0}
+
+    def ask_sportsdb():
+        while elapsed() < BUDGET:
+            try:
+                athlete = waiting.get(timeout=2)
+            except queue.Empty:
+                if wiki_done.is_set():
+                    return
+                continue
+            with lock:
+                entry = players.get(athlete["id"])
+            if not entry or entry[0] or len(entry) < 6:
+                continue
+            try:
+                result = sportsdb(athlete)
+            except SourceDown as error:
+                log(f"  ✗ {athlete['name']}: {error}")
+                continue
+            photo, position = result if result else ("", "")
+            with lock:
+                players[athlete["id"]] = [photo, athlete["nat"], position, athlete["pos"], stamp]
+                stats["asked"] += 1
+                stats["found"] += 1 if photo else 0
+
+    worker = threading.Thread(target=ask_sportsdb, daemon=True)
+    worker.start()
+
     # ١–٣) ESPN ثم ويكيبيديا، دفعة بعد دفعة بالأولوية، حتى ثلاثة أرباع الوقت
     done = found = 0
     for start in range(0, len(fresh), CHUNK):
@@ -398,51 +437,47 @@ def collect(base, out):
         with concurrent.futures.ThreadPoolExecutor(4) as pool:
             espn = dict(zip([a["id"] for a in chunk], pool.map(lambda a: espn_headshot(a["id"]), chunk)))
         photos = {a["id"]: "e" for a in chunk if espn[a["id"]]}
+        missed = []
         try:
             photos.update(wiki_batches([a for a in chunk if a["id"] not in photos]))
             for athlete in [a for a in chunk if a["id"] not in photos]:
                 if elapsed() > BUDGET * 0.75:
                     raise SourceDown("انتهى الوقت")
-                # البحث طلب لكل لاعب: لمن في الدوريات الكبرى فقط
-                photo = wiki_search(athlete) if athlete["big"] else ""
+                # البحث طلب لكل لاعب: لمن في مباريات الأيام القريبة من الدوريات
+                # الكبرى فقط، والبقية لـ TheSportsDB
+                photo = wiki_search(athlete) if athlete["near"] else ""
                 if photo:
                     photos[athlete["id"]] = photo
-                players[athlete["id"]] = [photo, athlete["nat"], "", athlete["pos"], stamp] + ([] if photo else ["db"])
-                if not photo:
-                    db_queue.append(athlete)
+                else:
+                    missed.append(athlete)
         except SourceDown as error:
             log(f"  ✗ ويكيبيديا: {error} — البقية في الجولة القادمة")
-        for athlete in chunk:
-            if athlete["id"] in photos:
-                players[athlete["id"]] = [photos[athlete["id"]], athlete["nat"], "", athlete["pos"], stamp]
-        recorded = sum(1 for a in chunk if a["id"] in players)
+        with lock:
+            for athlete in chunk:
+                if athlete["id"] in photos:
+                    players[athlete["id"]] = [photos[athlete["id"]], athlete["nat"], "", athlete["pos"], stamp]
+            for athlete in missed:
+                players[athlete["id"]] = ["", athlete["nat"], "", athlete["pos"], stamp, "db"]
+            recorded = len([a for a in chunk if a["id"] in photos]) + len(missed)
+            save(out, players)
+        for athlete in missed:
+            waiting.put(athlete)
         done += recorded
         found += sum(1 for a in chunk if a["id"] in photos)
-        log(f"  {done}/{len(fresh)} — بصورة {found}")
-        save(out, players)
+        log(f"  {done}/{len(fresh)} — بصورة {found} | TheSportsDB: سُئل {stats['asked']} ووجد {stats['found']}")
         if recorded < len(chunk):
             break
 
-    # ٤) TheSportsDB لمن لم نجد صورته، بتمهّل، في بقية الوقت
-    asked = upgraded = 0
-    for athlete in db_queue:
-        if elapsed() > BUDGET:
-            break
-        entry = players.get(athlete["id"])
-        if not entry or entry[0] or len(entry) < 6:
-            continue
-        try:
-            result = sportsdb(athlete)
-        except SourceDown as error:
-            log(f"  ✗ {athlete['name']}: {error}")
-            continue
-        asked += 1
-        photo, position = result if result else ("", "")
-        players[athlete["id"]] = [photo, athlete["nat"], position, athlete["pos"], stamp]
-        upgraded += 1 if photo else 0
-    log(f"TheSportsDB: سُئل عن {asked}، ووجد صور {upgraded}")
+    # ما بقي من الوقت لـ TheSportsDB وحده
+    wiki_done.set()
+    worker.join(timeout=max(0, BUDGET - elapsed()) + 30)
+    log(f"TheSportsDB: سُئل عن {stats['asked']}، ووجد صور {stats['found']}")
 
-    save(out, players)
+    with lock:
+        save(out, players)
+        snapshot = dict(players)
+    players = snapshot
+
     # كم بقي من الجدد بلا فحص: إن بقي شيء يعيد سير العمل تشغيل نفسه
     left = sum(1 for a in fresh if a["id"] not in players or players[a["id"]][4] != stamp)
     left += 1 if incomplete else 0
