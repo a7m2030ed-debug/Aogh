@@ -4,6 +4,7 @@ import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.interaction.DragInteraction
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -25,6 +26,7 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.DatePicker
+import androidx.compose.material3.DatePickerDefaults
 import androidx.compose.material3.DatePickerDialog
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Text
@@ -34,8 +36,10 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -237,9 +241,15 @@ private fun MyScores(model: MatchesViewModel, arabicNames: Boolean, onOpenMatch:
 
     val state = rememberLazyListState()
     // يبدأ من اليوم لا من أمس: أمس فوقه لمن يسحب للأعلى
+    // والأيام تصل تباعاً (أمس بعد اليوم)، فنعيد الموضع إلى اليوم كلما تغيّر
+    // ما دام المستخدم لم يسحب القائمة بنفسه
     val todayIndex = remember(feed) { firstItemOfToday(feed) }
-    LaunchedEffect(todayIndex > 0) {
-        if (todayIndex > 0 && state.firstVisibleItemIndex == 0) state.scrollToItem(todayIndex)
+    var touched by remember { mutableStateOf(false) }
+    LaunchedEffect(state) {
+        state.interactionSource.interactions.collect { if (it is DragInteraction.Start) touched = true }
+    }
+    LaunchedEffect(todayIndex) {
+        if (!touched && todayIndex > 0) state.scrollToItem(todayIndex)
     }
 
     LazyColumn(state = state, contentPadding = PaddingValues(bottom = 16.dp)) {
@@ -644,13 +654,21 @@ private fun CalendarDialog(selected: Date, onPick: (Date) -> Unit, onDismiss: ()
             TextButton(onClick = {
                 state.selectedDateMillis?.let { onPick(utcToLocalDay(it)) }
                 onDismiss()
-            }) { Text(stringResource(R.string.choose)) }
+            }) { Text(stringResource(R.string.choose), color = MS.accent) }
         },
         dismissButton = {
-            TextButton(onClick = onDismiss) { Text(stringResource(R.string.cancel)) }
+            TextButton(onClick = onDismiss) { Text(stringResource(R.string.cancel), color = MS.accent) }
         }
     ) {
-        DatePicker(state = state, showModeToggle = false)
+        DatePicker(
+            state = state,
+            showModeToggle = false,
+            colors = DatePickerDefaults.colors(
+                selectedDayContainerColor = MS.accent,
+                todayDateBorderColor = MS.accent,
+                todayContentColor = MS.accent
+            )
+        )
     }
 }
 
@@ -679,8 +697,8 @@ private fun toLatinDigits(text: String): String = text.map { ch ->
 private fun matchesCount(count: Int): String = when {
     count == 1 -> stringResource(R.string.matches_count_one)
     count == 2 -> stringResource(R.string.matches_count_two)
-    count in 3..10 -> stringResource(R.string.matches_count_few, count)
-    else -> stringResource(R.string.matches_count_many, count)
+    count in 3..10 -> toLatinDigits(stringResource(R.string.matches_count_few, count))
+    else -> toLatinDigits(stringResource(R.string.matches_count_many, count))
 }
 
 @Composable

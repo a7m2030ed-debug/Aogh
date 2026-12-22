@@ -66,6 +66,7 @@ import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextDirection
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.LayoutDirection
@@ -640,7 +641,15 @@ private fun StandingLine(
             modifier = Modifier.weight(1f)
         )
         Text(played, fontSize = size, color = color, textAlign = TextAlign.Center, modifier = Modifier.width(30.dp))
-        Text(goalDiff, fontSize = size, color = color, textAlign = TextAlign.Center, modifier = Modifier.width(38.dp))
+        // «+33» لا «33+»: الأرقام بإشارتها من اليسار
+        Text(
+            goalDiff,
+            fontSize = size,
+            color = color,
+            textAlign = TextAlign.Center,
+            style = TextStyle(textDirection = TextDirection.Ltr),
+            modifier = Modifier.width(38.dp)
+        )
         Text(points, fontSize = size, fontWeight = FontWeight.Bold, color = color, textAlign = TextAlign.Center, modifier = Modifier.width(34.dp))
     }
 }
