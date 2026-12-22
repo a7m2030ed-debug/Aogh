@@ -276,6 +276,7 @@
     <string name="match_tab_details">التفاصيل</string>
     <string name="detail_attendance">الحضور</string>
     <string name="detail_referee">الحكم</string>
+    <string name="match_share">مشاركة المباراة</string>
     <string name="match_h2h_title">المواجهات المباشرة</string>
     <string name="match_h2h_wins">فوز</string>
     <string name="match_h2h_draws">تعادل</string>

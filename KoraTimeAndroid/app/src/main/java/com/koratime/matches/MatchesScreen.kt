@@ -477,7 +477,7 @@ private fun MatchCenter(match: Match, modifier: Modifier, big: Boolean) {
             }
             else -> {
                 Text(
-                    match.kickoff?.let { KTDate.time(it) } ?: "–",
+                    match.kickoff?.let { KTDate.time12(it) } ?: "–",
                     fontSize = if (big) 21.sp else 17.sp,
                     fontWeight = FontWeight.Medium,
                     color = MS.text,

@@ -125,6 +125,13 @@ object KTDate {
     val apiDay: SimpleDateFormat = SimpleDateFormat("yyyy-MM-dd", Locale.US)
 
     fun time(date: Date): String = formatter("HH:mm").format(date)
+
+    /** «03:30 م» بنظام ١٢ ساعة، كما في جدول 365. */
+    fun time12(date: Date): String {
+        val pm = Calendar.getInstance().apply { time = date }.get(Calendar.HOUR_OF_DAY) >= 12
+        val clock = SimpleDateFormat("hh:mm", Locale.US).format(date)
+        return if (locale().language == "ar") "$clock ${if (pm) "م" else "ص"}" else "$clock ${if (pm) "PM" else "AM"}"
+    }
     fun weekday(date: Date): String = formatter("EEEE").format(date)
     fun shortWeekday(date: Date): String = formatter("EEE").format(date)
     fun dayNumber(date: Date): String = formatter("d").format(date)

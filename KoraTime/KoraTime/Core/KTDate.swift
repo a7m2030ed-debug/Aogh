@@ -100,6 +100,16 @@ enum KTDate {
         clock.string(from: date)
     }
 
+    /// «03:30 م» بنظام ١٢ ساعة، كما في جدول 365.
+    static func time12(_ date: Date) -> String {
+        let formatter = DateFormatter()
+        formatter.locale = Locale(identifier: "en_US_POSIX")
+        formatter.dateFormat = "hh:mm"
+        let pm = Calendar.current.component(.hour, from: date) >= 12
+        let suffix = L.current == .ar ? (pm ? "م" : "ص") : (pm ? "PM" : "AM")
+        return formatter.string(from: date) + " " + suffix
+    }
+
     /// "قبل ٣ ساعات" للأخبار.
     static func ago(_ date: Date) -> String {
         let seconds = Date().timeIntervalSince(date)

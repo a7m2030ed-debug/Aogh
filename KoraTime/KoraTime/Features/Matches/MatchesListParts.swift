@@ -279,7 +279,7 @@ struct MatchCenter: View {
                     .foregroundStyle(MS.gold)
                     .lineLimit(1)
             } else {
-                Text(match.kickoff.map { KTDate.time($0) } ?? "–")
+                Text(match.kickoff.map { KTDate.time12($0) } ?? "–")
                     .font(.system(size: big ? 21 : 17, weight: .medium))
                     .foregroundStyle(MS.text)
                     .monospacedDigit()

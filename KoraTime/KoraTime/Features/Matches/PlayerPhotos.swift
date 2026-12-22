@@ -1,0 +1,211 @@
+import Foundation
+
+/// صورة اللاعب وعلم بلده ومركزه بالكلمات، لبطاقات التشكيلة.
+struct PlayerInfo: Sendable {
+    let photo: URL?
+    let flag: String?
+    let position: String?
+}
+
+/// يجمع صورة كل لاعب: صورة ESPN برقمه إن وُجدت، وإلا صورته من TheSportsDB
+/// باسمه، ومن الثاني أيضاً جنسيته ومركزه. النتيجة تبقى في الذاكرة طوال تشغيل
+/// التطبيق، فلا يُسأل عن اللاعب نفسه مرتين. نسخة مطابقة لـ PlayerPhotos.kt.
+actor PlayerPhotos {
+
+    static let shared = PlayerPhotos()
+
+    private var cache: [String: PlayerInfo] = [:]
+    private var running: [String: Task<PlayerInfo, Never>] = [:]
+    // طلبات قليلة في وقت واحد: المصدر المجاني يرفض الكثرة
+    private var permits = 4
+    private var waiters: [CheckedContinuation<Void, Never>] = []
+
+    func info(for player: LineupPlayer) async -> PlayerInfo {
+        if let hit = cache[player.id] { return hit }
+        if let task = running[player.id] { return await task.value }
+        let task = Task { await self.resolve(player) }
+        running[player.id] = task
+        let result = await task.value
+        running[player.id] = nil
+        return result
+    }
+
+    private func acquire() async {
+        if permits > 0 {
+            permits -= 1
+            return
+        }
+        await withCheckedContinuation { waiters.append($0) }
+    }
+
+    private func release() {
+        if waiters.isEmpty {
+            permits += 1
+        } else {
+            waiters.removeFirst().resume()
+        }
+    }
+
+    private func resolve(_ player: LineupPlayer) async -> PlayerInfo {
+        await acquire()
+        let numeric = !player.id.isEmpty && player.id.allSatisfy(\.isNumber)
+        let espn = numeric ? URL(string: "https://a.espncdn.com/i/headshots/soccer/players/full/\(player.id).png") : nil
+        async let hasEspn = Self.exists(espn)
+        async let found = Self.sportsDB(name: player.name)
+        let (espnOK, db) = await (hasEspn, found)
+        release()
+
+        let info = PlayerInfo(
+            photo: espnOK ? espn : db?.photo,
+            flag: db?.nationality.flatMap(Self.flag),
+            position: db?.position.flatMap(Self.positionLabel) ?? Self.positionFromESPN(player.position)
+        )
+        // خطأ شبكة عابر لا يُحفظ، ليُعاد السؤال في المرة القادمة
+        if info.photo != nil || db != nil { cache[player.id] = info }
+        return info
+    }
+
+    // MARK: - الشبكة
+
+    private struct DBPlayer: Sendable {
+        let photo: URL?
+        let nationality: String?
+        let position: String?
+    }
+
+    private static func exists(_ url: URL?) async -> Bool {
+        guard let url else { return false }
+        var request = URLRequest(url: url, timeoutInterval: 8)
+        request.httpMethod = "HEAD"
+        guard let result = try? await URLSession.shared.data(for: request),
+              let http = result.1 as? HTTPURLResponse else { return false }
+        return http.statusCode == 200 && (http.mimeType ?? "").hasPrefix("image")
+    }
+
+    private static func sportsDB(name: String) async -> DBPlayer? {
+        var components = URLComponents(string: "https://www.thesportsdb.com/api/v1/json/123/searchplayers.php")
+        components?.queryItems = [URLQueryItem(name: "p", value: name)]
+        guard let url = components?.url,
+              let result = try? await URLSession.shared.data(for: URLRequest(url: url, timeoutInterval: 10)),
+              (result.1 as? HTTPURLResponse)?.statusCode == 200,
+              let root = try? JSONSerialization.jsonObject(with: result.0) as? [String: Any],
+              let list = root["player"] as? [[String: Any]] else { return nil }
+
+        func text(_ item: [String: Any], _ key: String) -> String? {
+            guard let value = (item[key] as? String)?.trimmingCharacters(in: .whitespaces), !value.isEmpty else { return nil }
+            return value
+        }
+        let players = list.filter { text($0, "strSport")?.lowercased() == "soccer" }
+        // الاسم المطابق تماماً أولاً، وإلا أول لاعب كرة قدم بالاسم
+        guard let found = players.first(where: { text($0, "strPlayer")?.lowercased() == name.lowercased() })
+                ?? players.first else { return nil }
+        let photo = text(found, "strCutout") ?? text(found, "strRender") ?? text(found, "strThumb")
+        return DBPlayer(photo: photo.flatMap(URL.init(string:)),
+                        nationality: text(found, "strNationality"),
+                        position: text(found, "strPosition"))
+    }
+
+    // MARK: - العلم
+
+    private static let aliases: [String: String] = [
+        "ivory coast": "CI", "cote d'ivoire": "CI", "côte d'ivoire": "CI",
+        "south korea": "KR", "korea republic": "KR", "korea": "KR", "north korea": "KP",
+        "czech republic": "CZ", "czechia": "CZ", "dr congo": "CD", "congo dr": "CD",
+        "democratic republic of the congo": "CD", "congo": "CG", "republic of ireland": "IE",
+        "ireland": "IE", "bosnia-herzegovina": "BA", "bosnia and herzegovina": "BA",
+        "usa": "US", "united states": "US", "cape verde": "CV", "cabo verde": "CV",
+        "turkey": "TR", "türkiye": "TR", "russia": "RU", "iran": "IR", "syria": "SY",
+        "palestine": "PS", "kosovo": "XK", "macedonia": "MK", "north macedonia": "MK",
+        "gambia": "GM", "the gambia": "GM", "guinea-bissau": "GW", "curacao": "CW",
+        "curaçao": "CW", "vietnam": "VN", "uae": "AE", "united arab emirates": "AE",
+    ]
+
+    private static let regions: [String: String] = {
+        let english = Locale(identifier: "en_US")
+        var table: [String: String] = [:]
+        for region in Locale.Region.isoRegions {
+            let code = region.identifier
+            guard code.count == 2, code.allSatisfy(\.isLetter),
+                  let name = english.localizedString(forRegionCode: code) else { continue }
+            table[name.lowercased()] = code
+        }
+        return table
+    }()
+
+    /// «Senegal» ← 🇸🇳، وإنجلترا واسكتلندا وويلز بأعلامها الخاصة.
+    private static func flag(_ nationality: String) -> String? {
+        let key = nationality.trimmingCharacters(in: .whitespaces).lowercased()
+        switch key {
+        case "england": return "\u{1F3F4}\u{E0067}\u{E0062}\u{E0065}\u{E006E}\u{E0067}\u{E007F}"
+        case "scotland": return "\u{1F3F4}\u{E0067}\u{E0062}\u{E0073}\u{E0063}\u{E0074}\u{E007F}"
+        case "wales": return "\u{1F3F4}\u{E0067}\u{E0062}\u{E0077}\u{E006C}\u{E0073}\u{E007F}"
+        case "northern ireland": return regionFlag("GB")
+        default: break
+        }
+        guard let code = aliases[key] ?? regions[key] else { return nil }
+        return regionFlag(code)
+    }
+
+    private static func regionFlag(_ code: String) -> String {
+        String(String.UnicodeScalarView(code.uppercased().unicodeScalars.compactMap {
+            UnicodeScalar(0x1F1E6 + $0.value - 65)
+        }))
+    }
+
+    // MARK: - المركز
+
+    private static let arabicPositions: [String: String] = [
+        "goalkeeper": "حارس مرمى",
+        "centre-back": "قلب الدفاع",
+        "center-back": "قلب الدفاع",
+        "defender": "مدافع",
+        "left-back": "مدافع أيسر",
+        "right-back": "مدافع أيمن",
+        "left wing-back": "ظهير جناح أيسر",
+        "right wing-back": "ظهير جناح أيمن",
+        "defensive midfield": "وسط دفاعي",
+        "central midfield": "لاعب الوسط المحور",
+        "midfielder": "لاعب وسط",
+        "attacking midfield": "وسط هجومي",
+        "left midfield": "لاعب الوسط الجناح",
+        "right midfield": "لاعب الوسط الجناح",
+        "left winger": "جناح أيسر",
+        "right winger": "جناح أيمن",
+        "winger": "جناح",
+        "second striker": "مهاجم ثانٍ",
+        "centre-forward": "المهاجم الصريح",
+        "center-forward": "المهاجم الصريح",
+        "forward": "مهاجم",
+        "striker": "المهاجم الصريح",
+    ]
+
+    private static func positionLabel(_ raw: String) -> String? {
+        let key = raw.trimmingCharacters(in: .whitespaces).lowercased()
+        if key.isEmpty || key == "manager" { return nil }
+        return L.current == .ar ? (arabicPositions[key] ?? raw) : raw
+    }
+
+    /// رموز ESPN للأساسيين: G و CD-L و LB و DM و F…
+    private static func positionFromESPN(_ code: String) -> String? {
+        let base = (code.split(separator: "-").first.map(String.init) ?? code).uppercased()
+        let english: String
+        switch base {
+        case "G", "GK": english = "Goalkeeper"
+        case "CD", "CB", "SW": english = "Centre-Back"
+        case "LB": english = "Left-Back"
+        case "RB": english = "Right-Back"
+        case "LWB": english = "Left Wing-Back"
+        case "RWB": english = "Right Wing-Back"
+        case "DM": english = "Defensive Midfield"
+        case "CM": english = "Central Midfield"
+        case "AM": english = "Attacking Midfield"
+        case "LM": english = "Left Midfield"
+        case "RM": english = "Right Midfield"
+        case "LW": english = "Left Winger"
+        case "RW": english = "Right Winger"
+        case "F", "CF", "ST": english = "Centre-Forward"
+        default: return nil
+        }
+        return positionLabel(english)
+    }
+}

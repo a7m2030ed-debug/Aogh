@@ -197,7 +197,7 @@ private struct MatchInfoCard: View {
         var rows: [InfoLine] = []
         if let kickoff = match.kickoff ?? detail.kickoff {
             rows.append(InfoLine(id: "kickoff", icon: "calendar", value: KTDate.fullDay.string(from: kickoff),
-                                 sub: KTDate.time(kickoff)))
+                                 sub: KTDate.time12(kickoff)))
         }
         let competition = match.competition.isEmpty
             ? ArabicNames.league(detail.competition ?? "", enabled: arabic)
@@ -297,7 +297,6 @@ private struct PerformanceCard: View {
                         .padding(.horizontal, 4)
                         .padding(.vertical, 1)
                         .background(RoundedRectangle(cornerRadius: 4).fill(resultColor(game.result)))
-                        .environment(\.layoutDirection, .leftToRight)
                 }
                 .frame(maxWidth: .infinity)
             }
@@ -568,20 +567,24 @@ private struct TeamToggle: View {
     }
 }
 
-/// نصف ملعب: المرمى أسفل والحارس عنده، والمهاجمون قرب خط المنتصف أعلى.
+/// عرض الملعب عند ارتفاع نسبي: ٨٠٪ في الأعلى و١٠٠٪ في الأسفل.
+private func pitchScale(_ fraction: CGFloat) -> CGFloat { 0.80 + 0.20 * min(max(fraction, 0), 1) }
+
+/// نصف ملعب بمنظور كما في 365: أعرض في الأسفل عند المرمى وأضيق نحو خط المنتصف،
+/// والحارس أسفل والمهاجمون أعلى.
 private struct TeamPitch: View {
     let lineup: TeamLineup
     let color: TeamColor
 
-    private let chipWidth: CGFloat = 80
+    private let chipWidth: CGFloat = 84
 
     var body: some View {
         GeometryReader { geo in
             let width = geo.size.width
             let height = geo.size.height
             let rows = FormationLayout.rows(lineup)
-            let keeperY = height * 0.86
-            let frontY = height * 0.10
+            let keeperY = height * 0.87
+            let frontY = height * 0.11
             ZStack(alignment: .topLeading) {
                 HalfPitchMarkings()
                 ForEach(Array(rows.enumerated()), id: \.offset) { index, row in
@@ -591,24 +594,24 @@ private struct TeamPitch: View {
                     ForEach(Array(row.enumerated()), id: \.offset) { slot, player in
                         // كل خط مرتّب من يمين الفريق ليساره، والفريق يهاجم للأعلى
                         let fraction = CGFloat(row.count - slot) / CGFloat(row.count + 1)
+                        let x = width / 2 + (width * fraction - width / 2) * pitchScale(y / height)
                         PlayerChip(player: player, color: color)
                             .frame(width: chipWidth)
                             // مركز الدائرة على الخط، والاسم تحتها
-                            .position(x: width * fraction, y: y + 8)
+                            .position(x: x, y: y + 10)
                     }
                 }
                 if let formation = lineup.formation {
                     Text(formation)
                         .font(.system(size: 13, weight: .bold))
                         .foregroundStyle(.white)
-                        .padding(10)
+                        .padding(.horizontal, 14)
+                        .padding(.vertical, 10)
                         .frame(width: width, height: height, alignment: .bottomTrailing)
                 }
             }
         }
-        .aspectRatio(0.8, contentMode: .fit)
-        .background(MS.pitch)
-        .clipShape(RoundedRectangle(cornerRadius: 12, style: .continuous))
+        .aspectRatio(0.78, contentMode: .fit)
         // إحداثيات مطلقة: الملعب لا ينعكس مع اتجاه العربية
         .environment(\.layoutDirection, .leftToRight)
     }
@@ -619,89 +622,149 @@ private struct HalfPitchMarkings: View {
         Canvas { context, size in
             let w = size.width
             let h = size.height
-            // أشرطة عشبية أفقية
+            func at(_ x: CGFloat, _ y: CGFloat) -> CGPoint {
+                CGPoint(x: w / 2 + (x - w / 2) * pitchScale(y / h), y: y)
+            }
+            func quad(_ left: CGFloat, _ top: CGFloat, _ right: CGFloat, _ bottom: CGFloat) -> Path {
+                var path = Path()
+                path.move(to: at(left, top))
+                path.addLine(to: at(right, top))
+                path.addLine(to: at(right, bottom))
+                path.addLine(to: at(left, bottom))
+                path.closeSubpath()
+                return path
+            }
+            // العشب بأشرطة أفقية
+            context.fill(quad(0, 0, w, h), with: .color(MS.pitch))
             let stripes = 8
             for index in 0..<stripes where index % 2 == 0 {
-                let rect = CGRect(x: 0, y: h * CGFloat(index) / CGFloat(stripes), width: w, height: h / CGFloat(stripes))
-                context.fill(Path(rect), with: .color(MS.pitchStripe))
+                context.fill(quad(0, h * CGFloat(index) / CGFloat(stripes), w, h * CGFloat(index + 1) / CGFloat(stripes)),
+                             with: .color(MS.pitchStripe))
             }
-            let line = GraphicsContext.Shading.color(.white.opacity(0.35))
+            let line = GraphicsContext.Shading.color(.white.opacity(0.38))
             let stroke = StrokeStyle(lineWidth: 1.5)
-            let inset: CGFloat = 10
-            // الإطار وخط المنتصف في الأعلى ونصف دائرة الوسط
-            context.stroke(Path(CGRect(x: inset, y: inset, width: w - 2 * inset, height: h - 2 * inset)), with: line, style: stroke)
-            let circle = w * 0.16
-            var middle = Path()
-            middle.addArc(center: CGPoint(x: w / 2, y: inset), radius: circle,
-                          startAngle: .degrees(0), endAngle: .degrees(180), clockwise: false)
-            context.stroke(middle, with: line, style: stroke)
+            let inset: CGFloat = 12
+            // الإطار وخط المنتصف في الأعلى
+            context.stroke(quad(inset, inset, w - inset, h - inset), with: line, style: stroke)
+            func arc(_ cx: CGFloat, _ cy: CGFloat, _ radius: CGFloat, from: Double, to: Double) {
+                var path = Path()
+                let steps = 32
+                for step in 0...steps {
+                    let angle = (from + (to - from) * Double(step) / Double(steps)) * .pi / 180
+                    let point = at(cx + radius * CGFloat(cos(angle)), cy + radius * CGFloat(sin(angle)))
+                    if step == 0 { path.move(to: point) } else { path.addLine(to: point) }
+                }
+                context.stroke(path, with: line, style: stroke)
+            }
+            // نصف دائرة الوسط تحت خط المنتصف
+            arc(w / 2, inset, w * 0.15, from: 0, to: 180)
             // منطقة الجزاء ومنطقة المرمى وعلامة الجزاء في الأسفل
-            let boxW = w * 0.62
-            let boxH = h * 0.2
-            let goalW = w * 0.3
-            let goalH = h * 0.075
             let bottom = h - inset
-            context.stroke(Path(CGRect(x: (w - boxW) / 2, y: bottom - boxH, width: boxW, height: boxH)), with: line, style: stroke)
-            context.stroke(Path(CGRect(x: (w - goalW) / 2, y: bottom - goalH, width: goalW, height: goalH)), with: line, style: stroke)
+            let boxH = h * 0.19
+            let goalH = h * 0.07
+            context.stroke(quad(w * 0.19, bottom - boxH, w * 0.81, bottom), with: line, style: stroke)
+            context.stroke(quad(w * 0.35, bottom - goalH, w * 0.65, bottom), with: line, style: stroke)
             let spot = bottom - boxH * 0.68
-            context.fill(Path(ellipseIn: CGRect(x: w / 2 - 2.5, y: spot - 2.5, width: 5, height: 5)), with: line)
-            var arc = Path()
-            arc.addArc(center: CGPoint(x: w / 2, y: spot), radius: w * 0.12,
-                       startAngle: .degrees(200), endAngle: .degrees(340), clockwise: false)
-            context.stroke(arc, with: line, style: stroke)
+            let center = at(w / 2, spot)
+            context.fill(Path(ellipseIn: CGRect(x: center.x - 2.5, y: center.y - 2.5, width: 5, height: 5)), with: line)
+            // قوس منطقة الجزاء خارج المنطقة فقط
+            let radius = w * 0.12
+            let outside = asin(Double(min(max((spot - (bottom - boxH)) / radius, -1), 1))) * 180 / .pi
+            arc(w / 2, spot, radius, from: 180 + outside, to: 360 - outside)
         }
     }
 }
 
-/// لاعب على الملعب: دائرة بلون فريقه ورقمه، واسمه تحتها.
+/// لاعب كما في 365: صورته في دائرة بيضاء، ورقمه في الزاوية العليا اليسرى وعلم
+/// بلده في اليمنى، واسمه تحتها. بلا صورة تبقى دائرة بلون فريقه ورقمه.
 private struct PlayerChip: View {
     let player: LineupPlayer
     let color: TeamColor
-    var size: CGFloat = 34
+    var size: CGFloat = 42
     var nameColor: Color = .white
+    var showPosition = false
+
+    @State private var info: PlayerInfo?
 
     var body: some View {
         VStack(spacing: 1) {
-            ZStack {
-                Circle()
-                    .fill(color.color)
-                    .overlay(Circle().stroke(Color.white, lineWidth: 2))
-                    .frame(width: size, height: size)
-                Text(player.number ?? "")
-                    .font(.system(size: 13, weight: .bold))
-                    .foregroundStyle(color.isLight ? Color(red: 0.043, green: 0.059, blue: 0.094) : Color.white)
-            }
-            .frame(width: size + 8, height: size + 8)
-            .overlay(alignment: .topTrailing) {
-                let goals = player.goals + player.ownGoals
-                if goals > 0 {
-                    Text(goals > 1 ? "⚽\(goals)" : "⚽").font(.system(size: 10))
+            circle
+                .frame(width: size + 14, height: size + 14)
+                .overlay(alignment: .topLeading) {
+                    if info?.photo != nil, let number = player.number, !number.isEmpty {
+                        Text(number)
+                            .font(.system(size: 9, weight: .bold))
+                            .foregroundStyle(Color(white: 0.07))
+                            .frame(width: 17, height: 17)
+                            .background(Circle().fill(Color.white))
+                            .overlay(Circle().stroke(Color(white: 0.8), lineWidth: 1))
+                    }
                 }
-            }
-            .overlay(alignment: .topLeading) {
-                if player.red > 0 || player.yellow > 0 {
-                    CardMark(red: player.red > 0).padding(.leading, 2).padding(.top, 1)
+                .overlay(alignment: .topTrailing) {
+                    if let flag = info?.flag {
+                        Text(flag).font(.system(size: 13))
+                    }
                 }
-            }
-            .overlay(alignment: .bottomTrailing) {
-                if player.subbedOut {
-                    Text("↓")
-                        .font(.system(size: 12, weight: .heavy))
-                        .foregroundStyle(MS.live)
+                .overlay(alignment: .bottomLeading) {
+                    let goals = player.goals + player.ownGoals
+                    if goals > 0 {
+                        Text(goals > 1 ? "⚽\(goals)" : "⚽").font(.system(size: 10))
+                    }
                 }
-            }
+                .overlay(alignment: .bottomTrailing) {
+                    HStack(spacing: 2) {
+                        if player.subbedOut {
+                            Text("↓")
+                                .font(.system(size: 12, weight: .heavy))
+                                .foregroundStyle(MS.live)
+                        }
+                        if player.red > 0 || player.yellow > 0 {
+                            CardMark(red: player.red > 0)
+                        }
+                    }
+                    .padding(.trailing, 3)
+                    .padding(.bottom, 2)
+                }
 
             Text(player.shortName)
                 .font(.system(size: 11, weight: .semibold))
                 .foregroundStyle(nameColor)
                 .lineLimit(1)
                 .truncationMode(.tail)
-                .shadow(color: .black.opacity(0.7), radius: 2, y: 1)
+                .shadow(color: .black.opacity(nameColor == .white ? 0.7 : 0), radius: 2, y: 1)
+            if showPosition, let position = info?.position {
+                Text(position)
+                    .font(.system(size: 11))
+                    .foregroundStyle(MS.textSecondary)
+                    .lineLimit(1)
+            }
         }
+        .task(id: player.id) {
+            info = await PlayerPhotos.shared.info(for: player)
+        }
+    }
+
+    @ViewBuilder
+    private var circle: some View {
+        ZStack {
+            if let photo = info?.photo {
+                Circle().fill(Color(red: 0.902, green: 0.910, blue: 0.925))
+                RemoteImage(url: photo, contentMode: .fill) { Color.clear }
+                    .frame(width: size, height: size, alignment: .top)
+                    .clipShape(Circle())
+            } else {
+                Circle().fill(color.color)
+                Text(player.number ?? "")
+                    .font(.system(size: 14, weight: .bold))
+                    .foregroundStyle(color.isLight ? Color(red: 0.043, green: 0.059, blue: 0.094) : Color.white)
+            }
+        }
+        .frame(width: size, height: size)
+        .overlay(Circle().stroke(Color.white, lineWidth: 2))
     }
 }
 
-/// «مقاعد البدلاء» شبكة من ثلاثة أعمدة.
+/// «مقاعد البدلاء» شبكة من ثلاثة أعمدة بفواصل، وتحت كل اسم مركزه.
 private struct BenchCard: View {
     let lineup: TeamLineup
     let color: TeamColor
@@ -709,19 +772,33 @@ private struct BenchCard: View {
 
     var body: some View {
         Card365(title: L.s("match_subs")) {
-            LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 4), count: 3), spacing: 12) {
-                ForEach(lineup.subs, id: \.id) { player in
-                    VStack(spacing: 4) {
-                        PlayerChip(player: player, color: color, size: 38, nameColor: MS.text)
-                            .environment(\.layoutDirection, .leftToRight)
-                        if player.subbedIn {
-                            Text("↑ " + L.s("match_sub_in_at", minutes[player.name] ?? ""))
-                                .font(.system(size: 11, weight: .bold))
-                                .foregroundStyle(MS.win)
-                                .lineLimit(1)
+            VStack(spacing: 12) {
+                ForEach(Array(stride(from: 0, to: lineup.subs.count, by: 3)), id: \.self) { start in
+                    let row = Array(lineup.subs[start..<min(start + 3, lineup.subs.count)])
+                    HStack(spacing: 0) {
+                        ForEach(0..<3, id: \.self) { index in
+                            if index > 0 {
+                                Rectangle().fill(index < row.count ? MS.hairline : Color.clear).frame(width: 1, height: 56)
+                            }
+                            if index < row.count {
+                                let player = row[index]
+                                VStack(spacing: 2) {
+                                    PlayerChip(player: player, color: color, size: 46, nameColor: MS.text, showPosition: true)
+                                        .environment(\.layoutDirection, .leftToRight)
+                                    if player.subbedIn {
+                                        Text("↑ " + L.s("match_sub_in_at", minutes[player.name] ?? ""))
+                                            .font(.system(size: 11, weight: .bold))
+                                            .foregroundStyle(MS.win)
+                                            .lineLimit(1)
+                                    }
+                                }
+                                .padding(.horizontal, 4)
+                                .frame(maxWidth: .infinity)
+                            } else {
+                                Color.clear.frame(maxWidth: .infinity, maxHeight: 1)
+                            }
                         }
                     }
-                    .padding(.horizontal, 4)
                 }
             }
             .padding(.vertical, 14)

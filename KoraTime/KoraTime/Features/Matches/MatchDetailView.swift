@@ -49,23 +49,41 @@ struct MatchDetailView: View {
     /// الوسط العدّ التنازلي أو النتيجة.
     private var header: some View {
         VStack(spacing: 0) {
+            // كما في 365: الرجوع يساراً والمشاركة يميناً، والبطولة وجولتها بينهما
             HStack(spacing: 0) {
                 Button { dismiss() } label: {
-                    Image(systemName: "chevron.backward")
-                        .font(.system(size: 18, weight: .semibold))
+                    Image(systemName: "chevron.left")
+                        .font(.system(size: 19, weight: .semibold))
                         .foregroundStyle(MS.text)
                         .frame(width: 48, height: 44)
                         .contentShape(Rectangle())
                 }
                 .buttonStyle(.plain)
                 .accessibilityLabel(L.s("back"))
-                Text(match.competitionTitle(arabic: settings.arabicNames))
-                    .font(.system(size: 14, weight: .bold))
-                    .foregroundStyle(MS.text)
-                    .lineLimit(1)
-                    .frame(maxWidth: .infinity)
-                Color.clear.frame(width: 48, height: 44)
+                VStack(spacing: 1) {
+                    Text(match.competitionTitle(arabic: settings.arabicNames))
+                        .font(.system(size: 14, weight: .bold))
+                        .foregroundStyle(MS.text)
+                        .lineLimit(1)
+                    if let round = match.round, !round.isEmpty {
+                        Text(L.s("round_no", round))
+                            .font(.system(size: 11))
+                            .foregroundStyle(MS.textSecondary)
+                            .lineLimit(1)
+                    }
+                }
+                .frame(maxWidth: .infinity)
+                .environment(\.layoutDirection, L.current == .ar ? .rightToLeft : .leftToRight)
+                ShareLink(item: shareText) {
+                    Image(systemName: "square.and.arrow.up")
+                        .font(.system(size: 18, weight: .semibold))
+                        .foregroundStyle(MS.text)
+                        .frame(width: 48, height: 44)
+                        .contentShape(Rectangle())
+                }
+                .accessibilityLabel(L.s("match_share"))
             }
+            .environment(\.layoutDirection, .leftToRight)
             .padding(.horizontal, 4)
 
             HStack(alignment: .center, spacing: 0) {
@@ -88,6 +106,23 @@ struct MatchDetailView: View {
         )
     }
 
+    /// نص المشاركة: الفريقان والنتيجة أو «×»، ثم البطولة والموعد.
+    private var shareText: String {
+        let home = match.homeTitle(arabic: settings.arabicNames)
+        let away = match.awayTitle(arabic: settings.arabicNames)
+        var text = home
+        if let homeScore, let awayScore, status != .scheduled {
+            text += " \(homeScore) - \(awayScore) "
+        } else {
+            text += " × "
+        }
+        text += away + "\n" + match.competitionTitle(arabic: settings.arabicNames)
+        if let kickoff = match.kickoff {
+            text += " · " + KTDate.fullDay.string(from: kickoff) + " " + KTDate.time12(kickoff)
+        }
+        return text
+    }
+
     @ViewBuilder
     private var center: some View {
         VStack(spacing: 2) {
@@ -107,12 +142,12 @@ struct MatchDetailView: View {
                                     .monospacedDigit()
                                     .lineLimit(1)
                                     .minimumScaleFactor(0.7)
-                                Text(KTDate.time(kickoff))
+                                Text(KTDate.time12(kickoff))
                                     .font(.system(size: 13))
                                     .foregroundStyle(MS.textSecondary)
                             }
                         } else {
-                            Text(KTDate.time(kickoff))
+                            Text(KTDate.time12(kickoff))
                                 .font(.system(size: 30, weight: .bold))
                                 .foregroundStyle(MS.text)
                                 .monospacedDigit()

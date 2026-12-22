@@ -39,6 +39,7 @@
 		14418EA9B0D8C8EB72587BB7 /* MatchesStore.swift in Sources */ = {isa = PBXBuildFile; fileRef = 2F0ECCDA6E17123AA3AA7979 /* MatchesStore.swift */; };
 		CC8120854B99AE0958F89856 /* MatchesStyle.swift in Sources */ = {isa = PBXBuildFile; fileRef = 111C3BF5B211FA82DA14872E /* MatchesStyle.swift */; };
 		C195401E644CFC0C9EB11105 /* MatchesView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 174F43D684A1F326EA49A21D /* MatchesView.swift */; };
+		F8CF2C2B8DD3DE85BFA35312 /* PlayerPhotos.swift in Sources */ = {isa = PBXBuildFile; fileRef = F6668591B1836BE346BFE817 /* PlayerPhotos.swift */; };
 		B2B64BE2C737511A120B092E /* NewsItem.swift in Sources */ = {isa = PBXBuildFile; fileRef = 704B3BD62CC74FF3F670807F /* NewsItem.swift */; };
 		F124EDA1737A327B7D6142D7 /* NewsStore.swift in Sources */ = {isa = PBXBuildFile; fileRef = FEAB757C335BB4095E0DCEB4 /* NewsStore.swift */; };
 		D9DFDEC0967D163E6A1C34FD /* NewsView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 6A6A241E3A630B3E24E5B8D5 /* NewsView.swift */; };
@@ -86,6 +87,7 @@
 		2F0ECCDA6E17123AA3AA7979 /* MatchesStore.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "MatchesStore.swift"; sourceTree = "<group>"; };
 		111C3BF5B211FA82DA14872E /* MatchesStyle.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "MatchesStyle.swift"; sourceTree = "<group>"; };
 		174F43D684A1F326EA49A21D /* MatchesView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "MatchesView.swift"; sourceTree = "<group>"; };
+		F6668591B1836BE346BFE817 /* PlayerPhotos.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "PlayerPhotos.swift"; sourceTree = "<group>"; };
 		704B3BD62CC74FF3F670807F /* NewsItem.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "NewsItem.swift"; sourceTree = "<group>"; };
 		FEAB757C335BB4095E0DCEB4 /* NewsStore.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "NewsStore.swift"; sourceTree = "<group>"; };
 		6A6A241E3A630B3E24E5B8D5 /* NewsView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "NewsView.swift"; sourceTree = "<group>"; };
@@ -195,6 +197,7 @@
 				2F0ECCDA6E17123AA3AA7979 /* MatchesStore.swift */,
 				111C3BF5B211FA82DA14872E /* MatchesStyle.swift */,
 				174F43D684A1F326EA49A21D /* MatchesView.swift */,
+				F6668591B1836BE346BFE817 /* PlayerPhotos.swift */,
 			);
 			path = Matches;
 			sourceTree = "<group>";
@@ -375,6 +378,7 @@
 				14418EA9B0D8C8EB72587BB7 /* MatchesStore.swift in Sources */,
 				CC8120854B99AE0958F89856 /* MatchesStyle.swift in Sources */,
 				C195401E644CFC0C9EB11105 /* MatchesView.swift in Sources */,
+				F8CF2C2B8DD3DE85BFA35312 /* PlayerPhotos.swift in Sources */,
 				B2B64BE2C737511A120B092E /* NewsItem.swift in Sources */,
 				F124EDA1737A327B7D6142D7 /* NewsStore.swift in Sources */,
 				D9DFDEC0967D163E6A1C34FD /* NewsView.swift in Sources */,
