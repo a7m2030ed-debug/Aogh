@@ -3,6 +3,7 @@ package com.koratime.matches
 import androidx.appcompat.app.AppCompatDelegate
 import com.koratime.core.ktJson
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.sync.Semaphore
 import kotlinx.coroutines.sync.withPermit
 import kotlinx.coroutines.withContext
@@ -20,14 +21,14 @@ data class PlayerInfo(val photo: String?, val flag: String?, val position: Strin
 
 /**
  * يجمع صورة كل لاعب: صورة ESPN برقمه إن وُجدت، وإلا صورته من TheSportsDB
- * باسمه، ومن الثاني أيضاً جنسيته ومركزه. النتيجة تبقى في الذاكرة طوال
+ * باسمه، وإلا صورة صفحته في ويكيبيديا، ومن TheSportsDB أيضاً جنسيته ومركزه. النتيجة تبقى في الذاكرة طوال
  * تشغيل التطبيق، فلا يُسأل عن اللاعب نفسه مرتين.
  */
 object PlayerPhotos {
 
     private val cache = ConcurrentHashMap<String, PlayerInfo>()
     // طلبات قليلة في وقت واحد: المصدر المجاني يرفض الكثرة
-    private val gate = Semaphore(4)
+    private val gate = Semaphore(3)
 
     fun cached(player: LineupPlayer): PlayerInfo? = cache[player.id]
 
@@ -38,8 +39,10 @@ object PlayerPhotos {
                 val espn = "https://a.espncdn.com/i/headshots/soccer/players/full/${player.id}.png"
                 val hasEspn = player.id.isNotEmpty() && player.id.all { it.isDigit() } && exists(espn)
                 val db = runCatching { sportsDb(player.name) }.getOrNull()
+                // ثالثاً صورة صفحته في ويكيبيديا، وفيها كثير من لاعبي الدوريات العربية
+                val photo = if (hasEspn) espn else db?.photo ?: runCatching { wikipedia(player.name) }.getOrNull()
                 val info = PlayerInfo(
-                    photo = if (hasEspn) espn else db?.photo,
+                    photo = photo,
                     flag = db?.nationality?.let(::flagOf),
                     position = db?.position?.let(::positionLabel)
                         ?: positionFromEspn(player.position)
@@ -68,24 +71,21 @@ object PlayerPhotos {
         false
     }
 
-    private fun sportsDb(name: String): DbPlayer? {
+    private suspend fun sportsDb(name: String): DbPlayer? {
+        val want = tokens(name)
+        if (want.isEmpty()) return null
         val query = URLEncoder.encode(name, "UTF-8").replace("+", "%20")
-        val connection = URL("https://www.thesportsdb.com/api/v1/json/123/searchplayers.php?p=$query")
-            .openConnection() as HttpURLConnection
-        val body = try {
-            connection.connectTimeout = 10_000
-            connection.readTimeout = 10_000
-            if (connection.responseCode != 200) return null
-            connection.inputStream.bufferedReader().use { it.readText() }
-        } finally {
-            connection.disconnect()
-        }
+        val body = fetch("https://www.thesportsdb.com/api/v1/json/123/searchplayers.php?p=$query") ?: return null
         val list = (ktJson.parseToJsonElement(body) as? JsonObject)?.get("player") as? JsonArray ?: return null
         val players = list.mapNotNull { it as? JsonObject }
             .filter { it.str("strSport").equals("Soccer", ignoreCase = true) }
-        // الاسم المطابق تماماً أولاً، وإلا أول لاعب كرة قدم بالاسم
-        val found = players.firstOrNull { it.str("strPlayer").equals(name, ignoreCase = true) }
-            ?: players.firstOrNull()
+        // الاسم نفسه أولاً، وإلا اسم فيه كل أجزاء اسمه. لا نأخذ أول نتيجة كيفما
+        // كانت: «Ben White» كان يأتي بصورة «Benjamin Whiteman»
+        val found = players.firstOrNull { tokens(it.str("strPlayer").orEmpty()) == want }
+            ?: players.firstOrNull {
+                val have = tokens(it.str("strPlayer").orEmpty())
+                have.containsAll(want) || (have.size >= 2 && want.containsAll(have))
+            }
             ?: return null
         return DbPlayer(
             photo = found.str("strCutout") ?: found.str("strRender") ?: found.str("strThumb"),
@@ -93,6 +93,58 @@ object PlayerPhotos {
             position = found.str("strPosition")
         )
     }
+
+    /** صورة أول صفحة لاعب كرة بالاسم، بشرط أن يكون اسمه كله في عنوانها. */
+    private suspend fun wikipedia(name: String): String? {
+        val want = tokens(name)
+        if (want.isEmpty()) return null
+        val query = URLEncoder.encode("$name footballer", "UTF-8")
+        val body = fetch(
+            "https://en.wikipedia.org/w/api.php?action=query&format=json&generator=search" +
+                "&gsrsearch=$query&gsrlimit=1&gsrnamespace=0&prop=pageimages&piprop=thumbnail&pithumbsize=256"
+        ) ?: return null
+        val pages = ((ktJson.parseToJsonElement(body) as? JsonObject)?.get("query") as? JsonObject)
+            ?.get("pages") as? JsonObject ?: return null
+        val page = pages.values.firstOrNull() as? JsonObject ?: return null
+        if (!tokens(page.str("title").orEmpty()).containsAll(want)) return null
+        return (page["thumbnail"] as? JsonObject)?.str("source")
+    }
+
+    /**
+     * نص الصفحة، أو null. إذا ردّ المصدر «طلبات كثيرة» (429) ننتظر ما يطلبه
+     * ونعيد حتى ثلاث مرات: التشكيلة تطلب أربعين لاعباً دفعة واحدة.
+     */
+    private suspend fun fetch(url: String): String? {
+        for (attempt in 1..3) {
+            val connection = URL(url).openConnection() as HttpURLConnection
+            var code = 0
+            var retryAfter: Long? = null
+            val body = try {
+                connection.connectTimeout = 10_000
+                connection.readTimeout = 10_000
+                connection.setRequestProperty("User-Agent", "KoraTime/1.0 (football app)")
+                code = connection.responseCode
+                retryAfter = connection.getHeaderField("Retry-After")?.trim()?.toLongOrNull()
+                if (code == 200) connection.inputStream.bufferedReader().use { it.readText() } else null
+            } catch (_: Exception) {
+                null
+            } finally {
+                connection.disconnect()
+            }
+            if (code != 429) return body
+            delay((retryAfter ?: (3L * attempt)).coerceIn(1, 10) * 1_000)
+        }
+        return null
+    }
+
+    /** أجزاء الاسم للمقارنة: بلا تشكيل ولا حالة أحرف ولا شَرطات، «Al-Dawsari» = «al dawsari». */
+    private fun tokens(text: String): Set<String> =
+        java.text.Normalizer.normalize(text, java.text.Normalizer.Form.NFD)
+            .replace(Regex("\\p{M}+"), "")
+            .lowercase()
+            .split(Regex("[^a-z0-9]+"))
+            .filter { it.isNotEmpty() }
+            .toSet()
 
     private fun JsonObject.str(key: String): String? =
         (this[key] as? JsonPrimitive)?.takeIf { it.isString }?.content?.trim()?.takeIf { it.isNotEmpty() }

@@ -37,6 +37,28 @@ PY
   fi
 }
 
+# مثل tap_text لكن على آخر عنصر بالنص: اسم الفريق في زرّ التبديل لا في الرأس
+tap_last_text() {
+  adb shell uiautomator dump /sdcard/ui.xml >/dev/null 2>&1
+  adb pull /sdcard/ui.xml "$OUT/ui.xml" >/dev/null 2>&1
+  local XY
+  XY=$(python3 - "$OUT/ui.xml" "$1" <<'PY'
+import re, sys
+xml = open(sys.argv[1], encoding="utf-8").read()
+names = sys.argv[2].split("|")
+found = None
+for node in re.findall(r"<node [^>]*>", xml):
+    if any(f'text="{n}"' in node for n in names):
+        a, b, c, d = map(int, re.search(r'bounds="\[(\d+),(\d+)\]\[(\d+),(\d+)\]"', node).groups())
+        found = f"{(a + c) // 2} {(b + d) // 2}"
+if found:
+    print(found)
+PY
+)
+  echo "ضغط آخر «$1» عند ${XY:-$2}"
+  adb shell input tap ${XY:-$2}
+}
+
 # يسحب شريط أقسام صفحة المباراة أفقياً حتى يظهر آخره (خمسة أقسام لا تتّسع)
 swipe_tabs() {
   adb shell uiautomator dump /sdcard/ui.xml >/dev/null 2>&1
@@ -148,8 +170,12 @@ open_match "$FINISHED_ID"
 shot 8-match-details
 adb shell input swipe 540 1900 540 700 300; sleep 2; shot 8-match-details-more
 adb shell input swipe 540 700 540 1900 300; sleep 1
-tap_text "التشكيلة|التشكيل المتوقع|Lineups|Predicted XI" "800 900"; sleep 2; shot 8-match-lineup
+# صور اللاعبين تُجلب بعد فتح التشكيلة: ننتظرها قبل اللقطة
+tap_text "التشكيلة|التشكيل المتوقع|Lineups|Predicted XI" "800 900"; sleep 15; shot 8-match-lineup
 adb shell input swipe 540 1900 540 700 300; sleep 2; shot 8-match-lineup-subs
+adb shell input swipe 540 700 540 1900 300; sleep 1
+tap_last_text "الهلال|Al Hilal" "285 810"; sleep 15; shot 8-match-lineup-hilal
+adb shell input swipe 540 1900 540 700 300; sleep 3; shot 8-match-lineup-hilal-subs
 adb shell input swipe 540 700 540 1900 300; sleep 1
 tap_text "الأحداث|Events" "600 900"; sleep 2; shot 8-match-events
 tap_text "الإحصائيات|Stats" "400 900"; sleep 2; shot 8-match-stats
@@ -157,13 +183,20 @@ swipe_tabs
 tap_text "وجهاً لوجه|Head to head" "150 900"; sleep 2; shot 8-match-form
 adb logcat -d -v time -s AndroidRuntime:E > "$OUT/logcat-match.txt" || true
 
+# صور لاعبي نادٍ كبير: مانشستر يونايتد وآرسنال ٢٠ ديسمبر
+open_match 401879204
+tap_text "التشكيلة|التشكيل المتوقع|Lineups|Predicted XI" "800 900"; sleep 20; shot 8b-big-lineup
+adb shell input swipe 540 1900 540 700 300; sleep 3; shot 8b-big-lineup-subs
+adb shell input swipe 540 700 540 1900 300; sleep 1
+tap_last_text "مانشستر يونايتد|مان يونايتد|Manchester United" "285 810"; sleep 20; shot 8b-big-lineup-away
+
 # أول مباراة لم تبدأ بعد في الأيام الثلاثة القادمة، من البطولات الكبرى إن وُجدت
 UPCOMING_ID=$(python3 "$(dirname "$0")/upcoming_match.py" || true)
 echo "مباراة قادمة للفحص: ${UPCOMING_ID:-لا يوجد}"
 if [ -n "$UPCOMING_ID" ]; then
   open_match "$UPCOMING_ID"
   sleep 6; shot 9-upcoming-details
-  tap_text "التشكيلة|التشكيل المتوقع|Lineups|Predicted XI" "800 900"; sleep 2; shot 9-upcoming-lineup
+  tap_text "التشكيلة|التشكيل المتوقع|Lineups|Predicted XI" "800 900"; sleep 15; shot 9-upcoming-lineup
   adb logcat -d -v time -s AndroidRuntime:E > "$OUT/logcat-upcoming.txt" || true
 fi
 adb shell am force-stop "$PKG"

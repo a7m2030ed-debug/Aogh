@@ -8,7 +8,7 @@ struct PlayerInfo: Sendable {
 }
 
 /// يجمع صورة كل لاعب: صورة ESPN برقمه إن وُجدت، وإلا صورته من TheSportsDB
-/// باسمه، ومن الثاني أيضاً جنسيته ومركزه. النتيجة تبقى في الذاكرة طوال تشغيل
+/// باسمه، وإلا صورة صفحته في ويكيبيديا، ومن TheSportsDB أيضاً جنسيته ومركزه. النتيجة تبقى في الذاكرة طوال تشغيل
 /// التطبيق، فلا يُسأل عن اللاعب نفسه مرتين. نسخة مطابقة لـ PlayerPhotos.kt.
 actor PlayerPhotos {
 
@@ -17,7 +17,7 @@ actor PlayerPhotos {
     private var cache: [String: PlayerInfo] = [:]
     private var running: [String: Task<PlayerInfo, Never>] = [:]
     // طلبات قليلة في وقت واحد: المصدر المجاني يرفض الكثرة
-    private var permits = 4
+    private var permits = 3
     private var waiters: [CheckedContinuation<Void, Never>] = []
 
     func info(for player: LineupPlayer) async -> PlayerInfo {
@@ -53,10 +53,13 @@ actor PlayerPhotos {
         async let hasEspn = Self.exists(espn)
         async let found = Self.sportsDB(name: player.name)
         let (espnOK, db) = await (hasEspn, found)
+        // ثالثاً صورة صفحته في ويكيبيديا، وفيها كثير من لاعبي الدوريات العربية
+        var photo = espnOK ? espn : db?.photo
+        if photo == nil { photo = await Self.wikipedia(name: player.name) }
         release()
 
         let info = PlayerInfo(
-            photo: espnOK ? espn : db?.photo,
+            photo: photo,
             flag: db?.nationality.flatMap(Self.flag),
             position: db?.position.flatMap(Self.positionLabel) ?? Self.positionFromESPN(player.position)
         )
@@ -83,12 +86,12 @@ actor PlayerPhotos {
     }
 
     private static func sportsDB(name: String) async -> DBPlayer? {
+        let want = tokens(name)
         var components = URLComponents(string: "https://www.thesportsdb.com/api/v1/json/123/searchplayers.php")
         components?.queryItems = [URLQueryItem(name: "p", value: name)]
-        guard let url = components?.url,
-              let result = try? await URLSession.shared.data(for: URLRequest(url: url, timeoutInterval: 10)),
-              (result.1 as? HTTPURLResponse)?.statusCode == 200,
-              let root = try? JSONSerialization.jsonObject(with: result.0) as? [String: Any],
+        guard !want.isEmpty, let url = components?.url,
+              let data = await fetch(url),
+              let root = try? JSONSerialization.jsonObject(with: data) as? [String: Any],
               let list = root["player"] as? [[String: Any]] else { return nil }
 
         func text(_ item: [String: Any], _ key: String) -> String? {
@@ -96,13 +99,70 @@ actor PlayerPhotos {
             return value
         }
         let players = list.filter { text($0, "strSport")?.lowercased() == "soccer" }
-        // الاسم المطابق تماماً أولاً، وإلا أول لاعب كرة قدم بالاسم
-        guard let found = players.first(where: { text($0, "strPlayer")?.lowercased() == name.lowercased() })
-                ?? players.first else { return nil }
+        // الاسم نفسه أولاً، وإلا اسم فيه كل أجزاء اسمه. لا نأخذ أول نتيجة كيفما
+        // كانت: «Ben White» كان يأتي بصورة «Benjamin Whiteman»
+        let exact = players.first(where: { tokens(text($0, "strPlayer") ?? "") == want })
+        let close = players.first(where: {
+            let have = tokens(text($0, "strPlayer") ?? "")
+            return have.isSuperset(of: want) || (have.count >= 2 && want.isSuperset(of: have))
+        })
+        guard let found = exact ?? close else { return nil }
         let photo = text(found, "strCutout") ?? text(found, "strRender") ?? text(found, "strThumb")
         return DBPlayer(photo: photo.flatMap(URL.init(string:)),
                         nationality: text(found, "strNationality"),
                         position: text(found, "strPosition"))
+    }
+
+    /// صورة أول صفحة لاعب كرة بالاسم، بشرط أن يكون اسمه كله في عنوانها.
+    private static func wikipedia(name: String) async -> URL? {
+        let want = tokens(name)
+        var components = URLComponents(string: "https://en.wikipedia.org/w/api.php")
+        components?.queryItems = [
+            URLQueryItem(name: "action", value: "query"),
+            URLQueryItem(name: "format", value: "json"),
+            URLQueryItem(name: "generator", value: "search"),
+            URLQueryItem(name: "gsrsearch", value: "\(name) footballer"),
+            URLQueryItem(name: "gsrlimit", value: "1"),
+            URLQueryItem(name: "gsrnamespace", value: "0"),
+            URLQueryItem(name: "prop", value: "pageimages"),
+            URLQueryItem(name: "piprop", value: "thumbnail"),
+            URLQueryItem(name: "pithumbsize", value: "256"),
+        ]
+        guard !want.isEmpty, let url = components?.url,
+              let data = await fetch(url),
+              let root = try? JSONSerialization.jsonObject(with: data) as? [String: Any],
+              let pages = (root["query"] as? [String: Any])?["pages"] as? [String: Any],
+              let page = pages.values.first as? [String: Any],
+              tokens(page["title"] as? String ?? "").isSuperset(of: want),
+              let source = (page["thumbnail"] as? [String: Any])?["source"] as? String else { return nil }
+        return URL(string: source)
+    }
+
+    /// نص الصفحة، أو nil. إذا ردّ المصدر «طلبات كثيرة» (429) ننتظر ما يطلبه
+    /// ونعيد حتى ثلاث مرات: التشكيلة تطلب أربعين لاعباً دفعة واحدة.
+    private static func fetch(_ url: URL) async -> Data? {
+        for attempt in 1...3 {
+            var request = URLRequest(url: url, timeoutInterval: 10)
+            request.setValue("KoraTime/1.0 (football app)", forHTTPHeaderField: "User-Agent")
+            guard let result = try? await URLSession.shared.data(for: request),
+                  let http = result.1 as? HTTPURLResponse else { return nil }
+            if http.statusCode == 200 { return result.0 }
+            guard http.statusCode == 429 else { return nil }
+            let asked = http.value(forHTTPHeaderField: "Retry-After")
+                .flatMap { Int($0.trimmingCharacters(in: .whitespaces)) }
+            let wait = min(max(asked ?? 3 * attempt, 1), 10)
+            try? await Task.sleep(nanoseconds: UInt64(wait) * 1_000_000_000)
+        }
+        return nil
+    }
+
+    /// أجزاء الاسم للمقارنة: بلا تشكيل ولا حالة أحرف ولا شَرطات، «Al-Dawsari» = «al dawsari».
+    private static func tokens(_ text: String) -> Set<String> {
+        let folded = text
+            .folding(options: [.diacriticInsensitive, .caseInsensitive], locale: Locale(identifier: "en_US"))
+            .lowercased()
+        let parts = folded.split(whereSeparator: { !($0.isASCII && ($0.isLetter || $0.isNumber)) })
+        return Set(parts.map(String.init))
     }
 
     // MARK: - العلم
