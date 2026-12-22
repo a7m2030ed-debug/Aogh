@@ -13,6 +13,7 @@ import com.koratime.core.FavoriteTeams
 import com.koratime.core.KTDate
 import com.koratime.core.Settings
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.async
 import kotlinx.coroutines.awaitAll
 import kotlinx.coroutines.coroutineScope
@@ -224,10 +225,14 @@ class NewsViewModel(private val settings: Settings) : ViewModel() {
         loaded = false
     }
 
+    /** طلب واحد في كل وقت: ضغط موضوعين متتاليين كان يعرض نتائج الأول فوق الثاني. */
+    private var reloadJob: Job? = null
+
     fun reload() {
         loaded = true
         isLoading = true
-        viewModelScope.launch {
+        reloadJob?.cancel()
+        reloadJob = viewModelScope.launch {
             val sources = if (isSearching) {
                 listOf(Settings.googleNews(searchQuery))
             } else {

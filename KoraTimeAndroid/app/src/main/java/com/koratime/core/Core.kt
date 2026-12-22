@@ -4,7 +4,9 @@ import android.content.Context
 import android.content.SharedPreferences
 import androidx.appcompat.app.AppCompatDelegate
 import com.koratime.R
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.withContext
 import kotlinx.serialization.json.Json
 import java.io.BufferedReader
@@ -19,7 +21,7 @@ import java.util.concurrent.ConcurrentHashMap
 import java.util.concurrent.TimeUnit
 
 /** خطأ بصياغة عربية تُعرض للمستخدم مباشرة. */
-class KTError(message: String) : Exception(message)
+class KTError(message: String, val status: Int = 0) : Exception(message)
 
 val ktJson = Json {
     ignoreUnknownKeys = true
@@ -57,9 +59,13 @@ object Http {
                     cache.entries.sortedBy { it.value.first }.take(20).forEach { cache.remove(it.key) }
                 }
                 return@withContext body
+            } catch (error: CancellationException) {
+                throw error
             } catch (error: Exception) {
                 lastError = error
-                if (attempt < 2) Thread.sleep(600L * (attempt + 1))
+                // ٤٠٤ أو رفض لن يتغيّر بإعادة المحاولة؛ كان يضيف ثانيتين لكل خلاصة غائبة
+                if (error is KTError && error.status in 400..499 && error.status != 429) throw error
+                if (attempt < 2) delay(600L * (attempt + 1))
             }
         }
         throw lastError ?: KTError(AppText.get(R.string.http_no_connection))
@@ -83,7 +89,8 @@ object Http {
                         429 -> AppText.get(R.string.http_rate_limited)
                         in 500..599 -> AppText.get(R.string.http_server_down, code)
                         else -> AppText.get(R.string.http_failed, code)
-                    }
+                    },
+                    status = code
                 )
             }
             return connection.inputStream.bufferedReader().use(BufferedReader::readText)

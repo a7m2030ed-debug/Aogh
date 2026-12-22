@@ -12,10 +12,51 @@ ACT="$PKG/com.koratime.MainActivity"
 adb install -r KoraTime.apk
 START=$(date +%s)
 
+# يضغط على أول عنصر يحمل النص المطلوب، من شجرة الواجهة لا من إحداثيات مخمَّنة
+tap_text() {
+  adb shell uiautomator dump /sdcard/ui.xml >/dev/null 2>&1
+  adb pull /sdcard/ui.xml "$OUT/ui.xml" >/dev/null 2>&1
+  local XY
+  XY=$(python3 - "$OUT/ui.xml" "$1" <<'PY'
+import re, sys
+xml = open(sys.argv[1], encoding="utf-8").read()
+names = sys.argv[2].split("|")
+for node in re.findall(r"<node [^>]*>", xml):
+    if any(f'text="{n}"' in node or f'content-desc="{n}"' in node for n in names):
+        a, b, c, d = map(int, re.search(r'bounds="\[(\d+),(\d+)\]\[(\d+),(\d+)\]"', node).groups())
+        print((a + c) // 2, (b + d) // 2)
+        break
+PY
+)
+  if [ -n "$XY" ]; then
+    echo "ضغط «$1» عند $XY"
+    adb shell input tap $XY
+  else
+    echo "لم يُعثر على «$1» في الواجهة — ضغط بالإحداثيات $2"
+    adb shell input tap $2
+  fi
+}
+
 shot() {
   adb exec-out screencap -p > "$OUT/$1.png"
   echo "لقطة $1 بعد $(( $(date +%s) - START )) ثانية"
 }
+
+# ٠) كل تبويب يفتح وحده من بداية نظيفة: هل يظهر محتواه، وهل ينهار شيء؟
+for TAB in MATCHES CHANNELS NEWS SETTINGS; do
+  adb logcat -c
+  adb shell am start -W -n "$ACT" --es KTStartTab "$TAB" --ez KTSkipIntro true
+  sleep 14; shot "0-tab-$TAB"
+  PID=$(adb shell pidof "$PKG" | tr -d '\r')
+  if [ -n "$PID" ]; then
+    adb logcat -d -v time --pid="$PID" > "$OUT/logcat-tab-$TAB.txt" || true
+  else
+    echo "التطبيق غير شغّال بعد فتح $TAB — انهيار؟"
+    adb logcat -d -v time > "$OUT/logcat-tab-$TAB.txt" || true
+  fi
+  adb logcat -d -v time -s AndroidRuntime:E >> "$OUT/logcat-tab-$TAB.txt" || true
+  adb shell am force-stop "$PKG"
+done
 
 # ١) يوتيوب كما هو، بلا مصغّرة تغطّي المشغّل: يُظهر ما يعرضه يوتيوب فعلاً
 adb logcat -c
@@ -41,9 +82,29 @@ adb shell screenrecord --time-limit 4 /sdcard/rec.mp4 || true
 adb pull /sdcard/rec.mp4 "$OUT/rec-mp4.mp4" || true
 adb logcat -d -v time -s KTClips:D chromium:I AndroidRuntime:E > "$OUT/logcat-mp4.txt" || true
 
+# ٣) قرب البث من المباشر: بثّ اختبار حيّ يُجهَّز بلا صوت والمستخدم في
+# المباريات، ثم يُفتح تبويب القنوات بعد ٤٥ ثانية — كان يُعرض متأخراً بقدرها.
+adb shell am force-stop "$PKG"
+LIVE_URL=""
+for candidate in \
+  "https://demo.unified-streaming.com/k8s/live/stable/live.isml/.m3u8" \
+  "https://cph-p2p-msl.akamaized.net/hls/live/2000341/test/master.m3u8"; do
+  if curl -sf -m 10 "$candidate" | grep -q "#EXTM3U"; then LIVE_URL="$candidate"; break; fi
+done
+echo "بثّ الاختبار الحيّ: ${LIVE_URL:-لا يوجد}"
+[ -n "$LIVE_URL" ] && curl -s -m 10 "$LIVE_URL" | head -20
+adb logcat -c
+adb shell am start -W -n "$ACT" --es KTStartTab MATCHES --ez KTSkipIntro true \
+  --es KTTestStream "$LIVE_URL"
+sleep 45
+tap_text "القنوات|Channels" "675 2235"
+sleep 35; shot 7-live-channels
+adb logcat -d -v time -s KTLive:D AndroidRuntime:E > "$OUT/logcat-live.txt" || true
+adb shell am force-stop "$PKG"
+
 for f in "$OUT"/logcat-*.txt; do
   echo "::group::$f"
-  grep -E "KTClips|AndroidRuntime|FATAL|Uncaught" "$f" | grep -vE "progress|frames" | head -40
+  grep -E "KTClips|KTLive|AndroidRuntime|FATAL|Uncaught|Exception" "$f" | grep -vE "progress|frames" | head -40
   grep -E "frames" "$f" | head -2
   grep -E "frames" "$f" | tail -2
   grep -E "progress" "$f" | head -3

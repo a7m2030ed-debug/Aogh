@@ -1,6 +1,8 @@
 package com.koratime.channels
 
 import android.content.Context
+import android.os.SystemClock
+import android.util.Log
 import androidx.annotation.OptIn
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -9,17 +11,20 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import androidx.media3.cast.CastPlayer
 import androidx.media3.cast.SessionAvailabilityListener
+import androidx.media3.common.C
 import androidx.media3.common.ForwardingPlayer
 import androidx.media3.common.MediaItem
 import androidx.media3.common.MediaMetadata
 import androidx.media3.common.MimeTypes
 import androidx.media3.common.PlaybackException
 import androidx.media3.common.Player
+import androidx.media3.common.Timeline
 import androidx.media3.common.VideoSize
 import androidx.media3.common.util.UnstableApi
 import androidx.media3.datasource.DefaultHttpDataSource
 import androidx.media3.exoplayer.DefaultLoadControl
 import androidx.media3.exoplayer.ExoPlayer
+import androidx.media3.exoplayer.hls.HlsManifest
 import androidx.media3.exoplayer.source.DefaultMediaSourceFactory
 import androidx.media3.exoplayer.upstream.DefaultBandwidthMeter
 import androidx.media3.exoplayer.upstream.DefaultLoadErrorHandlingPolicy
@@ -264,6 +269,16 @@ private fun JsonPrimitive.textOrNull(): String? =
     content.takeIf { it.isNotBlank() && !it.equals("null", ignoreCase = true) }
 
 private const val DEFAULT_USER_AGENT = "KoraTime/1.0 (Android)"
+private const val LIVE_TAG = "KTLive"
+
+/**
+ * للفحص الآلي على المحاكي فقط، تضبطه وسائط التشغيل في MainActivity:
+ * [testStream] بثّ حيّ يُضاف أول القائمة ويبدأ وحده، ويُسجَّل كل ٥ ثوانٍ كم
+ * هو متأخر عن المباشر.
+ */
+object ChannelsDebug {
+    var testStream: String? = null
+}
 private const val MAX_RETRIES = 3
 
 @OptIn(UnstableApi::class)
@@ -335,9 +350,34 @@ class ChannelsViewModel(
     private val playerListener = object : Player.Listener {
         override fun onPlaybackStateChanged(state: Int) {
             isBuffering = state == Player.STATE_BUFFERING
+            // التحميل بعد قفزة منّا للمباشر ليس تعثّراً من النت
+            val ownSeek = SystemClock.elapsedRealtime() - lastLiveSeekAt < 4_000
+            if (state == Player.STATE_BUFFERING && player.playWhenReady && wasReady && !ownSeek) stalled = true
             if (state == Player.STATE_READY) {
                 retries = 0
                 errorText = null
+                wasReady = true
+                if (stalled) {
+                    // تعثّر أثناء المشاهدة: النت لا يحتمل هذا القرب، فنبتعد ثانية
+                    // عن الحافة — ونلحق المباشر إن صار التأخير كبيراً.
+                    stalled = false
+                    liveExtraMs = minOf(liveExtraMs + 1_000, 6_000)
+                    catchUpToLive(slackMs = 8_000, reason = "rebuffer")
+                }
+            }
+        }
+
+        // عاد التشغيل بعد إيقاف — زرّ المستخدم، أو انتهاء مكالمة أخذت الصوت:
+        // الإيقاف الطويل يرجع للمباشر، والقصير يكمل من مكانه
+        override fun onPlayWhenReadyChanged(playWhenReady: Boolean, reason: Int) {
+            if (playWhenReady && wasReady) catchUpToLive(slackMs = 20_000, reason = "unpause")
+        }
+
+        override fun onTimelineChanged(timeline: Timeline, reason: Int) {
+            // أول قائمة مقاطع للقناة وصلت: نعرف الآن طول المقطع وأين الحافة
+            if (!liveTuned && reason == Player.TIMELINE_CHANGE_REASON_SOURCE_UPDATE && player.isCurrentMediaItemLive) {
+                liveTuned = true
+                catchUpToLive(slackMs = 1_500, reason = "tune")
             }
         }
 
@@ -375,6 +415,104 @@ class ChannelsViewModel(
 
     private var retryJob: Job? = null
     private var retries = 0
+
+    // ————— قرب البثّ من المباشر —————
+    //
+    // المشغّل يبدأ البثّ الحيّ افتراضياً خلف الحافة بثلاثة مقاطع — ١٨ إلى ٣٠
+    // ثانية في أغلب القنوات — ويكمل من حيث وقف بعد أي إيقاف: قناة جُهّزت مع
+    // فتح التطبيق ثم فُتح تبويبها بعد دقيقتين كانت تُعرض متأخرة دقيقتين، ولا
+    // تلحق المباشر أبداً. نجلس خلف الحافة بمقطعين وثانية، ونقفز للمباشر عند
+    // الرجوع إن تأخّر البثّ.
+
+    /** ضُبطت القناة الحالية على المسافة القريبة؟ يُصفَّر مع كل تحضير. */
+    private var liveTuned = false
+    private var wasReady = false
+    private var stalled = false
+    private var lastLiveSeekAt = 0L
+
+    /** هامش يزيد ثانية مع كل تعثّر: النت البطيء يحتاج مسافة أكبر من الحافة. */
+    private var liveExtraMs = 0L
+
+    private fun resetLiveTuning(newChannel: Boolean) {
+        liveTuned = false
+        wasReady = false
+        stalled = false
+        if (newChannel) liveExtraMs = 0
+    }
+
+    /**
+     * المسافة المطلوبة خلف الحافة: مقطعان وثانية ونصف، ولا أقل من ٤ ثوانٍ —
+     * ولا أبعد أبداً مما كان المشغّل سيختاره وحده (بثوث LL-HLS تبدأ أقرب).
+     */
+    private fun liveTargetMs(): Long? {
+        val manifest = player.currentManifest as? HlsManifest ?: return null
+        val segmentMs = manifest.mediaPlaylist.targetDurationUs / 1_000
+        if (segmentMs <= 0) return null
+        val target = maxOf(2 * segmentMs + 1_500, 4_000) + liveExtraMs
+        val window = currentWindow() ?: return target
+        val defaultBehind = window.durationMs - window.defaultPositionMs
+        return if (defaultBehind > 0) minOf(target, defaultBehind) else target
+    }
+
+    private fun currentWindow(): Timeline.Window? {
+        val timeline = player.currentTimeline
+        if (timeline.isEmpty) return null
+        val window = timeline.getWindow(player.currentMediaItemIndex, Timeline.Window())
+        return if (window.durationMs == C.TIME_UNSET) null else window
+    }
+
+    /** كم نحن خلف آخر مقطع في القائمة الآن — من القائمة نفسها لا من ساعة الجهاز. */
+    private fun liveBehindMs(): Long? {
+        if (!player.isCurrentMediaItemLive) return null
+        val window = currentWindow() ?: return null
+        return window.durationMs - player.currentPosition
+    }
+
+    /** يقفز للأمام إن زاد التأخير عن المسافة المطلوبة بأكثر من [slackMs]. */
+    private fun catchUpToLive(slackMs: Long, reason: String) {
+        if (!lazyPlayer.isInitialized() || isCasting) return
+        val behind = liveBehindMs() ?: return
+        val target = liveTargetMs()
+        if (target == null) {
+            // ليس HLS (DASH مثلاً): لا نعرف طول المقطع، فنرجع لنقطة المباشر
+            // الافتراضية إن تأخّرنا كثيراً فقط.
+            if (reason != "tune" && behind > 45_000) {
+                Log.d(LIVE_TAG, "$reason: behind=${behind}ms → default live position")
+                lastLiveSeekAt = SystemClock.elapsedRealtime()
+                player.seekToDefaultPosition()
+            }
+            return
+        }
+        if (behind - target <= slackMs) {
+            Log.d(LIVE_TAG, "$reason: behind=${behind}ms target=${target}ms — ok")
+            return
+        }
+        val window = currentWindow() ?: return
+        Log.d(LIVE_TAG, "$reason: behind=${behind}ms → ${target}ms")
+        lastLiveSeekAt = SystemClock.elapsedRealtime()
+        player.seekTo(window.durationMs - target)
+    }
+
+    /** للفحص على المحاكي: يسجّل التأخير كل ٥ ثوانٍ. */
+    private var liveLogJob: Job? = null
+
+    private fun logLiveLatency() {
+        if (ChannelsDebug.testStream == null || liveLogJob != null) return
+        liveLogJob = viewModelScope.launch {
+            while (true) {
+                delay(5_000)
+                if (!lazyPlayer.isInitialized()) continue
+                val manifest = player.currentManifest as? HlsManifest
+                Log.d(
+                    LIVE_TAG,
+                    "status behind=${liveBehindMs()}ms target=${liveTargetMs()}ms " +
+                        "segment=${manifest?.mediaPlaylist?.targetDurationUs?.div(1_000)}ms " +
+                        "liveOffset=${player.currentLiveOffset}ms playing=${player.isPlaying} " +
+                        "speed=${player.playbackParameters.speed}"
+                )
+            }
+        }
+    }
 
     // ————— البثّ إلى الشاشات الذكية —————
     // إطار غوغل يحتاج خدمات Play؛ على جهاز بلا خدمات نتجاهله بهدوء بدل
@@ -447,7 +585,16 @@ class ChannelsViewModel(
      * أن يصل إلى القارئ الصحيح.
      */
     private fun localMediaItem(channel: Channel): MediaItem {
-        val builder = MediaItem.Builder().setUri(channel.url)
+        val builder = MediaItem.Builder()
+            .setUri(channel.url)
+            // يسمح للمشغّل أن يسرّع أو يبطّئ ٣٪ ليحافظ على مسافته من المباشر
+            // في القنوات التي تحمل توقيت المقاطع — وبدونها يُطفئ HLS هذا كلياً.
+            .setLiveConfiguration(
+                MediaItem.LiveConfiguration.Builder()
+                    .setMinPlaybackSpeed(0.97f)
+                    .setMaxPlaybackSpeed(1.03f)
+                    .build()
+            )
         if (channel.url.substringBefore('?').endsWith(".m3u8", ignoreCase = true)) {
             builder.setMimeType(MimeTypes.APPLICATION_M3U8)
         }
@@ -469,6 +616,7 @@ class ChannelsViewModel(
     /** البثّ الحيّ يتعثّر كثيراً، فنحاول بصمت قبل إزعاج المستخدم برسالة. */
     private fun recover(error: PlaybackException) {
         if (error.errorCode == PlaybackException.ERROR_CODE_BEHIND_LIVE_WINDOW) {
+            resetLiveTuning(newChannel = false)
             player.seekToDefaultPosition()
             player.prepare()
             return
@@ -483,6 +631,7 @@ class ChannelsViewModel(
         retryJob?.cancel()
         retryJob = viewModelScope.launch {
             delay(700L * retries)
+            resetLiveTuning(newChannel = false)
             player.prepare()
             player.play()
         }
@@ -504,11 +653,13 @@ class ChannelsViewModel(
         }
 
         isBuffering = true
+        resetLiveTuning(newChannel = true)
         httpFactory.setUserAgent(channel.userAgent ?: DEFAULT_USER_AGENT)
         httpFactory.setDefaultRequestProperties(channel.headers)
         player.setMediaItem(localMediaItem(channel))
         player.prepare()
         player.play()   // اختيار صريح من المستخدم، فالصوت مطلوب
+        logLiveLatency()
     }
 
     fun retryCurrent() {
@@ -530,10 +681,12 @@ class ChannelsViewModel(
         currentId = channel.id
         settings.lastChannelId = channel.id
         isBuffering = true
+        resetLiveTuning(newChannel = true)
         httpFactory.setUserAgent(channel.userAgent ?: DEFAULT_USER_AGENT)
         httpFactory.setDefaultRequestProperties(channel.headers)
         player.setMediaItem(localMediaItem(channel))
         player.prepare()
+        logLiveLatency()
     }
 
     /**
@@ -564,6 +717,8 @@ class ChannelsViewModel(
     fun resumePlayback() {
         if (isCasting || onTv || !lazyPlayer.isInitialized()) return
         prepareIfStopped()
+        // جُهّزت القناة قبل دقائق أو أُوقفت عند الخروج من التبويب: نلحق المباشر
+        catchUpToLive(slackMs = 6_000, reason = "resume")
         player.playWhenReady = true
     }
 
@@ -585,7 +740,10 @@ class ChannelsViewModel(
     fun prepareIfStopped() {
         if (!stoppedForClips || !lazyPlayer.isInitialized()) return
         stoppedForClips = false
-        if (!onTv) player.prepare()
+        if (!onTv) {
+            resetLiveTuning(newChannel = false)
+            player.prepare()
+        }
     }
 
     /** تُستدعى عند مغادرة التبويب إن أراد المستخدم إيقاف الصوت. */
@@ -614,6 +772,7 @@ class ChannelsViewModel(
 
     override fun onCleared() {
         retryJob?.cancel()
+        liveLogJob?.cancel()
         castPlayer?.setSessionAvailabilityListener(null)
         castPlayer?.release()
         if (lazyPlayer.isInitialized()) {
@@ -722,6 +881,11 @@ class ChannelsViewModel(
                 }
             }
 
+            ChannelsDebug.testStream?.let { url ->
+                val test = Channel(name = "اختبار البث", group = "اختبار", url = url)
+                collected.add(0, test)
+                settings.lastChannelId = test.id
+            }
             channels = collected.distinctBy { it.id }.filter { it.isPlayable }
             loadErrors = errors
             isLoading = false

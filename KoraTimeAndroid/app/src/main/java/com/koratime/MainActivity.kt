@@ -51,6 +51,7 @@ import androidx.lifecycle.ViewModelProvider
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.koratime.channels.ChannelsScreen
 import com.koratime.channels.ChannelsViewModel
+import com.koratime.channels.ChannelsDebug
 import com.koratime.clips.ClipsDebug
 import com.koratime.clips.ClipsScreen
 import com.koratime.clips.ClipsViewModel
@@ -103,6 +104,7 @@ class MainActivity : AppCompatActivity() {
         val skipIntro = intent.getBooleanExtra("KTSkipIntro", false)
         ClipsDebug.reveal = intent.getBooleanExtra("KTClipsReveal", false)
         ClipsDebug.testVideo = intent.getStringExtra("KTClipsTestVideo")
+        ChannelsDebug.testStream = intent.getStringExtra("KTTestStream")
 
         setContent {
             KoraTimeTheme {
@@ -237,7 +239,7 @@ private fun RootScreen(
         mutableStateOf(Tab.entries.firstOrNull { it.name.equals(startTab, ignoreCase = true) } ?: Tab.MATCHES)
     }
     // الإعدادات صفحة تُفتح من الترس أعلى الشاشة، لا تبويب
-    var showSettings by remember { mutableStateOf(false) }
+    var showSettings by remember { mutableStateOf(startTab.equals("settings", ignoreCase = true)) }
     var fullscreen by remember { mutableStateOf(false) }
     val stateHolder = rememberSaveableStateHolder()
 

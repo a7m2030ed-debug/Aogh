@@ -244,6 +244,7 @@ class MatchesViewModel(private val settings: Settings) : ViewModel() {
 
     private val cache = HashMap<String, List<Match>>()
     private var loadJob: Job? = null
+    private var loadToken = 0
     private var refreshJob: Job? = null
 
     val days: List<Date>
@@ -394,6 +395,9 @@ class MatchesViewModel(private val settings: Settings) : ViewModel() {
         loadJob?.cancel()
         isLoading = true
         errorMessage = null
+        // الطلب الملغى (تغيّر اليوم أو تحديث أحدث) لا يكتب خطأً ولا يُطفئ
+        // دوّارة الطلب الذي حلّ محلّه
+        val token = ++loadToken
 
         loadJob = viewModelScope.launch {
             try {
@@ -433,12 +437,14 @@ class MatchesViewModel(private val settings: Settings) : ViewModel() {
                 cache[key] = result
                 lastUpdated = Date()
                 errorMessage = null
+            } catch (error: CancellationException) {
+                throw error
             } catch (error: Exception) {
-                if (!cache.containsKey(key)) {
+                if (!cache.containsKey(key) && token == loadToken) {
                     errorMessage = error.message ?: AppText.get(R.string.matches_fetch_failed)
                 }
             } finally {
-                isLoading = false
+                if (token == loadToken) isLoading = false
             }
         }
     }
@@ -450,6 +456,13 @@ class MatchesViewModel(private val settings: Settings) : ViewModel() {
     /** تحديث صامت كل دقيقة ما دامت الشاشة ظاهرة. */
     fun startLiveUpdates() {
         if (refreshJob?.isActive == true) return
+        // رجع للتبويب بعد غياب: النتائج قديمة، فنحدّث الآن لا بعد دقيقة
+        val stamp = lastUpdated
+        if (stamp != null && System.currentTimeMillis() - stamp.time > 60_000 &&
+            (liveCount > 0 || KTDate.isSameDay(selectedDay, Date()))
+        ) {
+            load(force = true)
+        }
         refreshJob = viewModelScope.launch {
             while (true) {
                 delay(60_000)

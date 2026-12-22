@@ -49,6 +49,8 @@ final class PlayerController {
     @ObservationIgnored private var audioSessionReady = false
     /// القناة المحضَّرة مسبقاً بلا تشغيل — أول ضغطة عليها تبدأ فوراً.
     @ObservationIgnored private var preloadedID: String?
+    /// العنصر الذي ضُبط قربه من المباشر؛ يُضبط مرة لكل قناة.
+    @ObservationIgnored private weak var liveTunedItem: AVPlayerItem?
 
     init() {
         // الانتظار لتقليل التقطّع يعني تأخير البداية بضع مئات من الأجزاء؛
@@ -139,7 +141,8 @@ final class PlayerController {
     }
 
     /// عودة المستخدم إلى تبويب القنوات: يكمل ما كان يُعرض أو يُشغّل المحضَّر.
-    func resume() {
+    /// إن طال التوقف أكثر من `liveSlack` ثانية يرجع للمباشر بدل أن يكمل متأخراً.
+    func resume(liveSlack: TimeInterval = 6) {
         if stoppedForClips, player.currentItem == nil, let channel = channel {
             stoppedForClips = false
             play(channel)
@@ -148,6 +151,7 @@ final class PlayerController {
         guard player.currentItem != nil, errorText == nil else { return }
         activateAudioSession()
         player.isMuted = isMuted
+        catchUpAfterPause(slack: liveSlack)
         player.play()
         isPlaying = true
         if preloadedID != nil {
@@ -165,7 +169,8 @@ final class PlayerController {
             player.pause()
             isPlaying = false
         } else {
-            resume()
+            // إيقاف قصير يكمل من مكانه، والطويل يرجع للمباشر
+            resume(liveSlack: 20)
         }
     }
 
@@ -239,6 +244,7 @@ final class PlayerController {
                     self.errorText = failure ?? L.s("channel_error")
                 case .readyToPlay:
                     self.errorText = nil
+                    self.tuneLive(item)
                 default:
                     break
                 }
@@ -273,6 +279,45 @@ final class PlayerController {
                 self.recoverFromStall()
             }
         }
+    }
+
+    // MARK: - القرب من المباشر
+
+    /// يبدأ AVPlayer البث الحيّ خلف الحافة بما يوصي به البث (ثلاثة مقاطع عادةً،
+    /// ١٨–٣٠ ثانية). نجلس أقرب بثلث تقريباً، ولا أقل من ٤ ثوانٍ، ونطلب منه أن
+    /// يحافظ على هذه المسافة بعد أي تقطّع بدل أن يتراكم التأخير طول المباراة.
+    private func tuneLive(_ item: AVPlayerItem) {
+        guard liveTunedItem !== item, item.duration.isIndefinite else { return }
+        liveTunedItem = item
+        let recommended = CMTimeGetSeconds(item.recommendedTimeOffsetFromLive)
+        guard recommended.isFinite, recommended > 0 else { return }
+        let target = max(recommended * 2 / 3 + 1.5, 4)
+        guard target < recommended - 0.5 else { return }
+        item.configuredTimeOffsetFromLive = CMTime(seconds: target, preferredTimescale: 600)
+        item.automaticallyPreservesTimeOffsetFromLive = true
+        seekNearLive(item, offset: target)
+    }
+
+    /// قناة جُهّزت قبل دقائق أو أوقفها المستخدم طويلاً: ترجع قرب المباشر.
+    private func catchUpAfterPause(slack: TimeInterval) {
+        guard let item = player.currentItem, item.status == .readyToPlay,
+              item.duration.isIndefinite,
+              let range = item.seekableTimeRanges.last?.timeRangeValue
+        else { return }
+        let configured = CMTimeGetSeconds(item.configuredTimeOffsetFromLive)
+        let recommended = CMTimeGetSeconds(item.recommendedTimeOffsetFromLive)
+        let target = configured.isFinite && configured > 0 ? configured
+            : (recommended.isFinite && recommended > 0 ? recommended : 12)
+        let behind = CMTimeGetSeconds(CMTimeSubtract(CMTimeRangeGetEnd(range), item.currentTime()))
+        guard behind.isFinite, behind > target + slack else { return }
+        seekNearLive(item, offset: target)
+    }
+
+    private func seekNearLive(_ item: AVPlayerItem, offset: Double) {
+        guard let range = item.seekableTimeRanges.last?.timeRangeValue else { return }
+        let point = CMTimeSubtract(CMTimeRangeGetEnd(range), CMTime(seconds: offset, preferredTimescale: 600))
+        guard CMTimeCompare(point, range.start) > 0 else { return }
+        item.seek(to: point, completionHandler: nil)
     }
 
     /// مع إيقاف الانتظار التلقائي قد يبقى المشغّل ساكناً بعد تقطّع، فندفعه

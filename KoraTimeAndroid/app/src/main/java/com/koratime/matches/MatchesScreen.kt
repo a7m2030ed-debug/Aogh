@@ -26,6 +26,7 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -37,6 +38,9 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.res.stringResource
 import coil.compose.AsyncImage
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.LifecycleEventObserver
+import androidx.lifecycle.compose.LocalLifecycleOwner
 import com.koratime.core.ArabicNames
 import com.koratime.core.KTDate
 import com.koratime.R
@@ -52,9 +56,24 @@ fun MatchesScreen(
     arabicNames: Boolean,
     onOpenMatch: (Match) -> Unit
 ) {
-    LaunchedEffect(Unit) {
-        model.loadIfNeeded()
-        model.startLiveUpdates()
+    LaunchedEffect(Unit) { model.loadIfNeeded() }
+
+    // التحديث كل دقيقة ما دامت الشاشة ظاهرة فقط: كان يستمر في تبويب آخر
+    // والتطبيق في الخلفية، فيستهلك النت والبطارية بلا فائدة.
+    val lifecycle = LocalLifecycleOwner.current.lifecycle
+    DisposableEffect(lifecycle) {
+        val observer = LifecycleEventObserver { _, event ->
+            when (event) {
+                Lifecycle.Event.ON_START -> model.startLiveUpdates()
+                Lifecycle.Event.ON_STOP -> model.stopLiveUpdates()
+                else -> Unit
+            }
+        }
+        lifecycle.addObserver(observer)
+        onDispose {
+            lifecycle.removeObserver(observer)
+            model.stopLiveUpdates()
+        }
     }
 
     Column(modifier = Modifier.fillMaxWidth()) {
