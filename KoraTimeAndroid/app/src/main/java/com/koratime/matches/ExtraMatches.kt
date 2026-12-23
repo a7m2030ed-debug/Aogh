@@ -111,7 +111,7 @@ object ExtraMatches {
         return x == y
     }
 
-    private fun key(name: String): String = ArabicNames.team(name, enabled = true)
+    internal fun key(name: String): String = ArabicNames.team(name, enabled = true)
         .lowercase().replace(Regex("[^\\p{L}\\p{N}]+"), " ").trim()
 
     /** يوم فيه مباراة جارية أو قريبة يُحدَّث كل خمس دقائق، وغيره كل ساعة. */

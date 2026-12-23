@@ -9,6 +9,7 @@ import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.gestures.detectHorizontalDragGestures
 import androidx.compose.runtime.mutableFloatStateOf
 import com.koratime.core.Perf
+import com.koratime.core.Settings
 import androidx.activity.compose.BackHandler
 import android.content.Intent
 import androidx.compose.foundation.Canvas
@@ -119,20 +120,37 @@ fun MatchDetailScreen(match: Match, arabicNames: Boolean, onBack: () -> Unit) {
     // الفريق المختار في التشكيلة يبقى عند التنقّل بين الأقسام والعودة
     var lineupSide by rememberSaveable(match.id) { mutableIntStateOf(-1) }
 
+    val context = LocalContext.current
     LaunchedEffect(eventId, attempt) {
-        if (eventId == null) return@LaunchedEffect
+        // مباراة من مصدر آخر: نفسها في ESPN إن وُجدت، وإلا صفحة تُجمع من عدة مصادر
+        val espn = eventId ?: MatchDetailLoader.espnTwin(match)
+        val apiKey = if (espn == null) Settings(context.applicationContext).apiFootballKey else ""
         while (true) {
             val live = (detail?.status ?: match.status) == MatchStatus.LIVE
+            if (espn == null) {
+                try {
+                    val begin = System.currentTimeMillis()
+                    detail = MatchDetailLoader.loadFallback(match, detail, apiKey)
+                    Perf.log("detail fallback ${System.currentTimeMillis() - begin}ms")
+                    failed = false
+                } catch (error: CancellationException) {
+                    throw error
+                } catch (_: Exception) {
+                    if (detail == null) failed = true
+                }
+                delay(if (live) 60_000 else 120_000)
+                continue
+            }
             try {
                 // أول فتح: المباراة وحدها تظهر فوراً، ثم تُكمَّل بالمتوقعة وأهم اللاعبين
                 if (detail == null) {
                     val begin = System.currentTimeMillis()
-                    detail = MatchDetailLoader.load(eventId, match.kickoff, live, null, extras = false)
+                    detail = MatchDetailLoader.load(espn, match.kickoff, live, null, extras = false)
                     Perf.log("detail first ${System.currentTimeMillis() - begin}ms")
                     extrasPending = true
                 }
                 val begin = System.currentTimeMillis()
-                detail = MatchDetailLoader.load(eventId, match.kickoff, live, detail)
+                detail = MatchDetailLoader.load(espn, match.kickoff, live, detail)
                 Perf.log("detail full ${System.currentTimeMillis() - begin}ms")
                 extrasPending = false
                 failed = false
@@ -149,7 +167,6 @@ fun MatchDetailScreen(match: Match, arabicNames: Boolean, onBack: () -> Unit) {
     }
 
     // التشكيلة تُجهَّز بمجرد معرفتها: ملفا الفريقين وصور كل اللاعبين، قبل فتح قسمها
-    val context = LocalContext.current
     val lineupKey = detail?.let { d -> listOfNotNull(d.home, d.away).joinToString("|") { l -> l.teamId + ":" + l.starters.size + ":" + l.subs.size } }
     LaunchedEffect(lineupKey) {
         val current = detail ?: return@LaunchedEffect
@@ -186,7 +203,7 @@ fun MatchDetailScreen(match: Match, arabicNames: Boolean, onBack: () -> Unit) {
             Box(Modifier.onSizeChanged { headerHeight = it.height }) {
                 MatchHeader(match, current, arabicNames, onBack)
             }
-            if (eventId != null && current != null) {
+            if (current != null) {
                 SectionTabs(selected = section, predicted = predicted, onSelect = { section = it })
             }
             Column(
@@ -197,7 +214,6 @@ fun MatchDetailScreen(match: Match, arabicNames: Boolean, onBack: () -> Unit) {
                 verticalArrangement = Arrangement.spacedBy(12.dp)
             ) {
                 when {
-                    eventId == null -> Notice(stringResource(R.string.match_details_unavailable))
                     current == null && failed -> Notice(stringResource(R.string.match_details_error)) {
                         failed = false
                         attempt++
@@ -221,7 +237,7 @@ fun MatchDetailScreen(match: Match, arabicNames: Boolean, onBack: () -> Unit) {
         if (collapsed) {
             Column(Modifier.fillMaxWidth()) {
                 CompactHeader(match, detail, onBack)
-                if (eventId != null && detail != null) {
+                if (detail != null) {
                     SectionTabs(selected = section, predicted = predicted, onSelect = { section = it })
                 }
             }
