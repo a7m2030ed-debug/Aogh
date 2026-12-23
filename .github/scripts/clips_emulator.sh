@@ -103,7 +103,11 @@ done
 # النص بين علامتين مفردتين لأن adb يمرّره لصدفة الجهاز و«|» فيها أنبوب.
 adb shell am start -W -n "$ACT" --es KTStartTab MATCHES --ez KTSkipIntro true
 sleep 12
+# مرجع لسرعة الرسم على هذا المحاكي (بلا معالج رسوميات): تمرير جدول المباريات
+adb shell dumpsys gfxinfo "$PKG" reset >/dev/null 2>&1 || true
 adb shell input swipe 540 1900 540 900 300; sleep 2; shot 0-matches-scrolled
+adb shell input swipe 540 900 540 1900 300; sleep 2
+adb shell dumpsys gfxinfo "$PKG" | grep -E "Total frames|Janky frames|50th|90th|95th|99th" | tee "$OUT/frames-baseline-list.txt" || true
 adb shell am force-stop "$PKG"
 adb shell am start -W -n "$ACT" --es KTStartTab MATCHES --ez KTSkipIntro true \
   --es KTFavoriteTeams "'الهلال|النصر|ليفربول|أرسنال|مانشستر سيتي|ريال مدريد|برشلونة|إنتر ميلان|بايرن ميونخ'"

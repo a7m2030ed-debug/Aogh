@@ -107,6 +107,8 @@ fun MatchDetailScreen(match: Match, arabicNames: Boolean, onBack: () -> Unit) {
     var section by rememberSaveable(match.id) { mutableIntStateOf(0) }
     // الصفحة ظاهرة والتشكيلة المتوقعة وأهم اللاعبين ما زالت تُجلب
     var extrasPending by remember(match.id) { mutableStateOf(false) }
+    // الفريق المختار في التشكيلة يبقى عند التنقّل بين الأقسام والعودة
+    var lineupSide by rememberSaveable(match.id) { mutableIntStateOf(-1) }
 
     LaunchedEffect(eventId, attempt) {
         if (eventId == null) return@LaunchedEffect
@@ -180,7 +182,7 @@ fun MatchDetailScreen(match: Match, arabicNames: Boolean, onBack: () -> Unit) {
                     }
                     else -> when (section) {
                         0 -> DetailsSection(match, current, arabicNames)
-                        1 -> LineupSection(match, current, arabicNames, extrasPending)
+                        1 -> LineupSection(match, current, arabicNames, extrasPending, lineupSide) { lineupSide = it }
                         2 -> EventsSection(current)
                         3 -> StatsSection(current)
                         else -> HeadToHeadSection(match, current, arabicNames)
@@ -891,7 +893,14 @@ private val yearDate get() = SimpleDateFormat("d/M/yy", Locale.US)
 
 /** تشكيلة فريق واحد على نصف ملعب، وزرّان للتبديل بين الفريقين، ثم البدلاء. */
 @Composable
-private fun LineupSection(match: Match, detail: MatchDetail, arabicNames: Boolean, pending: Boolean) {
+private fun LineupSection(
+    match: Match,
+    detail: MatchDetail,
+    arabicNames: Boolean,
+    pending: Boolean,
+    chosenSide: Int,
+    onSide: (Int) -> Unit
+) {
     val home = detail.home
     val away = detail.away
     if (home == null && away == null && pending) {
@@ -906,13 +915,13 @@ private fun LineupSection(match: Match, detail: MatchDetail, arabicNames: Boolea
     }
     val homeRaw = match.homeName.ifBlank { detail.homeName.orEmpty() }
     val awayRaw = match.awayName.ifBlank { detail.awayName.orEmpty() }
-    var side by rememberSaveable(match.id) { mutableIntStateOf(if (home != null) 0 else 1) }
+    val side = if (chosenSide >= 0) chosenSide else if (home != null) 0 else 1
 
     TeamToggle(
         home = ArabicNames.team(homeRaw, arabicNames),
         away = ArabicNames.team(awayRaw, arabicNames),
         selected = side,
-        onSelect = { side = it }
+        onSelect = onSide
     )
 
     val lineup = if (side == 0) home else away

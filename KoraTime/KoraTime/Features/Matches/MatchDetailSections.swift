@@ -641,9 +641,8 @@ struct LineupSectionView: View {
     let detail: MatchDetailData
     let arabic: Bool
     var pending = false
-
     /// 0 المضيف و1 الضيف: فريق واحد على نصف ملعب في كل مرة.
-    @State private var side: Int?
+    @Binding var side: Int?
 
     var body: some View {
         let home = detail.home

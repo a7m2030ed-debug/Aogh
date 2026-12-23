@@ -12,6 +12,8 @@ struct MatchDetailView: View {
     @State private var failed = false
     /// الصفحة ظاهرة والتشكيلة المتوقعة وأهم اللاعبين ما زالت تُجلب.
     @State private var extrasPending = false
+    /// الفريق المختار في التشكيلة يبقى عند التنقّل بين الأقسام والعودة.
+    @State private var lineupSide: Int?
     // القسم الأول التشكيلة، ويمكن اختيار غيره عند التشغيل للقطات: -KTMatchSection stats
     @State private var section: MatchDetailTab = UserDefaults.standard.string(forKey: "KTMatchSection")
         .flatMap { name in MatchDetailTab.allCases.first { "\($0)" == name } } ?? .details
@@ -294,7 +296,8 @@ struct MatchDetailView: View {
                 case .details:
                     DetailsSectionView(match: match, detail: detail, arabic: settings.arabicNames)
                 case .lineups:
-                    LineupSectionView(match: match, detail: detail, arabic: settings.arabicNames, pending: extrasPending)
+                    LineupSectionView(match: match, detail: detail, arabic: settings.arabicNames,
+                                      pending: extrasPending, side: $lineupSide)
                 case .events:
                     EventsSectionView(detail: detail)
                 case .stats:
