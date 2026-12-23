@@ -266,7 +266,9 @@ private fun ClipsFeed(model: ClipsViewModel, clips: List<Clip>, players: List<Cl
                     player
                 },
                 update = { it.visibility = if (!isActive || showVideo) View.VISIBLE else View.INVISIBLE },
-                modifier = Modifier.fillMaxSize().zIndex(if (isActive) 1f else 0f).graphicsLayer { }
+                // الاثنان تحت القائمة (zIndex سالب): المرتّب فوقها يُلمس أولاً، فكان
+                // الظاهر بـ 1 فوق القائمة يبتلع السحب فلا يُرى إلا مقطع واحد
+                modifier = Modifier.fillMaxSize().zIndex(if (isActive) -1f else -2f).graphicsLayer { }
             )
         }
 
