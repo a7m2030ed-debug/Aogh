@@ -106,6 +106,19 @@ struct StandingRow: Hashable {
     let points: Int
 }
 
+struct TopPlayer: Hashable {
+    let player: LineupPlayer
+    let goals: Int?
+    let assists: Int?
+    let appearances: Int?
+}
+
+/// «أهم اللاعبين» لكل فريق في كل خط: 0 الهجوم، 1 الوسط، 2 الدفاع.
+struct TopPlayers: Hashable {
+    let home: [TopPlayer?]
+    let away: [TopPlayer?]
+}
+
 struct MatchDetailData {
     let eventID: String
     let home: TeamLineup?
@@ -135,6 +148,7 @@ struct MatchDetailData {
     /// رمز البطولة في ESPN (ksa.1) للقناة الناقلة، ورقم الملعب لاسمه العربي وسعته.
     var leagueSlug: String? = nil
     var venueID: String? = nil
+    var topPlayers: TopPlayers? = nil
 }
 
 private typealias JSON = [String: Any]
@@ -196,6 +210,10 @@ enum MatchDetailLoader {
         let homeID = homeSide?.str("id")
         let awayID = awaySide?.str("id")
         let start = kickoff ?? espnDate(competition?.str("date"))
+        // أهم اللاعبين بالتوازي مع التشكيلة المتوقعة، ومرة واحدة لكل مباراة
+        let slug = root.obj("header")?.obj("league")?.str("slug")
+        async let topTask = topPlayers(reusing: previous?.eventID == eventID ? previous?.topPlayers : nil,
+                                       slug: slug, homeID: homeID, awayID: awayID)
 
         let state = competition?.obj("status")?.obj("type")?.str("state")
         let status: Match.Status?
@@ -235,6 +253,8 @@ enum MatchDetailLoader {
             if let guess = await awayGuess { away = guess }
         }
 
+        let top = await topTask
+
         let clock = competition?.obj("status")?.str("displayClock")
         return MatchDetailData(
             eventID: eventID,
@@ -259,9 +279,58 @@ enum MatchDetailLoader {
             info: info(root),
             headToHead: headToHead(root, homeID: homeID),
             standings: standings(root, homeID: homeID, awayID: awayID),
-            leagueSlug: root.obj("header")?.obj("league")?.str("slug"),
-            venueID: root.obj("gameInfo")?.obj("venue")?.str("id")
+            leagueSlug: slug,
+            venueID: root.obj("gameInfo")?.obj("venue")?.str("id"),
+            topPlayers: top
         )
+    }
+
+    /// من قائمة كل فريق في ESPN وأرقام لاعبيه هذا الموسم: الهدّاف، وأكثر لاعب وسط
+    /// مساهمةً، وأكثر مدافع مشاركةً.
+    private static func topPlayers(reusing: TopPlayers?, slug: String?, homeID: String?, awayID: String?) async -> TopPlayers? {
+        if let reusing { return reusing }
+        guard let slug else { return nil }
+        async let home = team(slug: slug, id: homeID)
+        async let away = team(slug: slug, id: awayID)
+        guard let homeTop = await home, let awayTop = await away,
+              (homeTop + awayTop).contains(where: { $0 != nil }) else { return nil }
+        return TopPlayers(home: homeTop, away: awayTop)
+    }
+
+    private static func team(slug: String, id: String?) async -> [TopPlayer?]? {
+        guard let id else { return [nil, nil, nil] }
+        guard let url = URL(string: "https://site.api.espn.com/apis/site/v2/sports/soccer/\(slug)/teams/\(id)/roster"),
+              let data = try? await HTTPClient.shared.data(from: url, maxAge: 12 * 3600),
+              let root = (try? JSONSerialization.jsonObject(with: data)) as? JSON else { return nil }
+        let all: [TopPlayer] = root.arr("athletes").compactMap { athlete in
+            guard let name = athlete.str("displayName") else { return nil }
+            var stats: [String: Int] = [:]
+            for category in athlete.obj("statistics")?.obj("splits")?.arr("categories") ?? [] {
+                for stat in category.arr("stats") {
+                    if let key = stat.str("name"), let value = stat.number("value") { stats[key] = Int(value) }
+                }
+            }
+            let last = athlete.str("lastName")
+            let player = LineupPlayer(
+                id: athlete.str("id") ?? name,
+                name: name,
+                shortName: (last.map { $0.count <= 14 } ?? false) ? last! : (athlete.str("shortName") ?? name),
+                number: athlete.str("jersey"),
+                position: athlete.obj("position")?.str("abbreviation") ?? "",
+                place: 0, subbedIn: false, subbedOut: false, goals: 0, ownGoals: 0, yellow: 0, red: 0
+            )
+            return TopPlayer(player: player, goals: stats["totalGoals"], assists: stats["goalAssists"],
+                             appearances: stats["appearances"])
+        }
+        func best(_ letter: String, _ score: (TopPlayer) -> Int) -> TopPlayer? {
+            all.filter { $0.player.position.uppercased().hasPrefix(letter) }
+                .max { (score($0), $0.appearances ?? 0) < (score($1), $1.appearances ?? 0) }
+        }
+        return [
+            best("F") { ($0.goals ?? 0) * 100 + ($0.assists ?? 0) },
+            best("M") { ($0.goals ?? 0) + ($0.assists ?? 0) },
+            best("D") { $0.appearances ?? 0 }
+        ]
     }
 
     private static func info(_ root: JSON) -> MatchInfo? {

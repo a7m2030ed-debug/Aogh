@@ -497,6 +497,7 @@ private fun Card365(title: String?, content: @Composable ColumnScope.() -> Unit)
 @Composable
 private fun DetailsSection(match: Match, detail: MatchDetail, arabicNames: Boolean) {
     MatchInfoCard(match, detail, arabicNames)
+    TopPlayersCard(detail, arabicNames)
     if (detail.homeForm.isNotEmpty() || detail.awayForm.isNotEmpty()) PerformanceCard(match, detail)
     if (detail.standings.isNotEmpty()) StandingsCard(detail, arabicNames)
     detail.headToHead?.let { CompareCard(match, detail, it) }
@@ -548,6 +549,97 @@ private fun MatchInfoCard(match: Match, detail: MatchDetail, arabicNames: Boolea
                 }
                 Icon(icon, contentDescription = null, tint = MS.accent, modifier = Modifier.size(22.dp))
             }
+        }
+    }
+}
+
+/** «أهم اللاعبين» كما في 365: لكل خط لاعب من كل فريق متقابلين، بصورته وأرقامه هذا الموسم. */
+@Composable
+private fun TopPlayersCard(detail: MatchDetail, arabicNames: Boolean) {
+    val top = detail.topPlayers ?: return
+    val lines = listOf(R.string.match_line_attack, R.string.match_line_midfield, R.string.match_line_defense)
+    Card365(stringResource(R.string.match_top_players)) {
+        var shown = 0
+        lines.forEachIndexed { index, label ->
+            val home = top.home.getOrNull(index)
+            val away = top.away.getOrNull(index)
+            if (home != null || away != null) {
+            if (shown++ > 0) Box(Modifier.fillMaxWidth().padding(horizontal = 14.dp).height(1.dp).background(MS.hairline))
+            Text(
+                stringResource(label),
+                fontSize = 12.sp,
+                color = MS.textSecondary,
+                textAlign = TextAlign.Center,
+                modifier = Modifier.fillMaxWidth().padding(top = 8.dp)
+            )
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                modifier = Modifier.fillMaxWidth().padding(horizontal = 14.dp, vertical = 8.dp)
+            ) {
+                TopPlayerCell(home, detail.homeId, index, arabicNames, mirrored = false, modifier = Modifier.weight(1f))
+                Box(Modifier.padding(horizontal = 8.dp).width(1.dp).height(44.dp).background(MS.hairline))
+                TopPlayerCell(away, detail.awayId, index, arabicNames, mirrored = true, modifier = Modifier.weight(1f))
+            }
+            }
+        }
+    }
+}
+
+@Composable
+private fun TopPlayerCell(top: TopPlayer?, teamId: String?, line: Int, arabicNames: Boolean, mirrored: Boolean, modifier: Modifier) {
+    Box(modifier) {
+        if (top != null) TopPlayerContent(top, teamId, line, arabicNames, mirrored)
+    }
+}
+
+@Composable
+private fun TopPlayerContent(top: TopPlayer, teamId: String?, line: Int, arabicNames: Boolean, mirrored: Boolean) {
+    run {
+        val player = top.player
+        val info by produceState(PlayerPhotos.cached(player), player.id) { value = PlayerPhotos.info(player, teamId) }
+        var failed by remember(info?.photo) { mutableStateOf(false) }
+        val name = info?.arabicName?.takeIf { arabicNames }?.let(PlayerPhotos::shortArabic) ?: player.shortName
+        val goals = stringResource(R.string.match_top_goals, top.goals ?: 0)
+        val assists = stringResource(R.string.match_top_assists, top.assists ?: 0)
+        val apps = stringResource(R.string.match_top_apps, top.appearances ?: 0)
+        val stat = when (line) {
+            0 -> "$goals · $assists"
+            1 -> "$assists · $goals"
+            else -> apps
+        }
+        val photo: @Composable () -> Unit = {
+            Box(
+                contentAlignment = Alignment.Center,
+                modifier = Modifier.size(42.dp).clip(CircleShape).background(MS.hairline)
+            ) {
+                val url = info?.photo?.takeUnless { failed }
+                if (url != null) {
+                    AsyncImage(
+                        model = url,
+                        contentDescription = name,
+                        contentScale = ContentScale.Crop,
+                        alignment = Alignment.TopCenter,
+                        onError = { failed = true },
+                        modifier = Modifier.fillMaxSize()
+                    )
+                } else {
+                    Text(player.number ?: "", fontSize = 13.sp, fontWeight = FontWeight.Bold, color = MS.textSecondary)
+                }
+            }
+        }
+        val text: @Composable () -> Unit = {
+            Column(horizontalAlignment = if (mirrored) Alignment.End else Alignment.Start) {
+                Text(name, fontSize = 13.sp, fontWeight = FontWeight.Bold, color = MS.text, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                Text(stat, fontSize = 11.sp, color = MS.textSecondary, maxLines = 1)
+            }
+        }
+        Row(
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(8.dp, if (mirrored) Alignment.End else Alignment.Start),
+            modifier = Modifier.fillMaxWidth()
+        ) {
+            if (mirrored) { Box(Modifier.weight(1f, fill = false)) { text() }; photo() }
+            else { photo(); Box(Modifier.weight(1f, fill = false)) { text() } }
         }
     }
 }

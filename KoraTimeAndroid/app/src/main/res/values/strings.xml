@@ -310,6 +310,13 @@
     <string name="match_coach">Coach</string>
     <string name="match_tv">TV channels</string>
     <string name="match_venue_capacity">Capacity %1$s</string>
+    <string name="match_top_players">Top players</string>
+    <string name="match_line_attack">Attack</string>
+    <string name="match_line_midfield">Midfield</string>
+    <string name="match_line_defense">Defence</string>
+    <string name="match_top_goals">Goals %1$d</string>
+    <string name="match_top_assists">Assists %1$d</string>
+    <string name="match_top_apps">Matches %1$d</string>
     <string name="match_performance">Form</string>
     <string name="match_last_five">Last 5 matches</string>
     <string name="standings_both">Standings</string>

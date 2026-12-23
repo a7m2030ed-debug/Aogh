@@ -167,6 +167,9 @@ struct DetailsSectionView: View {
     var body: some View {
         VStack(spacing: 12) {
             MatchInfoCard(match: match, detail: detail, arabic: arabic)
+            if let top = detail.topPlayers {
+                TopPlayersCard(top: top, homeID: detail.homeID, awayID: detail.awayID, arabic: arabic)
+            }
             if !detail.homeForm.isEmpty || !detail.awayForm.isEmpty {
                 PerformanceCard(detail: detail)
             }
@@ -274,6 +277,96 @@ private struct MatchInfoCard: View {
                     .padding(.vertical, 11)
                 }
             }
+        }
+    }
+}
+
+/// «أهم اللاعبين» كما في 365: لكل خط لاعب من كل فريق متقابلين، بصورته وأرقامه هذا الموسم.
+private struct TopPlayersCard: View {
+    let top: TopPlayers
+    let homeID: String?
+    let awayID: String?
+    let arabic: Bool
+
+    private static let lines = ["match_line_attack", "match_line_midfield", "match_line_defense"]
+
+    var body: some View {
+        let shown = Self.lines.indices.filter { index in
+            (top.home.indices.contains(index) ? top.home[index] : nil) != nil
+                || (top.away.indices.contains(index) ? top.away[index] : nil) != nil
+        }
+        Card365(title: L.s("match_top_players")) {
+            ForEach(Array(shown.enumerated()), id: \.element) { order, index in
+                if order > 0 {
+                    Rectangle().fill(MS.hairline).frame(height: 1).padding(.horizontal, 14)
+                }
+                Text(L.s(Self.lines[index]))
+                    .font(.system(size: 12))
+                    .foregroundStyle(MS.textSecondary)
+                    .frame(maxWidth: .infinity)
+                    .padding(.top, 8)
+                HStack(spacing: 8) {
+                    TopPlayerCell(top: top.home.indices.contains(index) ? top.home[index] : nil,
+                                  teamID: homeID, line: index, arabic: arabic, mirrored: false)
+                    Rectangle().fill(MS.hairline).frame(width: 1, height: 44)
+                    TopPlayerCell(top: top.away.indices.contains(index) ? top.away[index] : nil,
+                                  teamID: awayID, line: index, arabic: arabic, mirrored: true)
+                }
+                .padding(.horizontal, 14)
+                .padding(.vertical, 8)
+            }
+        }
+    }
+}
+
+private struct TopPlayerCell: View {
+    let top: TopPlayer?
+    let teamID: String?
+    let line: Int
+    let arabic: Bool
+    let mirrored: Bool
+    @State private var info: PlayerInfo?
+
+    var body: some View {
+        Group {
+            if let top {
+                HStack(spacing: 8) {
+                    if mirrored { Spacer(minLength: 0); text(top) }
+                    RemoteImage(url: info?.photo, contentMode: .fill) {
+                        Text(top.player.number ?? "")
+                            .font(.system(size: 13, weight: .bold))
+                            .foregroundStyle(MS.textSecondary)
+                            .frame(maxWidth: .infinity, maxHeight: .infinity)
+                            .background(MS.hairline)
+                    }
+                    .frame(width: 42, height: 42)
+                    .clipShape(Circle())
+                    if !mirrored { text(top); Spacer(minLength: 0) }
+                }
+                .task(id: top.player.id) {
+                    info = await PlayerPhotos.shared.info(for: top.player, teamID: teamID)
+                }
+            } else {
+                Color.clear.frame(height: 42)
+            }
+        }
+        .frame(maxWidth: .infinity)
+    }
+
+    private func text(_ top: TopPlayer) -> some View {
+        let goals = L.s("match_top_goals", top.goals ?? 0)
+        let assists = L.s("match_top_assists", top.assists ?? 0)
+        let stat = line == 0 ? "\(goals) · \(assists)" : line == 1 ? "\(assists) · \(goals)"
+            : L.s("match_top_apps", top.appearances ?? 0)
+        return VStack(alignment: mirrored ? .trailing : .leading, spacing: 2) {
+            Text(top.player.shortName)
+                .font(.system(size: 13, weight: .bold))
+                .foregroundStyle(MS.text)
+                .lineLimit(1)
+            Text(stat)
+                .font(.system(size: 11))
+                .foregroundStyle(MS.textSecondary)
+                .lineLimit(1)
         }
     }
 }
