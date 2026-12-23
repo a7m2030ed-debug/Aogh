@@ -34,7 +34,8 @@ final class ExtraMatches {
 
     private static let api = "https://www.thesportsdb.com/api/v1/json/123/"
 
-    private var loaded: [String: (at: Date, matches: [Match])] = [:]
+    /// partial: أحد المصدرين لم يردّ (حدّ الطلبات مثلاً)، فيعاد السؤال بعد دقيقتين.
+    private var loaded: [String: (at: Date, matches: [Match], partial: Bool)] = [:]
     private var task: Task<Void, Never>?
 
     /// مباريات يوم من هذه البطولات، مما وصل حتى الآن.
@@ -53,7 +54,7 @@ final class ExtraMatches {
         let now = Date()
         let stale = Self.sources.filter { source in
             guard let done = loaded[source.id] else { return true }
-            return now.timeIntervalSince(done.at) > Self.maxAge(done.matches, now: now)
+            return now.timeIntervalSince(done.at) > (done.partial ? 120 : Self.maxAge(done.matches, now: now))
         }
         guard !stale.isEmpty else { return }
         running = true
@@ -63,8 +64,10 @@ final class ExtraMatches {
                 guard let self else { return }
                 if let fresh {
                     let old = self.loaded[source.id]?.matches
-                    self.loaded[source.id] = (Date(), fresh)
-                    if old != fresh { self.version += 1 }
+                    // ما وصل من قبل لا يُمحى إن ردّ أحد المصدرين هذه المرة فقط
+                    let kept = fresh.partial && fresh.matches.isEmpty ? (old ?? []) : fresh.matches
+                    self.loaded[source.id] = (Date(), kept, fresh.partial)
+                    if old != kept { self.version += 1 }
                 }
             }
             self?.running = false
@@ -112,7 +115,9 @@ final class ExtraMatches {
             var request = URLRequest(url: url, timeoutInterval: 12)
             request.setValue("KoraTime/1.0 (football app)", forHTTPHeaderField: "User-Agent")
             let result = try? await URLSession.shared.data(for: request)
-            data = (result?.1 as? HTTPURLResponse)?.statusCode == 200 ? result?.0 : nil
+            let status = (result?.1 as? HTTPURLResponse)?.statusCode
+            // صفحة غير موجودة (موسم لم تُكتب صفحته بعد) جواب نهائي لا عطل: نص فارغ
+            data = status == 200 ? result?.0 : status == 404 ? Data() : nil
         }
         if let data { bodies[text] = (Date(), data) }
         return data ?? bodies[text]?.1
@@ -133,11 +138,14 @@ final class ExtraMatches {
         return trimmed
     }
 
-    private static func fetch(_ source: Source) async -> [Match]? {
-        let list = source.cup ? await cupEvents(source) : await leagueEvents(source)
-        guard let list else { return nil }
+    /// المباريات، ومعها «أحد المصدرين لم يردّ». nil: لا شيء من أيٍّ منهما.
+    private static func fetch(_ source: Source) async -> (matches: [Match], partial: Bool)? {
+        let events = source.cup ? await cupEvents(source) : await leagueEvents(source)
+        // TheSportsDB إن لم يردّ (حدّ الطلبات) لا يمنع صفحة ويكيبيديا: فيها النهائي
+        if events == nil && source.wiki.isEmpty { return nil }
+        let list = events ?? []
         let matches = list.compactMap { convert($0, source) }
-        guard !source.wiki.isEmpty else { return matches }
+        guard !source.wiki.isEmpty else { return (matches, false) }
         // ما ليس في TheSportsDB بعد، من ويكيبيديا، بشعارات الفريقين من مبارياته السابقة
         var badges: [String: URL] = [:]
         for match in matches {
@@ -147,9 +155,10 @@ final class ExtraMatches {
         let season = list.lazy.compactMap { text($0, "strSeason").map { String($0.prefix(4)) } }.first
             ?? String(Calendar.current.component(.year, from: Date()))
         var wiki: [Match] = []
+        var wikiFailed = false
         for page in source.wiki {
             guard let data = await get("https://en.wikipedia.org/w/index.php?title=\(season)_\(page)&action=raw", maxAge: 300),
-                  let body = String(data: data, encoding: .utf8) else { continue }
+                  let body = String(data: data, encoding: .utf8) else { wikiFailed = true; continue }
             for (index, box) in WikiBoxes.parse(body).enumerated() {
                 wiki.append(box.match(id: "wiki-\(source.id)-\(season)-\(page)-\(index)", competition: source.name,
                                       badges: badges, key: key))
@@ -160,7 +169,8 @@ final class ExtraMatches {
             && !extra.contains(where: { sameFixture($0, candidate) }) {
             extra.append(candidate)
         }
-        return matches + extra
+        if events == nil && wikiFailed { return nil }
+        return (matches + extra, events == nil || wikiFailed)
     }
 
     private static func cupEvents(_ source: Source) async -> [[String: Any]]? {

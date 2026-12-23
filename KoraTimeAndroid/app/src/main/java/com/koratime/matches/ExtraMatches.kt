@@ -5,6 +5,7 @@ import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.setValue
 import com.koratime.core.ArabicNames
 import com.koratime.core.Http
+import com.koratime.core.KTError
 import com.koratime.core.KTDate
 import com.koratime.core.ktJson
 import java.util.Calendar
@@ -54,7 +55,8 @@ object ExtraMatches {
 
     private const val API = "https://www.thesportsdb.com/api/v1/json/123/"
 
-    private class Loaded(val at: Long, val matches: List<Match>)
+    /** [partial]: أحد المصدرين لم يردّ (حدّ الطلبات مثلاً)، فيعاد السؤال بعد دقيقتين. */
+    private class Loaded(val at: Long, val matches: List<Match>, val partial: Boolean = false)
 
     private val loaded = ConcurrentHashMap<String, Loaded>()
     private var job: Job? = null
@@ -80,7 +82,7 @@ object ExtraMatches {
         val now = System.currentTimeMillis()
         val stale = sources.filter { source ->
             val done = loaded[source.id] ?: return@filter true
-            now - done.at > maxAge(done.matches, now)
+            now - done.at > if (done.partial) 2 * 60_000L else maxAge(done.matches, now)
         }
         if (stale.isEmpty()) return
         job = scope.launch {
@@ -88,8 +90,10 @@ object ExtraMatches {
                 val fresh = withContext(Dispatchers.IO) { runCatching { fetch(source) }.getOrNull() }
                 if (fresh != null) {
                     val old = loaded[source.id]?.matches
-                    loaded[source.id] = Loaded(System.currentTimeMillis(), fresh)
-                    if (fresh != old) version++
+                    // ما وصل من قبل لا يُمحى إن ردّ أحد المصدرين هذه المرة فقط
+                    val kept = if (fresh.second && fresh.first.isEmpty()) old.orEmpty() else fresh.first
+                    loaded[source.id] = Loaded(System.currentTimeMillis(), kept, partial = fresh.second)
+                    if (kept != old) version++
                 }
             }
         }
@@ -117,25 +121,33 @@ object ExtraMatches {
         return if (busy) 5 * 60_000L else 60 * 60_000L
     }
 
-    private suspend fun fetch(source: Source): List<Match>? {
+    /** المباريات، ومعها «أحد المصدرين لم يردّ». null: لا شيء من أيٍّ منهما. */
+    private suspend fun fetch(source: Source): Pair<List<Match>, Boolean>? {
         val events = if (source.cup) cupEvents(source) else leagueEvents(source)
-        events ?: return null
-        val matches = events.mapNotNull { convert(it, source) }
-        if (source.wiki.isEmpty()) return matches
+        // TheSportsDB إن لم يردّ (حدّ الطلبات) لا يمنع صفحة ويكيبيديا: فيها النهائي
+        if (events == null && source.wiki.isEmpty()) return null
+        val matches = events.orEmpty().mapNotNull { convert(it, source) }
+        if (source.wiki.isEmpty()) return matches to false
         // ما ليس في TheSportsDB بعد، من ويكيبيديا، بشعارات الفريقين من مبارياته السابقة
         val badges = matches.flatMap { listOf(key(it.homeName) to it.homeBadge, key(it.awayName) to it.awayBadge) }
             .filter { it.second != null }.toMap()
-        val season = events.firstNotNullOfOrNull { (it["strSeason"] as? JsonPrimitive)?.content?.take(4) }
+        val season = events.orEmpty().firstNotNullOfOrNull { (it["strSeason"] as? JsonPrimitive)?.content?.take(4) }
             ?: Calendar.getInstance().get(Calendar.YEAR).toString()
+        var wikiFailed = false
         val wiki = source.wiki.flatMap { page ->
             runCatching {
                 val text = Http.text("https://en.wikipedia.org/w/index.php?title=${season}_$page&action=raw", maxAgeSeconds = 300)
                 WikiBoxes.parse(text)
-            }.getOrDefault(emptyList())
+            }.getOrElse { error ->
+                // صفحة غير موجودة (موسم لم تُكتب صفحته بعد) جواب نهائي لا عطل
+                if (!(error is KTError && error.status in 400..499)) wikiFailed = true
+                emptyList()
+            }
         }.mapIndexed { index, box -> box.toMatch("wiki-${source.id}-$season-$index", source.name, badges) { key(it) } }
         val extra = wiki.filter { candidate -> matches.none { sameFixture(it, candidate) } }
             .distinctBy { listOf(key(it.homeName), key(it.awayName), it.kickoff?.time).joinToString() }
-        return matches + extra
+        if (events == null && wikiFailed) return null
+        return (matches + extra) to (events == null || wikiFailed)
     }
 
     private suspend fun cupEvents(source: Source): List<JsonObject>? {
