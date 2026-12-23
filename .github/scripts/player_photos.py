@@ -271,6 +271,63 @@ FOOTBALLER = "Q937857"
 wd_pacer = Pacer(0.4, 6.0)
 
 
+SPARQL = "https://query.wikidata.org/sparql"
+
+
+def wikidata_bulk():
+    """كل لاعب في ويكيداتا له رقم ESPN (P3681، الرقم نفسه في ESPN): صورته (P18)
+    واسمه العربي، بطلب واحد. يغني عن عشرات آلاف عمليات البحث بالاسم (وكانت
+    تُرفض بحدّ الطلبات فلا يُنجَز إلا مئات اللاعبين في الجولة)، ويطابق اللاعب
+    نفسه برقمه لا باسمه. {رقم ESPN: [رابط الصورة، الاسم العربي]}."""
+    query = ('SELECT ?espn ?image ?ar WHERE { ?p wdt:P3681 ?espn . '
+             'OPTIONAL { ?p wdt:P18 ?image } '
+             'OPTIONAL { ?p rdfs:label ?ar FILTER(LANG(?ar) = "ar") } }')
+    url = SPARQL + "?" + urllib.parse.urlencode({"query": query, "format": "json"})
+    body = None
+    for _ in range(3):
+        status, headers, data = fetch(url, timeout=180)
+        if status == 200:
+            body = data
+            break
+        log(f"  ✗ ويكيداتا الجماعية {status}")
+        if status != 429:
+            break
+        try:
+            pause = int((headers or {}).get("Retry-After", "60"))
+        except ValueError:
+            pause = 60
+        time.sleep(min(max(pause, 10), 120))
+    if not body:
+        return {}
+    try:
+        rows = json.loads(body)["results"]["bindings"]
+    except (ValueError, KeyError, TypeError):
+        return {}
+    found = {}
+    for row in rows:
+        espn = (row.get("espn") or {}).get("value", "").strip().split("/")[0]
+        if not espn.isdigit():
+            continue
+        entry = found.setdefault(espn, ["", ""])
+        image = (row.get("image") or {}).get("value", "")
+        if image and not entry[0]:
+            entry[0] = commons_thumb(urllib.parse.unquote(image.rsplit("/", 1)[-1]))
+        arabic = (row.get("ar") or {}).get("value", "").strip()
+        if arabic and not entry[1]:
+            entry[1] = arabic
+    return found
+
+
+def with_name(old, entry, arabic):
+    """keep_name، وإن لم يكن للاعب اسم عربي محفوظ فالاسم من ويكيداتا."""
+    entry = keep_name(old, entry)
+    if len(entry) <= 6 and arabic:
+        while len(entry) < 6:
+            entry.append("")
+        entry.append(arabic)
+    return entry
+
+
 def commons_thumb(filename, width=330):
     """رابط مصغّرة ملف من ويكيميديا كومنز باسمه."""
     import hashlib
@@ -563,6 +620,53 @@ def collect(base, out):
     log(f"جدد: {len(fresh)} | ينتظرون TheSportsDB: {len(db_queue)} "
         f"(منهم في مباريات اليوم وغد: {sum(1 for a in db_queue if a['day'] <= 1)})")
 
+    # ٠) ويكيداتا بطلب واحد: صورة كل لاعب واسمه العربي برقمه في ESPN، لمن في
+    # الملف أصلاً (المنتظرون وبلا أسماء)؛ والجدد في المرور السريع بعده
+    bulk = wikidata_bulk()
+    log(f"ويكيداتا بطلب واحد: {len(bulk)} لاعباً لهم رقم ESPN، بصورة "
+        f"{sum(1 for v in bulk.values() if v[0])} وباسم عربي {sum(1 for v in bulk.values() if v[1])}")
+    named = pictured = 0
+    for _, athletes in fetched:
+        for athlete in athletes:
+            hit = bulk.get(athlete["id"])
+            entry = players.get(athlete["id"])
+            if not hit or entry is None:
+                continue
+            if hit[1] and not (len(entry) > 6 and entry[6]):
+                while len(entry) < 7:
+                    entry.append("")
+                entry[6] = hit[1]
+                named += 1
+            if hit[0] and not entry[0]:
+                entry[0] = hit[0]
+                entry[4] = stamp
+                if len(entry) > 5:
+                    entry[5] = ""
+                pictured += 1
+    db_queue = [a for a in db_queue if not players.get(a["id"], [""])[0]]
+    log(f"  من ويكيداتا لمن في الملف: صور {pictured} | أسماء عربية {named}")
+
+    # ١) مرور سريع على كل الجدد: صورة ESPN (من شبكة توزيعها، ثمانية طلبات
+    # معاً) وإلا صورة ويكيداتا برقمه
+    quick = 0
+    for begin in range(0, len(fresh), 400):
+        if elapsed() > BUDGET * 0.45:
+            break
+        group = fresh[begin:begin + 400]
+        with concurrent.futures.ThreadPoolExecutor(8) as pool:
+            heads = list(pool.map(lambda a: espn_headshot(a["id"]), group))
+        for athlete, has in zip(group, heads):
+            athlete["espn_checked"] = True
+            hit = bulk.get(athlete["id"]) or ["", ""]
+            photo = "e" if has else hit[0]
+            if photo:
+                players[athlete["id"]] = with_name(players.get(athlete["id"]),
+                                                   [photo, athlete["nat"], "", athlete["pos"], stamp], hit[1])
+                quick += 1
+        save(out, players)
+    remaining = [a for a in fresh if not (a["id"] in players and players[a["id"]][4] == stamp)]
+    log(f"  المرور السريع: بصورة {quick} من {len(fresh)} جديداً، وبقي للبحث بالاسم {len(remaining)}")
+
     # ٤) TheSportsDB في خيط مستقل طوال الجولة، بتمهّله هو (طلب كل ١٢ ثانية)،
     # يأخذ من ينتظرونه بالأولوية ثم من لا تجد له ويكيبيديا صورة أولاً بأول
     lock = threading.Lock()
@@ -629,17 +733,18 @@ def collect(base, out):
             log(f"  ويكيداتا للمنتظرين: سُئل {wd_stats['asked']} ووجد {wd_stats['found']}")
 
     # لاعبو مباريات اليوم وغد أولاً، قبل الجدد من بقية الفرق
-    wikidata_backlog([a for a in db_queue if a["day"] <= 1], BUDGET * 0.35)
+    wikidata_backlog([a for a in db_queue if a["day"] <= 1], BUDGET * 0.5)
 
     # ١–٣) ESPN ثم ويكيبيديا، دفعة بعد دفعة بالأولوية، حتى ثلاثة أرباع الوقت
     done = found = 0
-    for start in range(0, len(fresh), CHUNK):
+    for start in range(0, len(remaining), CHUNK):
         if elapsed() > BUDGET * 0.75:
             log("انتهى وقت ويكيبيديا لهذه الجولة")
             break
-        chunk = fresh[start:start + CHUNK]
-        with concurrent.futures.ThreadPoolExecutor(4) as pool:
-            espn = dict(zip([a["id"] for a in chunk], pool.map(lambda a: espn_headshot(a["id"]), chunk)))
+        chunk = remaining[start:start + CHUNK]
+        with concurrent.futures.ThreadPoolExecutor(8) as pool:
+            espn = dict(zip([a["id"] for a in chunk],
+                            pool.map(lambda a: False if a.get("espn_checked") else espn_headshot(a["id"]), chunk)))
         photos = {a["id"]: "e" for a in chunk if espn[a["id"]]}
         missed = []
         try:
@@ -657,9 +762,14 @@ def collect(base, out):
         except SourceDown as error:
             log(f"  ✗ ويكيبيديا: {error} — البقية في الجولة القادمة")
         # ثم ويكيداتا وويكيبيديا العربية لمن بقي، قبل أن يُترك لـ TheSportsDB
-        if missed:
+        # البحث بالاسم في ويكيداتا طلب لكل لاعب: لمن يلعب اليوم أو غداً فقط،
+        # والبقية «db» (لم تُسأل ويكيداتا بعد) لـ TheSportsDB وللجولات القادمة
+        asked_wd = set()
+        urgent = [a for a in missed if a["day"] <= 1]
+        if urgent:
             try:
-                extra = wikidata_photos(missed)
+                extra = wikidata_photos(urgent)
+                asked_wd = {a["id"] for a in urgent}
                 photos.update(extra)
                 missed = [a for a in missed if a["id"] not in extra]
             except SourceDown as error:
@@ -667,18 +777,21 @@ def collect(base, out):
         with lock:
             for athlete in chunk:
                 if athlete["id"] in photos:
-                    players[athlete["id"]] = keep_name(players.get(athlete["id"]),
-                                                       [photos[athlete["id"]], athlete["nat"], "", athlete["pos"], stamp])
+                    players[athlete["id"]] = with_name(players.get(athlete["id"]),
+                                                       [photos[athlete["id"]], athlete["nat"], "", athlete["pos"], stamp],
+                                                       (bulk.get(athlete["id"]) or ["", ""])[1])
             for athlete in missed:
-                players[athlete["id"]] = keep_name(players.get(athlete["id"]),
-                                                   ["", athlete["nat"], "", athlete["pos"], stamp, "dw"])
+                marker = "dw" if athlete["id"] in asked_wd else "db"
+                players[athlete["id"]] = with_name(players.get(athlete["id"]),
+                                                   ["", athlete["nat"], "", athlete["pos"], stamp, marker],
+                                                   (bulk.get(athlete["id"]) or ["", ""])[1])
             recorded = len([a for a in chunk if a["id"] in photos]) + len(missed)
             save(out, players)
         for athlete in missed:
             waiting.put(athlete)
         done += recorded
         found += sum(1 for a in chunk if a["id"] in photos)
-        log(f"  {done}/{len(fresh)} — بصورة {found} | TheSportsDB: سُئل {stats['asked']} ووجد {stats['found']}")
+        log(f"  {done}/{len(remaining)} — بصورة {found} | TheSportsDB: سُئل {stats['asked']} ووجد {stats['found']}")
         if recorded < len(chunk):
             break
 
