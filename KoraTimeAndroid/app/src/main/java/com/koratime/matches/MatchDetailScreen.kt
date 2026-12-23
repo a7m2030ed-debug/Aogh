@@ -105,18 +105,27 @@ fun MatchDetailScreen(match: Match, arabicNames: Boolean, onBack: () -> Unit) {
     var failed by remember(match.id) { mutableStateOf(false) }
     var attempt by remember(match.id) { mutableIntStateOf(0) }
     var section by rememberSaveable(match.id) { mutableIntStateOf(0) }
+    // الصفحة ظاهرة والتشكيلة المتوقعة وأهم اللاعبين ما زالت تُجلب
+    var extrasPending by remember(match.id) { mutableStateOf(false) }
 
     LaunchedEffect(eventId, attempt) {
         if (eventId == null) return@LaunchedEffect
         while (true) {
             val live = (detail?.status ?: match.status) == MatchStatus.LIVE
             try {
+                // أول فتح: المباراة وحدها تظهر فوراً، ثم تُكمَّل بالمتوقعة وأهم اللاعبين
+                if (detail == null) {
+                    detail = MatchDetailLoader.load(eventId, match.kickoff, live, null, extras = false)
+                    extrasPending = true
+                }
                 detail = MatchDetailLoader.load(eventId, match.kickoff, live, detail)
+                extrasPending = false
                 failed = false
             } catch (error: CancellationException) {
                 throw error
             } catch (_: Exception) {
                 if (detail == null) failed = true
+                extrasPending = false
             }
             // أثناء المباراة كل نصف دقيقة، وقبلها كل دقيقتين لأن التشكيلة قد تُعلن
             val nowLive = (detail?.status ?: match.status) == MatchStatus.LIVE
@@ -171,7 +180,7 @@ fun MatchDetailScreen(match: Match, arabicNames: Boolean, onBack: () -> Unit) {
                     }
                     else -> when (section) {
                         0 -> DetailsSection(match, current, arabicNames)
-                        1 -> LineupSection(match, current, arabicNames)
+                        1 -> LineupSection(match, current, arabicNames, extrasPending)
                         2 -> EventsSection(current)
                         3 -> StatsSection(current)
                         else -> HeadToHeadSection(match, current, arabicNames)
@@ -882,9 +891,15 @@ private val yearDate get() = SimpleDateFormat("d/M/yy", Locale.US)
 
 /** تشكيلة فريق واحد على نصف ملعب، وزرّان للتبديل بين الفريقين، ثم البدلاء. */
 @Composable
-private fun LineupSection(match: Match, detail: MatchDetail, arabicNames: Boolean) {
+private fun LineupSection(match: Match, detail: MatchDetail, arabicNames: Boolean, pending: Boolean) {
     val home = detail.home
     val away = detail.away
+    if (home == null && away == null && pending) {
+        Box(Modifier.fillMaxWidth().padding(40.dp), contentAlignment = Alignment.Center) {
+            CircularProgressIndicator(color = MS.accent)
+        }
+        return
+    }
     if (home == null && away == null) {
         Notice(stringResource(R.string.match_lineup_unavailable))
         return
@@ -1130,7 +1145,11 @@ private fun PlayerChip(
     size: Dp = 42.dp,
     showPosition: Boolean = false
 ) {
-    val info by produceState(PlayerPhotos.cached(player), player.id) { value = PlayerPhotos.info(player, teamId) }
+    val info by produceState(PlayerPhotos.cached(player), player.id) {
+        // ما في الملف المُعدّ فوراً (الصورة والعلم والمركز)، ثم ما يجده البحث من الجهاز
+        if (value == null) PlayerPhotos.ready(player, teamId)?.let { value = it }
+        value = PlayerPhotos.info(player, teamId)
+    }
     // صورة لم تُحمَّل (رابط معطوب أو خادم رفض): الرقم في دائرة الفريق بدل دائرة فارغة
     var failed by remember(info?.photo) { mutableStateOf(false) }
     val photo = info?.photo?.takeUnless { failed }

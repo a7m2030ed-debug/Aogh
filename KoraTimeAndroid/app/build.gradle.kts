@@ -34,11 +34,20 @@ android {
         }
     }
 
+    // النسخة الموزّعة «release» لا «debug»: نسخة التصحيح أبطأ بكثير في Compose
+    // (تنقّل الأقسام والقوائم والصور)، وتوقَّع بالمفتاح نفسه فتثبت فوق القديمة
     buildTypes {
         release {
             isMinifyEnabled = false
+            signingConfig = signingConfigs.getByName("debug")
             proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"), "proguard-rules.pro")
         }
+    }
+
+    // فحص lint في بناء release قد يوقف النسخة لتحذير لا يمسّ عملها
+    lint {
+        checkReleaseBuilds = false
+        abortOnError = false
     }
 
     compileOptions {

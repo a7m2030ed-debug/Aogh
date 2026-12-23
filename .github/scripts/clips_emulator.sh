@@ -193,12 +193,15 @@ tap_last_text "مانشستر يونايتد|مان يونايتد|Manchester Un
 # دوري خارج الكبار (اليوناني): أولمبياكوس وأيك أثينا ٢٣ ديسمبر، تشكيلة متوقعة
 # وصور من لا يوجد في الملف المنشور بعد
 open_match 401896717
+adb shell dumpsys gfxinfo "$PKG" reset >/dev/null 2>&1 || true
 tap_text "التشكيلة|التشكيل المتوقع|Lineups|Predicted XI" "800 900"; sleep 30; shot 8c-greek-lineup
 adb shell input swipe 540 1900 540 700 300; sleep 3; shot 8c-greek-lineup-subs
 adb shell input swipe 540 700 540 1900 300; sleep 1
 tap_last_text "أيك أثينا|إيه إي كيه|AEK Athens" "285 810"; sleep 30; shot 8c-greek-lineup-away
 tap_text "التفاصيل|Details" "1000 900"; sleep 2; tap_text "الأحداث|Events" "600 900"; sleep 2
 tap_text "التشكيلة|التشكيل المتوقع|Lineups|Predicted XI" "800 900"; sleep 2; shot 8c-greek-tab-switch
+# سرعة الرسم أثناء التنقّل بين الأقسام: نسبة الإطارات المتأخرة وزمن الإطار
+adb shell dumpsys gfxinfo "$PKG" | grep -E "Total frames|Janky frames|50th|90th|95th|99th" | tee "$OUT/frames-match-page.txt" || true
 
 # أول مباراة لم تبدأ بعد في الأيام الثلاثة القادمة، من البطولات الكبرى إن وُجدت
 UPCOMING_ID=$(python3 "$(dirname "$0")/upcoming_match.py" || true)

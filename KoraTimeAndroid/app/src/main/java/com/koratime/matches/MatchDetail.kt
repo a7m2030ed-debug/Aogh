@@ -164,12 +164,22 @@ object MatchDetailLoader {
      * [previous] تفاصيل سابقة للمباراة نفسها: التشكيلة المتوقعة لا تتغيّر بين
      * تحديث وآخر، فلا نعيد جلب مباريات الفريقين السابقة كل نصف دقيقة.
      */
-    suspend fun load(eventId: String, kickoff: Date?, live: Boolean, previous: MatchDetail?): MatchDetail =
+    /**
+     * [extras] false: المباراة وحدها بطلب واحد، لتظهر الصفحة فوراً؛ ثم تُطلب ثانيةً
+     * بها لتضاف التشكيلة المتوقعة وأهم اللاعبين (أربعة طلبات أخرى) دون انتظارها.
+     */
+    suspend fun load(eventId: String, kickoff: Date?, live: Boolean, previous: MatchDetail?, extras: Boolean = true): MatchDetail =
         // ملف المباراة مئات الكيلوبايتات، ومعه مباراتا الفريقين السابقتان للتشكيلة
         // المتوقعة: تحليلها على الخيط الرئيسي كان يجمّد الصفحة فيبطئ التنقّل بين أقسامها
-        withContext(Dispatchers.Default) { loadNow(eventId, kickoff, live, previous) }
+        withContext(Dispatchers.Default) { loadNow(eventId, kickoff, live, previous, extras) }
 
-    private suspend fun loadNow(eventId: String, kickoff: Date?, live: Boolean, previous: MatchDetail?): MatchDetail = coroutineScope {
+    private suspend fun loadNow(
+        eventId: String,
+        kickoff: Date?,
+        live: Boolean,
+        previous: MatchDetail?,
+        extras: Boolean
+    ): MatchDetail = coroutineScope {
         val root = ktJson.parseToJsonElement(
             Http.text(SUMMARY + eventId, maxAgeSeconds = if (live) 20 else 120)
         ).jsonObject
@@ -203,7 +213,7 @@ object MatchDetailLoader {
         // «أهم اللاعبين» من قائمتي الفريقين، بالتوازي مع التشكيلة المتوقعة
         val slug = root.obj("header")?.obj("league")?.str("slug")
         val reusedTop = previous?.takeIf { it.eventId == eventId }?.topPlayers
-        val topJob = if (reusedTop == null) async { runCatching { topPlayers(slug, homeId, awayId) }.getOrNull() } else null
+        val topJob = if (reusedTop == null && extras) async { runCatching { topPlayers(slug, homeId, awayId) }.getOrNull() } else null
 
         val form = root.arr("lastFiveGames")?.objects().orEmpty()
         fun formOf(teamId: String?) = form.firstOrNull { it.obj("team")?.str("id") == teamId }
@@ -214,8 +224,8 @@ object MatchDetailLoader {
             val reuse = previous?.takeIf { it.eventId == eventId }
             if (home == null) home = reuse?.home?.takeIf { it.isPredicted }
             if (away == null) away = reuse?.away?.takeIf { it.isPredicted }
-            val h = if (home == null) async { predicted(homeId, formOf(homeId), start, eventId) } else null
-            val a = if (away == null) async { predicted(awayId, formOf(awayId), start, eventId) } else null
+            val h = if (home == null && extras) async { predicted(homeId, formOf(homeId), start, eventId) } else null
+            val a = if (away == null && extras) async { predicted(awayId, formOf(awayId), start, eventId) } else null
             h?.await()?.let { home = it }
             a?.await()?.let { away = it }
         }

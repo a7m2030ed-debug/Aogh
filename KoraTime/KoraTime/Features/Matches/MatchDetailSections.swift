@@ -640,6 +640,7 @@ struct LineupSectionView: View {
     let match: Match
     let detail: MatchDetailData
     let arabic: Bool
+    var pending = false
 
     /// 0 المضيف و1 الضيف: فريق واحد على نصف ملعب في كل مرة.
     @State private var side: Int?
@@ -647,7 +648,9 @@ struct LineupSectionView: View {
     var body: some View {
         let home = detail.home
         let away = detail.away
-        if home == nil && away == nil {
+        if home == nil && away == nil && pending {
+            ProgressView().tint(MS.accent).frame(maxWidth: .infinity).padding(40)
+        } else if home == nil && away == nil {
             MatchNotice(text: L.s("match_lineup_unavailable"))
         } else {
             let current = side ?? (home != nil ? 0 : 1)

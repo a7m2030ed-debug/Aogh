@@ -200,7 +200,10 @@ enum MatchDetailLoader {
 
     /// [previous] تفاصيل سابقة للمباراة نفسها: التشكيلة المتوقعة لا تتغيّر بين
     /// تحديث وآخر، فلا نعيد جلب مباريات الفريقين السابقة كل نصف دقيقة.
-    static func load(eventID: String, kickoff: Date?, live: Bool, previous: MatchDetailData?) async throws -> MatchDetailData {
+    /// [extras] false: المباراة وحدها بطلب واحد لتظهر الصفحة فوراً؛ ثم تُطلب ثانيةً
+    /// بها لتضاف التشكيلة المتوقعة وأهم اللاعبين دون انتظارها.
+    static func load(eventID: String, kickoff: Date?, live: Bool, previous: MatchDetailData?,
+                     extras: Bool = true) async throws -> MatchDetailData {
         let root = try await fetch(eventID, maxAge: live ? 20 : 120)
 
         let competition = root.obj("header")?.arr("competitions").first
@@ -213,7 +216,7 @@ enum MatchDetailLoader {
         // أهم اللاعبين بالتوازي مع التشكيلة المتوقعة، ومرة واحدة لكل مباراة
         let slug = root.obj("header")?.obj("league")?.str("slug")
         async let topTask = topPlayers(reusing: previous?.eventID == eventID ? previous?.topPlayers : nil,
-                                       slug: slug, homeID: homeID, awayID: awayID)
+                                       enabled: extras, slug: slug, homeID: homeID, awayID: awayID)
 
         let state = competition?.obj("status")?.obj("type")?.str("state")
         let status: Match.Status?
@@ -240,7 +243,7 @@ enum MatchDetailLoader {
         }
 
         // لا تشكيلة رسمية بعد: نأخذ تشكيلة كل فريق في آخر مباراة لعبها
-        if !played, home == nil || away == nil {
+        if extras, !played, home == nil || away == nil {
             let reuse = previous?.eventID == eventID ? previous : nil
             if home == nil, let kept = reuse?.home, kept.isPredicted { home = kept }
             if away == nil, let kept = reuse?.away, kept.isPredicted { away = kept }
@@ -287,9 +290,10 @@ enum MatchDetailLoader {
 
     /// من قائمة كل فريق في ESPN وأرقام لاعبيه هذا الموسم: الهدّاف، وأكثر لاعب وسط
     /// مساهمةً، وأكثر مدافع مشاركةً.
-    private static func topPlayers(reusing: TopPlayers?, slug: String?, homeID: String?, awayID: String?) async -> TopPlayers? {
+    private static func topPlayers(reusing: TopPlayers?, enabled: Bool, slug: String?,
+                                   homeID: String?, awayID: String?) async -> TopPlayers? {
         if let reusing { return reusing }
-        guard let slug else { return nil }
+        guard enabled, let slug else { return nil }
         async let home = team(slug: slug, id: homeID)
         async let away = team(slug: slug, id: awayID)
         guard let homeTop = await home, let awayTop = await away,

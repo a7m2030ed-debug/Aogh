@@ -76,7 +76,7 @@ jobs:
         working-directory: KoraTimeAndroid
         run: |
           set -o pipefail
-          gradle assembleDebug --no-daemon 2>&1 | tee "$RUNNER_TEMP/build.log"
+          gradle assembleRelease --no-daemon 2>&1 | tee "$RUNNER_TEMP/build.log"
 
       - name: أخطاء الترجمة
         if: failure()
@@ -96,7 +96,7 @@ jobs:
         working-directory: KoraTimeAndroid
         run: |
           set -euo pipefail
-          SOURCE=$(find app/build/outputs/apk/debug -name "*.apk" | head -1)
+          SOURCE=$(find app/build/outputs/apk/release -name "*.apk" | head -1)
           if [ -z "$SOURCE" ]; then echo "لم يُنتج أي ملف APK"; exit 1; fi
           cp "$SOURCE" "$GITHUB_WORKSPACE/KoraTime.apk"
           ls -lh "$GITHUB_WORKSPACE/KoraTime.apk"

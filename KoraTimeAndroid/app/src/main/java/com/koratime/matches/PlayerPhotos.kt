@@ -176,6 +176,10 @@ object PlayerPhotos {
         }
     }
 
+    /** ما في الملف المُعدّ عن اللاعب وحده، بلا بحث من الجهاز: لعرضه فوراً. */
+    suspend fun ready(player: LineupPlayer, teamId: String?): PlayerInfo? =
+        cache[player.id] ?: fromShared(player, teamId)?.first
+
     /** ما في الملف عن اللاعب، ومعه «يحتاج سؤال TheSportsDB من الجهاز؟». */
     private suspend fun fromShared(player: LineupPlayer, teamId: String?): Pair<PlayerInfo, Boolean>? {
         // ملف فريقه، وإن لم يُنشر بعد فالملف الكامل القديم

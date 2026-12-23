@@ -10,6 +10,8 @@ struct MatchDetailView: View {
 
     @State private var detail: MatchDetailData?
     @State private var failed = false
+    /// الصفحة ظاهرة والتشكيلة المتوقعة وأهم اللاعبين ما زالت تُجلب.
+    @State private var extrasPending = false
     // القسم الأول التشكيلة، ويمكن اختيار غيره عند التشغيل للقطات: -KTMatchSection stats
     @State private var section: MatchDetailTab = UserDefaults.standard.string(forKey: "KTMatchSection")
         .flatMap { name in MatchDetailTab.allCases.first { "\($0)" == name } } ?? .details
@@ -292,7 +294,7 @@ struct MatchDetailView: View {
                 case .details:
                     DetailsSectionView(match: match, detail: detail, arabic: settings.arabicNames)
                 case .lineups:
-                    LineupSectionView(match: match, detail: detail, arabic: settings.arabicNames)
+                    LineupSectionView(match: match, detail: detail, arabic: settings.arabicNames, pending: extrasPending)
                 case .events:
                     EventsSectionView(detail: detail)
                 case .stats:
@@ -320,13 +322,21 @@ struct MatchDetailView: View {
         guard let eventID = MatchDetailLoader.espnID(match) else { return }
         while !Task.isCancelled {
             do {
+                // أول فتح: المباراة وحدها تظهر فوراً، ثم تُكمَّل بالمتوقعة وأهم اللاعبين
+                if detail == nil {
+                    detail = try await MatchDetailLoader.load(eventID: eventID, kickoff: match.kickoff,
+                                                              live: status == .live, previous: nil, extras: false)
+                    extrasPending = true
+                }
                 detail = try await MatchDetailLoader.load(eventID: eventID,
                                                           kickoff: match.kickoff,
                                                           live: status == .live,
                                                           previous: detail)
+                extrasPending = false
                 failed = false
             } catch {
                 if Task.isCancelled { return }
+                extrasPending = false
                 if detail == nil { failed = true }
             }
             let seconds: UInt64 = status == .live ? 30 : 120
