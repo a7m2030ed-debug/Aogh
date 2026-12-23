@@ -34,6 +34,8 @@ import sys
 import threading
 import time
 import unicodedata
+
+import arabic_names as arabic
 import urllib.error
 import urllib.parse
 import urllib.request
@@ -302,21 +304,12 @@ def sparql_rows(query, status_out=None):
     return None
 
 
-FOLD = str.maketrans({"ø": "o", "ł": "l", "đ": "d", "ß": "ss", "æ": "ae", "œ": "oe", "ı": "i", "ð": "d", "þ": "th"})
-
-
-def fold(text):
-    """كلمات الاسم بلا علامات: «Gustavo Sá» ← ("gustavo", "sa")."""
-    text = unicodedata.normalize("NFKD", (text or "").lower().translate(FOLD))
-    text = "".join(c for c in text if not unicodedata.combining(c))
-    return tuple(re.findall(r"[a-z0-9]+", text))
-
-
-def wikidata_people():
-    """لاعبو كرة القدم في ويكيداتا بصورة وتاريخ ميلاد، بتاريخ الميلاد:
+def wikidata_people(words):
+    """لاعبو كرة القدم في ويكيداتا بتاريخ ميلاد وصورة أو اسم عربي، بتاريخ الميلاد:
     {"2004-11-11": [(أسماؤه، رابط الصورة، الاسم العربي)]}. أكثر اللاعبين بلا
-    رقم ESPN هناك، فيطابَق لاعب ESPN باسمه وتاريخ ميلاده معاً. استعلام لكل
-    أربع سنوات ميلاد، ويُقسَم إلى سنة سنة إن لم يُجب."""
+    رقم ESPN هناك، فيطابَق لاعب ESPN باسمه وتاريخ ميلاده معاً. ومن أسمائهم
+    بالصيغتين يتعلّم القاموس words كتابة كل كلمة بالعربية. استعلام لكل أربع
+    سنوات ميلاد، ويُقسَم إلى سنة سنة إن طال عن حدّ الخادم."""
     items = {}
     down = []
 
@@ -324,11 +317,13 @@ def wikidata_people():
         if down:
             return
         query = ('SELECT ?p ?dob ?image ?en ?mul ?ar WHERE { '
-                 '?p wdt:P106 wd:Q937857 ; wdt:P18 ?image ; wdt:P569 ?dob . '
+                 '?p wdt:P106 wd:Q937857 ; wdt:P569 ?dob . '
                  f'FILTER(?dob >= "{start}-01-01T00:00:00Z"^^xsd:dateTime && ?dob < "{end}-01-01T00:00:00Z"^^xsd:dateTime) '
+                 'OPTIONAL { ?p wdt:P18 ?image } '
+                 'OPTIONAL { ?p rdfs:label ?ar FILTER(LANG(?ar) = "ar") } '
+                 'FILTER(BOUND(?image) || BOUND(?ar)) '
                  'OPTIONAL { ?p rdfs:label ?en FILTER(LANG(?en) = "en") } '
-                 'OPTIONAL { ?p rdfs:label ?mul FILTER(LANG(?mul) = "mul") } '
-                 'OPTIONAL { ?p rdfs:label ?ar FILTER(LANG(?ar) = "ar") } }')
+                 'OPTIONAL { ?p rdfs:label ?mul FILTER(LANG(?mul) = "mul") } }')
         status = [0]
         rows = sparql_rows(query, status)
         if rows is None:
@@ -359,10 +354,40 @@ def wikidata_people():
         take(start, min(start + 4, last))
     people = {}
     for item in items.values():
-        if item["names"] and item["image"]:
-            for day in item["dob"]:
-                people.setdefault(day, []).append((item["names"], item["image"], item["ar"]))
+        if not item["names"]:
+            continue
+        if item["ar"]:
+            words.learn(item["names"], item["ar"])
+        ar = " ".join(arabic.arabic_words(item["ar"]) or [])
+        for day in item["dob"]:
+            people.setdefault(day, []).append((item["names"], item["image"], ar))
     return people
+
+
+def wikidata_clubs(words):
+    """الأندية والمنتخبات بأسمائها العربية: {مفتاح الاسم الإنجليزي: الاسم العربي}،
+    ومنها يتعلّم القاموس words كلمات أسماء الأندية. مفتاح لناديين باسمين
+    عربيين مختلفين يُترك (لا نعرف أيهما)."""
+    query = ('SELECT ?en ?ar WHERE { VALUES ?type { wd:Q476028 wd:Q6979593 } '
+             '?c wdt:P31 ?type ; rdfs:label ?ar . FILTER(LANG(?ar) = "ar") '
+             '{ ?c rdfs:label ?en } UNION { ?c skos:altLabel ?en } FILTER(LANG(?en) IN ("en", "mul")) }')
+    found, clash = {}, set()
+    for row in sparql_rows(query) or []:
+        english = (row.get("en") or {}).get("value", "")
+        name = arabic.clean_club((row.get("ar") or {}).get("value", ""))
+        key = arabic.team_key(english)
+        if not key or not arabic.arabic_words(name):
+            continue
+        words.learn({tuple(t for t in fold(english) if t not in arabic.TEAM_NOISE)}, name)
+        if found.get(key, name) != name:
+            clash.add(key)
+        found.setdefault(key, name)
+    for key in clash:
+        found.pop(key, None)
+    return found
+
+
+fold = arabic.fold
 
 
 def match_person(athlete, people):
@@ -663,12 +688,17 @@ def collect(base, out):
     # الصور جاهزة قبل أن يلعب الفريق، وكل جولة تكمل من حيث توقفت سابقتها
     checked = EXTRA.setdefault("rosters", {})
     sweep_before = (today - datetime.timedelta(days=SWEEP_DAYS)).strftime("%Y%m%d")
+    # أول جولة بعد إضافة الأسماء المركّبة تمرّ على كل الفرق مرة، ليُسمّى كل لاعب
+    if "arnames" not in EXTRA:
+        sweep_before = "99999999"
+    all_teams = list(teams)
     leagues = [slug for slug in all_leagues() if slug not in LEAGUES]
     with concurrent.futures.ThreadPoolExecutor(4) as pool:
         for found_teams in pool.map(league_teams, leagues):
             for entry in found_teams:
                 if entry[1] not in seen_teams:
                     seen_teams.add(entry[1])
+                    all_teams.append(entry)
                     if checked.get(entry[1], "") < sweep_before:
                         teams.append(entry)
     log(f"بطولات: {len(LEAGUES) + len(leagues)} | فرق للفحص: {len(teams)} "
@@ -725,16 +755,24 @@ def collect(base, out):
     bulk = wikidata_bulk()
     log(f"ويكيداتا بطلب واحد: {len(bulk)} لاعباً لهم رقم ESPN، بصورة "
         f"{sum(1 for v in bulk.values() if v[0])} وباسم عربي {sum(1 for v in bulk.values() if v[1])}")
-    people = wikidata_people()
-    log(f"ويكيداتا بالاسم وتاريخ الميلاد: {sum(len(v) for v in people.values())} لاعباً بصورة")
+    words, club_words = arabic.Dictionary(), arabic.Dictionary()
+    people = wikidata_people(words)
+    everyone = [p for day in people.values() for p in day]
+    log(f"ويكيداتا بالاسم وتاريخ الميلاد: {len(everyone)} لاعباً، بصورة {sum(1 for p in everyone if p[1])} "
+        f"وباسم عربي {sum(1 for p in everyone if p[2])} | قاموس الكلمات: {len(words)} كلمة")
+    with_dob = dated = matched = 0
     for _, athletes in fetched:
         for athlete in athletes:
-            if athlete["id"] in bulk and bulk[athlete["id"]][0]:
+            if athlete["id"] in bulk and bulk[athlete["id"]][0] and bulk[athlete["id"]][1]:
                 continue
+            with_dob += 1 if len(athlete.get("dob") or "") == 10 else 0
+            dated += 1 if (athlete.get("dob") or "")[:10] in people else 0
             person = match_person(athlete, people)
             if person:
+                matched += 1
                 old = bulk.get(athlete["id"]) or ["", ""]
-                bulk[athlete["id"]] = [person[0], old[1] or person[1]]
+                bulk[athlete["id"]] = [old[0] or person[0], old[1] or person[1]]
+    log(f"  مطابقة الميلاد: بتاريخ ميلاد {with_dob} | في يوم له لاعبون في ويكيداتا {dated} | طابق {matched}")
     named = pictured = 0
     for _, athletes in fetched:
         for athlete in athletes:
@@ -933,6 +971,14 @@ def collect(base, out):
         snapshot = dict(players)
     players = snapshot
 
+    # الأسماء العربية لمن ليس له اسم عربي حقيقي، وللفرق والمدربين
+    if len(words) > 1000:
+        clubs = wikidata_clubs(club_words)
+        log(f"الأندية في ويكيداتا بأسماء عربية: {len(clubs)} | كلمات الأندية: {len(club_words)}")
+        name_everyone(players, fetched, all_teams, clubs, words, club_words)
+    else:
+        log("قاموس الكلمات لم يُبنَ هذه الجولة (ويكيداتا لم تُجب): الأسماء المركّبة كما هي")
+
     # الفريق يُعدّ مُراجَعاً إذا فُحص كل جدده في هذه الجولة؛ وإلا يعود في القادمة
     for team_id, ids in team_fresh.items():
         if all(i in players and players[i][4] == stamp for i in ids):
@@ -946,6 +992,54 @@ def collect(base, out):
         file.write(str(left))
     with_photo = sum(1 for p in players.values() if p[0])
     log(f"بقي من الجدد: {left}. المجموع {len(players)}، منهم بصورة {with_photo}")
+
+
+BUNDLED = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "..",
+                       "KoraTimeAndroid", "app", "src", "main", "assets", "ar-names.json")
+
+
+def name_everyone(players, fetched, teams, clubs, words, club_words):
+    """أسماء عربية مركّبة لكل لاعب وفريق ومدرب بلا اسم عربي حقيقي، كما يعرض
+    365 كل الأسماء بالعربية. تُحفظ منفصلة (arnames وteamnames) فلا تُحسب اسماً
+    حقيقياً: يحلّ محلها الحقيقي متى وُجد، ويضعها shards.py في ملفات التطبيق."""
+    generated = EXTRA.setdefault("arnames", {})
+    count = 0
+    for _, athletes in fetched:
+        for athlete in athletes:
+            entry = players.get(athlete["id"])
+            if entry is None:
+                continue
+            if len(entry) > 6 and entry[6]:
+                generated.pop(athlete["id"], None)
+                continue
+            name = arabic.arabize(athlete["name"], athlete["nat"], words)
+            if name:
+                generated[athlete["id"]] = name
+                count += 1
+    # المدربون بلا اسم عربي: [عربي، إنجليزي، صورة، جنسية، يوم الفحص]
+    coaches = 0
+    for coach in (EXTRA.get("coaches") or {}).values():
+        if isinstance(coach, list) and len(coach) > 3 and not coach[0] and coach[1]:
+            coach[0] = arabic.arabize(coach[1], coach[3], words)
+            coaches += 1 if coach[0] else 0
+    # الفرق: ما في قاموس التطبيق المضمَّن يبقى له، والبقية من ويكيداتا أو كلمة كلمة
+    try:
+        bundled = {arabic.app_key(k) for k in (json.load(open(BUNDLED)).get("teams") or {})}
+    except (OSError, ValueError):
+        bundled = set()
+    names = EXTRA.setdefault("teamnames", {})
+    known = composed = 0
+    for _, _, team_name in teams:
+        if not team_name or arabic.app_key(team_name) in bundled:
+            continue
+        hit = clubs.get(arabic.team_key(team_name))
+        name = hit or arabic.team_arabic(team_name, clubs, club_words, words)
+        if name:
+            names[team_name] = name
+            known += 1 if hit else 0
+            composed += 0 if hit else 1
+    log(f"  أسماء مركّبة: لاعبون {count} | مدربون {coaches} | فرق من ويكيداتا {known} ومركّبة {composed} "
+        f"(وفي قاموس التطبيق {len(bundled)})")
 
 
 # ما في الملف غير اللاعبين (المدربون والملاعب والقنوات من team_data.py)، يُحفظ كما هو

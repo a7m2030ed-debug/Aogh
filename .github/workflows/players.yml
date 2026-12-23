@@ -16,6 +16,7 @@ on:
       - ".github/scripts/player_photos.py"
       - ".github/scripts/team_data.py"
       - ".github/scripts/shards.py"
+      - ".github/scripts/arabic_names.py"
       - ".github/workflows/players.yml"
       - "KoraTime/**"
       - "KoraTimeAndroid/**"
