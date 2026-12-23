@@ -21,11 +21,13 @@ final class ExtraMatches {
         let name: String
         var cup = false
         var wiki: [String] = []
+        /// دوري في ESPN فيه فرق البطولة، شعاراتها لما لا شعار له من ويكيبيديا.
+        var logos: String? = nil
     }
 
     private static let sources: [Source] = [
         Source(id: "saudicups", league: "5650", name: "Saudi Super Cup", cup: true,
-               wiki: ["Saudi_Super_Cup_final", "Saudi_Super_Cup"]),
+               wiki: ["Saudi_Super_Cup_final", "Saudi_Super_Cup"], logos: "ksa.1"),
         Source(id: "yelo", league: "5627", name: "Saudi First Division"),
         Source(id: "egypt", league: "4829", name: "Egyptian Premier League"),
         Source(id: "adnoc", league: "4678", name: "UAE Pro League"),
@@ -147,7 +149,7 @@ final class ExtraMatches {
         let matches = list.compactMap { convert($0, source) }
         guard !source.wiki.isEmpty else { return (matches, false) }
         // ما ليس في TheSportsDB بعد، من ويكيبيديا، بشعارات الفريقين من مبارياته السابقة
-        var badges: [String: URL] = [:]
+        var badges = await espnLogos(source.logos)
         for match in matches {
             if let badge = match.homeBadge { badges[key(match.homeName)] = badge }
             if let badge = match.awayBadge { badges[key(match.awayName)] = badge }
@@ -171,6 +173,25 @@ final class ExtraMatches {
         }
         if events == nil && wikiFailed { return nil }
         return (matches + extra, events == nil || wikiFailed)
+    }
+
+    /// شعارات فرق دوري من ESPN باسم الفريق، تُحفظ يوماً.
+    private static func espnLogos(_ league: String?) async -> [String: URL] {
+        guard let league,
+              let data = await get("https://site.api.espn.com/apis/site/v2/sports/soccer/\(league)/teams", maxAge: 86_400),
+              let root = try? JSONSerialization.jsonObject(with: data) as? [String: Any],
+              let sport = (root["sports"] as? [[String: Any]])?.first,
+              let found = (sport["leagues"] as? [[String: Any]])?.first,
+              let teams = found["teams"] as? [[String: Any]] else { return [:] }
+        var logos: [String: URL] = [:]
+        for item in teams {
+            guard let team = item["team"] as? [String: Any],
+                  let name = text(team, "displayName"),
+                  let href = (team["logos"] as? [[String: Any]])?.first.flatMap({ text($0, "href") }),
+                  let url = URL(string: href) else { continue }
+            logos[key(name)] = url
+        }
+        return logos
     }
 
     private static func cupEvents(_ source: Source) async -> [[String: Any]]? {

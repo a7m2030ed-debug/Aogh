@@ -41,12 +41,14 @@ object ExtraMatches {
         val name: String,
         val cup: Boolean = false,
         /** صفحات ويكيبيديا بعد سنة الموسم، فيها مربّعات المباريات. */
-        val wiki: List<String> = emptyList()
+        val wiki: List<String> = emptyList(),
+        /** دوري في ESPN فيه فرق البطولة، شعاراتها لما لا شعار له من ويكيبيديا. */
+        val logos: String? = null
     )
 
     private val sources = listOf(
         Source("saudicups", "5650", "Saudi Super Cup", cup = true,
-            wiki = listOf("Saudi_Super_Cup_final", "Saudi_Super_Cup")),
+            wiki = listOf("Saudi_Super_Cup_final", "Saudi_Super_Cup"), logos = "ksa.1"),
         Source("yelo", "5627", "Saudi First Division"),
         Source("egypt", "4829", "Egyptian Premier League"),
         Source("adnoc", "4678", "UAE Pro League"),
@@ -129,7 +131,8 @@ object ExtraMatches {
         val matches = events.orEmpty().mapNotNull { convert(it, source) }
         if (source.wiki.isEmpty()) return matches to false
         // ما ليس في TheSportsDB بعد، من ويكيبيديا، بشعارات الفريقين من مبارياته السابقة
-        val badges = matches.flatMap { listOf(key(it.homeName) to it.homeBadge, key(it.awayName) to it.awayBadge) }
+        val badges = espnLogos(source.logos) + matches
+            .flatMap { listOf(key(it.homeName) to it.homeBadge, key(it.awayName) to it.awayBadge) }
             .filter { it.second != null }.toMap()
         val season = events.orEmpty().firstNotNullOfOrNull { (it["strSeason"] as? JsonPrimitive)?.content?.take(4) }
             ?: Calendar.getInstance().get(Calendar.YEAR).toString()
@@ -148,6 +151,26 @@ object ExtraMatches {
             .distinctBy { listOf(key(it.homeName), key(it.awayName), it.kickoff?.time).joinToString() }
         if (events == null && wikiFailed) return null
         return (matches + extra) to (events == null || wikiFailed)
+    }
+
+    /** شعارات فرق دوري من ESPN باسم الفريق، تُحفظ يوماً. */
+    private suspend fun espnLogos(league: String?): Map<String, String?> {
+        league ?: return emptyMap()
+        return runCatching {
+            val root = ktJson.parseToJsonElement(
+                Http.text("https://site.api.espn.com/apis/site/v2/sports/soccer/$league/teams", maxAgeSeconds = 86_400)
+            ) as? JsonObject
+            val sports = root?.get("sports") as? JsonArray
+            val leagues = (sports?.firstOrNull() as? JsonObject)?.get("leagues") as? JsonArray
+            val teams = (leagues?.firstOrNull() as? JsonObject)?.get("teams") as? JsonArray
+            teams.orEmpty().mapNotNull { item ->
+                val team = (item as? JsonObject)?.get("team") as? JsonObject ?: return@mapNotNull null
+                val name = team.str("displayName") ?: return@mapNotNull null
+                val logo = ((team["logos"] as? JsonArray)?.firstOrNull() as? JsonObject)?.str("href")
+                    ?: return@mapNotNull null
+                key(name) to logo
+            }.toMap()
+        }.getOrDefault(emptyMap())
     }
 
     private suspend fun cupEvents(source: Source): List<JsonObject>? {
