@@ -1,0 +1,30 @@
+name: فحص صور API-Football
+
+# فحص لمرة واحدة بالحساب المجاني قبل الاعتماد على المصدر: كم لاعباً له صورة
+# حقيقية في الدوريات التي نهتم بها، مقارنة بما عندنا. يحتاج سرّ المستودع
+# APIFOOTBALL_KEY، وبدونه ينتهي فوراً.
+on:
+  workflow_dispatch:
+  push:
+    branches: [claude/kora-time-ios-app-q9dalt]
+    paths:
+      - .github/scripts/apif_check.py
+      - .github/workflows/apif-check.yml
+
+concurrency:
+  group: apif-check
+  cancel-in-progress: false
+
+jobs:
+  check:
+    name: تغطية الصور
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@v4
+      - name: الفحص
+        env:
+          APIFOOTBALL_KEY: ${{ secrets.APIFOOTBALL_KEY }}
+        run: python3 .github/scripts/apif_check.py
