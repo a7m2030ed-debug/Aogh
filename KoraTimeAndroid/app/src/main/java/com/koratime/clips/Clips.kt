@@ -282,8 +282,12 @@ class ClipsViewModel : ViewModel() {
             val fetched = withContext(Dispatchers.IO) { fetchAll() }.filterNot { it.id in longIds }
             Perf.log("clips net ${fetched.size} ${System.currentTimeMillis() - begin}ms")
             if (fetched.isNotEmpty()) {
-                // القائمة المحفوظة لا تُبدَّل تحت من بدأ يتنقّل فيها: الجديدة للفتح القادم
-                if (!fromSaved || page == 0) {
+                if (fromSaved) {
+                    // المقطع الظاهر (وما قبله) يبقى مكانه ولا يُعاد تحميله؛ الجديد بعده
+                    val kept = clips.take(page + 1)
+                    val keptIds = kept.mapTo(HashSet()) { it.id }
+                    clips = kept + fetched.filterNot { it.id in keptIds }
+                } else {
                     clips = fetched
                     page = 0
                 }

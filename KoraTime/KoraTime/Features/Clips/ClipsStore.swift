@@ -278,8 +278,13 @@ final class ClipsStore {
             .sorted { ($0.published ?? .distantPast) > ($1.published ?? .distantPast) }
 
         if !result.isEmpty {
-            // القائمة المحفوظة لا تُبدَّل تحت من بدأ يتنقّل فيها: الجديدة للفتح القادم
-            if !fromSaved || currentID == clips.first?.id {
+            if fromSaved {
+                // المقطع الظاهر (وما قبله) يبقى مكانه ولا يُعاد تحميله؛ الجديد بعده
+                let index = clips.firstIndex { $0.id == currentID } ?? 0
+                let kept = Array(clips.prefix(index + 1))
+                let keptIDs = Set(kept.map(\.id))
+                clips = kept + result.filter { !keptIDs.contains($0.id) }
+            } else {
                 clips = result
                 currentID = result.first?.id
             }
