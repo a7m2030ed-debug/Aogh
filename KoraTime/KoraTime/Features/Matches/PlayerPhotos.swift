@@ -399,7 +399,7 @@ actor PlayerPhotos {
         }
         let commons = "https://upload.wikimedia.org/wikipedia/commons/"
         if url.hasPrefix(commons) {
-            let rest = url.dropFirst(commons.count).split(separator: "?", maxSplits: 1)[0]
+            let rest = url.dropFirst(commons.count).split(separator: "?", maxSplits: 1).first ?? ""
             let parts = rest.split(separator: "/", omittingEmptySubsequences: false)
             let hex = CharacterSet(charactersIn: "0123456789abcdef")
             if parts.count == 3, parts[0].count == 1, parts[1].count == 2,

@@ -250,7 +250,7 @@ private fun RootScreen(
         clips.loadIfNeeded(activityContext.applicationContext)
         // مشغّل يوتيوب يُجهَّز معها: صفحته ومكتبته فقط، بلا أي مقطع ولا صوت،
         // فلا ينتظر أول مقطع تحميل المشغّل نفسه عند فتح التبويب
-        clips.player(activityContext)
+        clips.players(activityContext)
     }
 
     // تفضيلات جديدة تعني ترتيب مباريات مختلفاً وخلاصات أخبار مختلفة

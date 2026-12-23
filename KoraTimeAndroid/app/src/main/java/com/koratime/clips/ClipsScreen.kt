@@ -1,5 +1,6 @@
 package com.koratime.clips
 
+import androidx.compose.ui.zIndex
 import com.koratime.core.Perf
 import android.annotation.SuppressLint
 import android.content.Context
@@ -91,7 +92,7 @@ fun ClipsScreen(model: ClipsViewModel) {
     // المشغّل يبدأ تحميل يوتيوب الآن، والقائمة ما زالت تُجلب
     val context = LocalContext.current
     LaunchedEffect(Unit) { model.loadIfNeeded(context.applicationContext) }
-    val player = remember(model) { model.player(context) }
+    val players = remember(model) { model.players(context) }
 
     val clips = model.clips
     when {
@@ -107,13 +108,15 @@ fun ClipsScreen(model: ClipsViewModel) {
             onAction = { model.reload() }
         )
 
-        else -> ClipsFeed(model, clips, player)
+        else -> ClipsFeed(model, clips, players)
     }
 }
 
 @Composable
-private fun ClipsFeed(model: ClipsViewModel, clips: List<Clip>, player: ClipPlayerView) {
+private fun ClipsFeed(model: ClipsViewModel, clips: List<Clip>, players: List<ClipPlayerView>) {
     val context = LocalContext.current
+    // الظاهر الآن؛ يُقرأ عند التنفيذ لا عند الإنشاء، فالتبديل بين المشغّلين لا يترك أوامر للقديم
+    fun activePlayer() = players[model.active]
     val pager = rememberPagerState(initialPage = model.page.coerceIn(0, clips.size - 1)) { clips.size }
     LaunchedEffect(pager.settledPage) { model.page = pager.settledPage }
     // قائمة جديدة بعد التحديث تبدأ من أحدث مقطع
@@ -135,25 +138,34 @@ private fun ClipsFeed(model: ClipsViewModel, clips: List<Clip>, player: ClipPlay
     // يُسمح بالتشغيل: مقطع ظاهر يعمل هنا، ولم يوقفه المستخدم بلمسة
     val canPlay by rememberUpdatedState(current != null && !youtubeOnly && !stalled && !paused)
     var requestedAt by remember { mutableStateOf(0L) }
-    DisposableEffect(player) {
-        player.onPlaying = {
-            if (!playing && requestedAt > 0) Perf.log("clip playing ${System.currentTimeMillis() - requestedAt}ms")
-            playing = true; paused = false
-            playingFor = if (ClipsDebug.testVideo != null) currentId else player.currentVideo
+    DisposableEffect(players) {
+        players.forEach { player ->
+            player.onPlaying = {
+                if (player === activePlayer()) {
+                    if (!playing && requestedAt > 0) Perf.log("clip playing ${System.currentTimeMillis() - requestedAt}ms")
+                    playing = true; paused = false
+                    playingFor = if (ClipsDebug.testVideo != null) currentId else player.currentVideo
+                }
+            }
+            player.onProgress = { now, total ->
+                if (player === activePlayer()) {
+                    position = now; duration = total
+                    // احتياط: طول عرفه المشغّل بعد البدء
+                    val id = player.currentVideo
+                    if (total > ClipSources.MAX_SECONDS && id != null && ClipsDebug.testVideo == null) model.markLong(id)
+                }
+            }
+            // المجهِّز أيضاً: مقطع ممنوع أو طويل يُعرف قبل الوصول إليه
+            player.onUnplayable = { id -> model.youtubeOnly[id] = true }
+            player.onTooLong = { id -> model.markLong(id) }
         }
-        player.onProgress = { now, total ->
-            position = now; duration = total
-            // احتياط: طول عرفه المشغّل بعد البدء
-            val id = player.currentVideo
-            if (total > ClipSources.MAX_SECONDS && id != null && ClipsDebug.testVideo == null) model.markLong(id)
-        }
-        player.onUnplayable = { id -> model.youtubeOnly[id] = true }
-        player.onTooLong = { id -> model.markLong(id) }
-        // الخروج من التبويب يوقف المقطع ويُبقي المشغّل جاهزاً للرجوع
+        // الخروج من التبويب يوقف المقطع ويُبقي المشغّلين جاهزين للرجوع
         onDispose {
-            player.pause()
-            player.onPlaying = {}
-            player.onProgress = { _, _ -> }; player.onUnplayable = {}; player.onTooLong = {}
+            players.forEach { player ->
+                player.pause()
+                player.onPlaying = {}
+                player.onProgress = { _, _ -> }; player.onUnplayable = {}; player.onTooLong = {}
+            }
         }
     }
 
@@ -163,11 +175,30 @@ private fun ClipsFeed(model: ClipsViewModel, clips: List<Clip>, player: ClipPlay
         requestedAt = System.currentTimeMillis()
         val id = current?.id
         val test = ClipsDebug.testVideo
+        val standby = players[1 - model.active]
         when {
-            test != null -> player.loadTestVideo(test)
-            id != null && !youtubeOnly && !stalled -> player.loadVideo(id)
-            else -> player.stopVideo()
+            test != null -> activePlayer().loadTestVideo(test)
+            id != null && !youtubeOnly && !stalled && standby.currentVideo == id -> {
+                // جهّزه المشغّل الآخر: يصير هو الظاهر ويبدأ من مخزونه فوراً
+                Perf.log("clip ready in standby $id")
+                val previous = activePlayer()
+                model.active = 1 - model.active
+                previous.pause()
+                standby.loadVideo(id)
+            }
+            id != null && !youtubeOnly && !stalled -> activePlayer().loadVideo(id)
+            else -> activePlayer().stopVideo()
         }
+    }
+
+    // المقطع التالي يُجهَّز في المشغّل الآخر بعد أن يبدأ الظاهر فعلاً، فلا يزاحمه على الشبكة
+    val next = clips.getOrNull(pager.settledPage + 1)
+    LaunchedEffect(next?.id, playingFor) {
+        val id = next?.id ?: return@LaunchedEffect
+        if (ClipsDebug.testVideo != null || playingFor == null || playingFor != current?.id) return@LaunchedEffect
+        if (model.youtubeOnly[id] == true || model.stalled[id] == true) return@LaunchedEffect
+        delay(1200)
+        players[1 - model.active].prepare(id)
     }
 
     // مقطع علِق في التحميل: محاولة ثانية بعد ١٥ ثانية، وبعد ١٥ أخرى بطاقة
@@ -187,7 +218,7 @@ private fun ClipsFeed(model: ClipsViewModel, clips: List<Clip>, player: ClipPlay
             if (!retried) {
                 retried = true
                 waited = 0
-                player.reload(id)
+                activePlayer().reload(id)
             } else {
                 model.stalled[id] = true
                 return@LaunchedEffect
@@ -197,16 +228,16 @@ private fun ClipsFeed(model: ClipsViewModel, clips: List<Clip>, player: ClipPlay
 
     // السحب يوقف المقطع؛ إن رجع المستخدم لنفس الصفحة يكمل من حيث وقف
     LaunchedEffect(scrolling) {
-        if (scrolling) player.pause()
-        else if (canPlay) player.play()
+        if (scrolling) activePlayer().pause()
+        else if (canPlay) activePlayer().play()
     }
 
     // المشغّل يتوقف إذا خرج المستخدم من التطبيق ويكمل إذا رجع
     DisposableEffect(lifecycle) {
         val observer = LifecycleEventObserver { _, event ->
             when (event) {
-                Lifecycle.Event.ON_PAUSE -> player.pause()
-                Lifecycle.Event.ON_RESUME -> if (canPlay) player.play()
+                Lifecycle.Event.ON_PAUSE -> activePlayer().pause()
+                Lifecycle.Event.ON_RESUME -> if (canPlay) activePlayer().play()
                 else -> Unit
             }
         }
@@ -223,15 +254,21 @@ private fun ClipsFeed(model: ClipsViewModel, clips: List<Clip>, player: ClipPlay
         //
         // طبقة رسم خاصة بالمشغّل: كل إطار فيديو يعيد رسم هذه الطبقة وحدها، لا
         // الشاشة كلها بصورها ونصوصها — وهذا كان يثقل التبويب ويبطّئه.
-        AndroidView(
-            factory = {
-                // المشغّل نفسه يرجع مع كل فتح للتبويب: يُفصل عن أبيه القديم أولاً
-                (player.parent as? ViewGroup)?.removeView(player)
-                player
-            },
-            update = { it.visibility = if (showVideo) View.VISIBLE else View.INVISIBLE },
-            modifier = Modifier.fillMaxSize().graphicsLayer { }
-        )
+        //
+        // المشغّل المجهِّز تحت الظاهر دائماً ومرئي (فلا يتباطأ تحميله)، ولا يُرى:
+        // الظاهر فوقه بخلفية معتمة، ووقت السحب تغطّي المصغّراتُ المعتمة الشاشة.
+        players.forEachIndexed { index, player ->
+            val isActive = index == model.active
+            AndroidView(
+                factory = {
+                    // المشغّل نفسه يرجع مع كل فتح للتبويب: يُفصل عن أبيه القديم أولاً
+                    (player.parent as? ViewGroup)?.removeView(player)
+                    player
+                },
+                update = { it.visibility = if (!isActive || showVideo) View.VISIBLE else View.INVISIBLE },
+                modifier = Modifier.fillMaxSize().zIndex(if (isActive) 1f else 0f).graphicsLayer { }
+            )
+        }
 
         VerticalPager(
             state = pager,
@@ -265,7 +302,7 @@ private fun ClipsFeed(model: ClipsViewModel, clips: List<Clip>, player: ClipPlay
                             // «موقوف» نيّة المستخدم وحده: إيقاف السحب والخروج لا يُحسب
                             if (live) {
                                 paused = !paused
-                                if (paused) player.pause() else player.play()
+                                if (paused) activePlayer().pause() else activePlayer().play()
                             }
                         }
                 )
@@ -304,7 +341,7 @@ private fun ClipsFeed(model: ClipsViewModel, clips: List<Clip>, player: ClipPlay
                             duration = duration,
                             onSeek = { seconds ->
                                 position = seconds
-                                player.seekTo(seconds)
+                                activePlayer().seekTo(seconds)
                             }
                         )
                     } else {
@@ -521,6 +558,10 @@ class ClipPlayerView(context: Context) : WebView(context) {
     /** الفيديو المطلوب الآن؛ الخطأ يخصّه هو. يقرؤه خيط الصفحة أيضاً. */
     @Volatile
     private var videoId: String? = null
+
+    /** المقطع يُجهَّز لا يُعرض: يُحمَّل بلا صوت ويقف عند أوّله. يقرؤه خيط الصفحة أيضاً. */
+    @Volatile
+    private var preparing = false
     private var released = false
     private val main = Handler(Looper.getMainLooper())
 
@@ -548,6 +589,7 @@ class ClipPlayerView(context: Context) : WebView(context) {
     val currentVideo: String? get() = videoId
 
     fun loadVideo(id: String) {
+        preparing = false
         if (released || id == videoId) {
             play()
             return
@@ -562,10 +604,24 @@ class ClipPlayerView(context: Context) : WebView(context) {
     /** يعيد طلب المقطع من أوّله وإن كان هو نفسه المطلوب (علِق في التحميل). */
     fun reload(id: String) {
         if (released) return
+        preparing = false
         videoId = id
         Log.d(TAG, "reload $id")
         evaluateJavascript("window.loadClip && loadClip('$id')", null)
     }
+
+    /** يجهّز المقطع التالي في الخلفية: بلا صوت، ويقف عند أوّله حتى يُطلب. */
+    fun prepare(id: String) {
+        if (released || id == videoId) return
+        videoId = id
+        preparing = true
+        Log.d(TAG, "prepare $id")
+        evaluateJavascript("window.prepareClip && prepareClip('$id')", null)
+    }
+
+    /** إعادة الطلب بنفس الحال: المجهَّز يبقى صامتاً موقوفاً. */
+    private fun retryScript(id: String) =
+        if (preparing) "window.prepareClip && prepareClip('$id')" else "window.loadClip && loadClip('$id')"
 
     /** فحص المحاكي: فيديو MP4 عادي في نفس المشغّل، بلا يوتيوب. */
     fun loadTestVideo(url: String) {
@@ -596,6 +652,7 @@ class ClipPlayerView(context: Context) : WebView(context) {
 
     fun stopVideo() {
         videoId = null
+        preparing = false
         if (!released) evaluateJavascript("window.stopClip && stopClip()", null)
     }
 
@@ -655,6 +712,10 @@ class ClipPlayerView(context: Context) : WebView(context) {
         @JavascriptInterface
         fun pendingId(): String = videoId.orEmpty()
 
+        /** وهل طُلب للتجهيز (بلا صوت وموقوفاً) لا للعرض. */
+        @JavascriptInterface
+        fun pendingPrepare(): Boolean = preparing
+
         @JavascriptInterface
         fun error(code: Int) {
             Log.d(TAG, "error $code ($videoId)")
@@ -668,7 +729,7 @@ class ClipPlayerView(context: Context) : WebView(context) {
                     if (released || videoId != id) return@post
                     if (refusedOnce.add(id)) {
                         main.postDelayed({
-                            if (!released && videoId == id) evaluateJavascript("window.loadClip && loadClip('$id')", null)
+                            if (!released && videoId == id) evaluateJavascript(retryScript(id), null)
                         }, 1200)
                     } else {
                         onUnplayable(id)
@@ -676,7 +737,7 @@ class ClipPlayerView(context: Context) : WebView(context) {
                 }
                 // ٥ تعثّر المشغّل نفسه: محاولة ثانية
                 5 -> main.postDelayed({
-                    if (!released && videoId == id) evaluateJavascript("window.loadClip && loadClip('$id')", null)
+                    if (!released && videoId == id) evaluateJavascript(retryScript(id), null)
                 }, 800)
                 // ٢ وغيره: لا نحكم على المقطع
                 else -> Unit
@@ -714,7 +775,10 @@ class ClipPlayerView(context: Context) : WebView(context) {
                     onReady: function () {
                       ready = true;
                       var id = KT.pendingId();
-                      if (id) player.loadVideoById(id);
+                      if (id) {
+                        if (KT.pendingPrepare()) { hold = true; player.mute(); }
+                        player.loadVideoById(id);
+                      }
                       setInterval(function () {
                         if (player.getPlayerState && player.getPlayerState() === 1) {
                           KT.progress(player.getCurrentTime() || 0, player.getDuration() || 0);
@@ -746,11 +810,16 @@ class ClipPlayerView(context: Context) : WebView(context) {
               }
               function loadClip(id) {
                 hold = false;
-                if (ready) player.loadVideoById(id);
+                if (ready) { player.unMute(); player.loadVideoById(id); }
+              }
+              // المقطع التالي: يُحمَّل بلا صوت ويقف عند أوّله (hold) حتى يُطلب
+              function prepareClip(id) {
+                hold = true;
+                if (ready) { player.mute(); player.loadVideoById(id); }
               }
               function playClip() {
                 hold = false;
-                if (ready) player.playVideo();
+                if (ready) { player.unMute(); player.playVideo(); }
               }
               function pauseClip() {
                 hold = true;

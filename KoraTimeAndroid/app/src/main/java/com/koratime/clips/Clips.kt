@@ -13,6 +13,7 @@ import android.content.Context
 import android.content.MutableContextWrapper
 import android.util.Xml
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateMapOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
@@ -222,20 +223,24 @@ class ClipsViewModel : ViewModel() {
      * — بالتوازي مع جلب القائمة — ويبقى جاهزاً، فالرجوع للتبويب لا يعيد
      * تحميل مشغّل يوتيوب من الصفر. السياق قابل للتبديل حتى لا يتعلّق بشاشة قديمة.
      */
-    private var player: ClipPlayerView? = null
+    private val players = arrayOfNulls<ClipPlayerView>(2)
 
-    fun player(context: Context): ClipPlayerView {
-        player?.let { existing ->
-            (existing.context as? MutableContextWrapper)?.baseContext = context
-            return existing
-        }
-        return ClipPlayerView(MutableContextWrapper(context)).also { player = it }
+    /**
+     * مشغّلان كما في يوتيوب نفسه: الظاهر يشغّل المقطع الحالي، والآخر تحته يجهّز
+     * المقطع التالي (يحمّله بلا صوت ويقف عند أوّله). عند السحب للتالي يصير
+     * المجهَّز هو الظاهر ويبدأ فوراً، بدل أن يبدأ كل مقطع تحميله من الصفر.
+     */
+    var active by mutableIntStateOf(0)
+
+    fun players(context: Context): List<ClipPlayerView> = List(2) { index ->
+        players[index]?.also { existing -> (existing.context as? MutableContextWrapper)?.baseContext = context }
+            ?: ClipPlayerView(MutableContextWrapper(context)).also { players[index] = it }
     }
 
     override fun onCleared() {
         background.cancel()
-        player?.release()
-        player = null
+        players.forEach { it?.release() }
+        players.fill(null)
     }
 
     /** آخر قائمة جُلبت: تظهر فوراً عند فتح التبويب، والجديدة تُجلب خلفها. */
