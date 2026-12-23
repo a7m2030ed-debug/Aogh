@@ -1,5 +1,14 @@
 package com.koratime.clips
 
+import com.koratime.core.Perf
+import com.koratime.core.ktJson
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.cancel
+import kotlinx.coroutines.withTimeoutOrNull
+import kotlinx.serialization.json.JsonArray
+import kotlinx.serialization.json.JsonPrimitive
+import java.io.File
 import android.content.Context
 import android.content.MutableContextWrapper
 import android.util.Xml
@@ -221,11 +230,16 @@ class ClipsViewModel : ViewModel() {
     }
 
     override fun onCleared() {
+        background.cancel()
         player?.release()
         player = null
     }
 
-    fun loadIfNeeded() {
+    /** آخر قائمة جُلبت: تظهر فوراً عند فتح التبويب، والجديدة تُجلب خلفها. */
+    private var savedFile: File? = null
+
+    fun loadIfNeeded(context: Context) {
+        if (savedFile == null) savedFile = File(context.cacheDir, "clips-list.json")
         // الخلاصات تتجدّد كل ساعة تقريباً عند يوتيوب
         if (clips.isNotEmpty() && System.currentTimeMillis() - loadedAt < 60 * 60 * 1000L) return
         reload()
@@ -236,16 +250,68 @@ class ClipsViewModel : ViewModel() {
         isLoading = true
         errorMessage = null
         viewModelScope.launch {
+            val begin = System.currentTimeMillis()
+            var fromSaved = false
+            if (clips.isEmpty()) {
+                withContext(Dispatchers.IO) { readSaved() }?.takeIf { it.isNotEmpty() }?.let {
+                    clips = it
+                    fromSaved = true
+                    Perf.log("clips saved ${it.size} ${System.currentTimeMillis() - begin}ms")
+                }
+            }
             val fetched = withContext(Dispatchers.IO) { fetchAll() }
+            Perf.log("clips net ${fetched.size} ${System.currentTimeMillis() - begin}ms")
             if (fetched.isNotEmpty()) {
-                clips = fetched
-                page = 0
+                // القائمة المحفوظة لا تُبدَّل تحت من بدأ يتنقّل فيها: الجديدة للفتح القادم
+                if (!fromSaved || page == 0) {
+                    clips = fetched
+                    page = 0
+                }
                 loadedAt = System.currentTimeMillis()
+                withContext(Dispatchers.IO) { save(fetched) }
             } else if (clips.isEmpty()) {
                 errorMessage = AppText.get(R.string.clips_error)
             }
             isLoading = false
         }
+    }
+
+    private fun readSaved(): List<Clip>? = runCatching {
+        val file = savedFile?.takeIf { it.exists() && System.currentTimeMillis() - it.lastModified() < 2 * 86_400_000L }
+            ?: return null
+        (ktJson.parseToJsonElement(file.readText()) as JsonArray).map { item ->
+            val row = item as JsonArray
+            fun text(i: Int) = (row[i] as JsonPrimitive).content
+            Clip(
+                id = text(0),
+                title = text(1),
+                channel = text(2),
+                published = text(3).toLongOrNull()?.let(::Date),
+                vertical = text(4) == "1"
+            )
+        }
+    }.getOrNull()
+
+    private fun save(list: List<Clip>) {
+        runCatching {
+            val rows = JsonArray(list.take(200).map { clip ->
+                JsonArray(listOf(clip.id, clip.title, clip.channel, clip.published?.time?.toString() ?: "",
+                    if (clip.vertical) "1" else "0").map { JsonPrimitive(it) })
+            })
+            savedFile?.writeText(rows.toString())
+        }
+    }
+
+    /**
+     * كل طلب في نطاق مستقل وننتظره مدة محددة: خلاصة واحدة بطيئة (إعادة
+     * المحاولة ثلاثاً بمهلة ١٥–٢٠ ثانية) كانت تؤخّر التبويب كله حتى تنتهي.
+     * ما يتأخر يكمل في الخلفية ويُحفظ لفتح قادم.
+     */
+    private val background = CoroutineScope(SupervisorJob() + Dispatchers.IO)
+
+    private suspend fun <T> limited(wait: Long, fallback: T, block: suspend () -> T): T {
+        val job = background.async { runCatching { block() }.getOrDefault(fallback) }
+        return withTimeoutOrNull(wait) { job.await() } ?: fallback
     }
 
     private suspend fun fetchAll(): List<Clip> = coroutineScope {
@@ -257,13 +323,15 @@ class ClipsViewModel : ViewModel() {
                 }
                 val found = feeds.map { url ->
                     async {
-                        runCatching { YouTubeFeed.parse(Http.text(url, maxAgeSeconds = 600)) }
-                            .getOrDefault(emptyList())
+                        val begin = System.currentTimeMillis()
+                        limited(FEED_WAIT, emptyList()) { YouTubeFeed.parse(Http.text(url, maxAgeSeconds = 600)) }
+                            .also { Perf.log("clips feed ${it.size} ${System.currentTimeMillis() - begin}ms ${source.name}") }
                     }
                 }.awaitAll().flatten().distinctBy { it.id }.map { it.copy(channel = source.name) }
 
                 if (!source.checkEmbed) found
-                else found.map { clip -> async { clip.takeIf { embeddable(it.id) } } }.awaitAll().filterNotNull()
+                else found.map { clip -> async { clip.takeIf { limited(EMBED_WAIT, true) { embeddable(it.id) } } } }
+                    .awaitAll().filterNotNull()
             }
         }.awaitAll()
 
@@ -280,8 +348,8 @@ class ClipsViewModel : ViewModel() {
             val url = URL("https://www.youtube.com/oembed?format=json&url=https://www.youtube.com/watch?v=$id")
             val connection = url.openConnection() as HttpURLConnection
             try {
-                connection.connectTimeout = 6_000
-                connection.readTimeout = 6_000
+                connection.connectTimeout = 3_000
+                connection.readTimeout = 3_000
                 connection.responseCode !in setOf(401, 403)
             } finally {
                 connection.disconnect()
@@ -290,4 +358,9 @@ class ClipsViewModel : ViewModel() {
     }
 
     private val embedCache = ConcurrentHashMap<String, Boolean>()
+
+    private companion object {
+        const val FEED_WAIT = 5_000L
+        const val EMBED_WAIT = 3_000L
+    }
 }

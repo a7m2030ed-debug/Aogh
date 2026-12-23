@@ -1,5 +1,6 @@
 package com.koratime.clips
 
+import com.koratime.core.Perf
 import android.annotation.SuppressLint
 import android.content.Context
 import android.graphics.Bitmap
@@ -87,9 +88,9 @@ import com.koratime.ui.openUrl
  */
 @Composable
 fun ClipsScreen(model: ClipsViewModel) {
-    LaunchedEffect(Unit) { model.loadIfNeeded() }
     // المشغّل يبدأ تحميل يوتيوب الآن، والقائمة ما زالت تُجلب
     val context = LocalContext.current
+    LaunchedEffect(Unit) { model.loadIfNeeded(context.applicationContext) }
     val player = remember(model) { model.player(context) }
 
     val clips = model.clips
@@ -133,8 +134,10 @@ private fun ClipsFeed(model: ClipsViewModel, clips: List<Clip>, player: ClipPlay
     val currentId by rememberUpdatedState(current?.id)
     // يُسمح بالتشغيل: مقطع ظاهر يعمل هنا، ولم يوقفه المستخدم بلمسة
     val canPlay by rememberUpdatedState(current != null && !youtubeOnly && !stalled && !paused)
+    var requestedAt by remember { mutableStateOf(0L) }
     DisposableEffect(player) {
         player.onPlaying = {
+            if (!playing && requestedAt > 0) Perf.log("clip playing ${System.currentTimeMillis() - requestedAt}ms")
             playing = true; paused = false
             playingFor = if (ClipsDebug.testVideo != null) currentId else player.currentVideo
         }
@@ -151,6 +154,7 @@ private fun ClipsFeed(model: ClipsViewModel, clips: List<Clip>, player: ClipPlay
     // صفحة جديدة استقرّت: يبدّل المشغّل الفيديو بدل أن يُعاد إنشاؤه
     LaunchedEffect(current?.id, youtubeOnly, stalled) {
         playing = false; paused = false; position = 0f; duration = 0f
+        requestedAt = System.currentTimeMillis()
         val id = current?.id
         val test = ClipsDebug.testVideo
         when {

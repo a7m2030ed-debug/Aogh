@@ -1,5 +1,14 @@
 package com.koratime.matches
 
+import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.SizeTransform
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.slideInHorizontally
+import androidx.compose.animation.slideOutHorizontally
+import androidx.compose.animation.togetherWith
+import androidx.compose.foundation.gestures.detectHorizontalDragGestures
+import androidx.compose.runtime.mutableFloatStateOf
+import com.koratime.core.Perf
 import androidx.activity.compose.BackHandler
 import android.content.Intent
 import androidx.compose.foundation.Canvas
@@ -117,10 +126,14 @@ fun MatchDetailScreen(match: Match, arabicNames: Boolean, onBack: () -> Unit) {
             try {
                 // أول فتح: المباراة وحدها تظهر فوراً، ثم تُكمَّل بالمتوقعة وأهم اللاعبين
                 if (detail == null) {
+                    val begin = System.currentTimeMillis()
                     detail = MatchDetailLoader.load(eventId, match.kickoff, live, null, extras = false)
+                    Perf.log("detail first ${System.currentTimeMillis() - begin}ms")
                     extrasPending = true
                 }
+                val begin = System.currentTimeMillis()
                 detail = MatchDetailLoader.load(eventId, match.kickoff, live, detail)
+                Perf.log("detail full ${System.currentTimeMillis() - begin}ms")
                 extrasPending = false
                 failed = false
             } catch (error: CancellationException) {
@@ -134,6 +147,16 @@ fun MatchDetailScreen(match: Match, arabicNames: Boolean, onBack: () -> Unit) {
             delay(if (nowLive) 30_000 else 120_000)
         }
     }
+
+    // التشكيلة تُجهَّز بمجرد معرفتها: ملفا الفريقين وصور كل اللاعبين، قبل فتح قسمها
+    val context = LocalContext.current
+    val lineupKey = detail?.let { d -> listOfNotNull(d.home, d.away).joinToString("|") { l -> l.teamId + ":" + l.starters.size + ":" + l.subs.size } }
+    LaunchedEffect(lineupKey) {
+        val current = detail ?: return@LaunchedEffect
+        if (lineupKey.isNullOrEmpty()) return@LaunchedEffect
+        PlayerPhotos.prefetch(context.applicationContext, current)
+    }
+    LaunchedEffect(section) { Perf.log("section $section") }
 
     val scroll = rememberScrollState()
     var headerHeight by remember { mutableIntStateOf(0) }
@@ -924,7 +947,43 @@ private fun LineupSection(
         onSelect = onSide
     )
 
-    val lineup = if (side == 0) home else away
+    // كما في 365: سحب التشكيلة أفقياً ينقل لتشكيلة الفريق الآخر، وتنزلق إليها
+    val rtl = LocalLayoutDirection.current == LayoutDirection.Rtl
+    val threshold = with(LocalDensity.current) { 56.dp.toPx() }
+    var drag by remember { mutableFloatStateOf(0f) }
+    AnimatedContent(
+        targetState = side,
+        transitionSpec = {
+            val from = if ((targetState > initialState) != rtl) 1 else -1
+            (slideInHorizontally(tween(220)) { it * from } togetherWith slideOutHorizontally(tween(220)) { -it * from })
+                .using(SizeTransform(clip = true))
+        },
+        modifier = Modifier
+            .fillMaxWidth()
+            .pointerInput(side, home != null, away != null) {
+                detectHorizontalDragGestures(
+                    onDragStart = { drag = 0f },
+                    onDragEnd = {
+                        val target = if ((drag < 0) != rtl) 1 else 0
+                        val exists = if (target == 0) home != null else away != null
+                        if (kotlin.math.abs(drag) > threshold && target != side && exists) onSide(target)
+                    },
+                    onHorizontalDrag = { change, amount ->
+                        drag += amount
+                        change.consume()
+                    }
+                )
+            },
+        label = "lineup-side"
+    ) { shown ->
+        Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+            LineupTeam(detail, if (shown == 0) home else away, arabicNames)
+        }
+    }
+}
+
+@Composable
+private fun LineupTeam(detail: MatchDetail, lineup: TeamLineup?, arabicNames: Boolean) {
     if (lineup == null) {
         Notice(stringResource(R.string.match_lineup_missing_team))
         return

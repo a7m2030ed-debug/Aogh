@@ -244,9 +244,10 @@ private fun RootScreen(
 
     // قائمة المقاطع تُجلب بعد ثوانٍ من البداية — بعد القنوات والمباريات —
     // فيفتح تبويبها جاهزاً بدل انتظار خلاصات يوتيوب كلها عند الضغط.
+    val appContext = androidx.compose.ui.platform.LocalContext.current.applicationContext
     LaunchedEffect(Unit) {
         delay(4_000)
-        clips.loadIfNeeded()
+        clips.loadIfNeeded(appContext)
     }
 
     // تفضيلات جديدة تعني ترتيب مباريات مختلفاً وخلاصات أخبار مختلفة

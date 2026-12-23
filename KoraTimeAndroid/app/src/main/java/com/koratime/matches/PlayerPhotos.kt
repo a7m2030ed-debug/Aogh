@@ -4,6 +4,7 @@ import android.content.Context
 import androidx.appcompat.app.AppCompatDelegate
 import com.koratime.core.Http
 import com.koratime.core.LiveData
+import com.koratime.core.Perf
 import com.koratime.core.ktJson
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
@@ -84,8 +85,32 @@ object PlayerPhotos {
      */
     private fun imageLoader(context: Context): coil.ImageLoader =
         coil.ImageLoader.Builder(context)
+            // صور الدوائر صغيرة: نصف الذاكرة لكل صورة وفكّ أسرع
+            .allowRgb565(true)
+            .eventListener(object : coil.EventListener {
+                private val started = ConcurrentHashMap<coil.request.ImageRequest, Long>()
+                override fun onStart(request: coil.request.ImageRequest) {
+                    started[request] = System.currentTimeMillis()
+                }
+                override fun onSuccess(request: coil.request.ImageRequest, result: coil.request.SuccessResult) {
+                    val ms = started.remove(request)?.let { System.currentTimeMillis() - it } ?: -1
+                    Perf.log("img ${result.dataSource} ${ms}ms ${Perf.short(request.data.toString())}")
+                }
+                override fun onError(request: coil.request.ImageRequest, result: coil.request.ErrorResult) {
+                    started.remove(request)
+                    Perf.log("img ERROR ${Perf.short(request.data.toString())}")
+                }
+            })
             .okHttpClient {
                 okhttp3.OkHttpClient.Builder()
+                    // التشكيلة ٣٠–٤٠ صورة أغلبها من خادم واحد: الافتراضي ٥ في وقت واحد
+                    .dispatcher(okhttp3.Dispatcher().apply { maxRequestsPerHost = 12 })
+                    .addNetworkInterceptor { chain ->
+                        val begin = System.currentTimeMillis()
+                        val response = chain.proceed(chain.request())
+                        Perf.log("net ${response.code} ${response.body?.contentLength() ?: -1}B ${System.currentTimeMillis() - begin}ms ${Perf.short(chain.request().url.toString())}")
+                        response
+                    }
                     .addInterceptor { chain ->
                         val request = chain.request()
                         val wiki = request.url.host.let { it == "wikimedia.org" || it.endsWith(".wikimedia.org") }
@@ -99,6 +124,50 @@ object PlayerPhotos {
             .build()
 
     fun cached(player: LineupPlayer): PlayerInfo? = cache[player.id]
+
+    private val WIKI_ORIGINAL = Regex(
+        "^https://upload\\.wikimedia\\.org/wikipedia/commons/([0-9a-f])/([0-9a-f]{2})/([^/?]+\\.(?:jpe?g|png|webp))(?:\\?.*)?$",
+        RegexOption.IGNORE_CASE
+    )
+
+    /**
+     * رابط صورة بحجم دائرة التشكيلة. صورة ESPN الكاملة ٢٣٠–٣٠٠ ك.ب (٦٠٠×٤٣٦)
+     * وخادمها نفسه يرسلها مصغّرة (~٢٥ ك.ب)، وأصل صورة ويكيميديا قد يكون
+     * ميغابايتات وخادمها يرسل نسخة بعرض ٢٥٠.
+     */
+    fun small(url: String): String {
+        if (url.startsWith(ESPN_HEADSHOT)) {
+            val path = url.removePrefix("https://a.espncdn.com")
+            return "https://a.espncdn.com/combiner/i?img=$path&w=200&h=145&scale=crop"
+        }
+        val original = WIKI_ORIGINAL.find(url) ?: return url
+        val (a, ab, file) = original.destructured
+        return "https://upload.wikimedia.org/wikipedia/commons/thumb/$a/$ab/$file/250px-$file"
+    }
+
+    /**
+     * يجهّز التشكيلة قبل فتحها: ملفا الفريقين، ثم صور كل لاعبيهما في ذاكرة
+     * الصور، فيظهر قسم التشكيلة وأحداث المباراة بصورها فوراً.
+     */
+    suspend fun prefetch(context: Context, detail: MatchDetail) {
+        val begin = System.currentTimeMillis()
+        val sides = listOfNotNull(detail.home, detail.away)
+        val loader = coil.Coil.imageLoader(context)
+        var count = 0
+        for (lineup in sides) {
+            for (player in lineup.starters + lineup.subs) {
+                val photo = (cache[player.id] ?: fromShared(player, lineup.teamId)?.first)?.photo ?: continue
+                loader.enqueue(
+                    coil.request.ImageRequest.Builder(context)
+                        .data(photo)
+                        .size(200)
+                        .build()
+                )
+                count++
+            }
+        }
+        Perf.log("prefetch ${count} photos queued in ${System.currentTimeMillis() - begin}ms")
+    }
 
     suspend fun info(player: LineupPlayer, teamId: String? = null): PlayerInfo {
         cache[player.id]?.let { return it }
@@ -119,9 +188,9 @@ object PlayerPhotos {
                 val hasEspn = base == null && player.id.isNotEmpty() && player.id.all { it.isDigit() } && exists(espn)
                 val db = runCatching { sportsDb(player.name) }.getOrNull()
                 // ثالثاً صورة صفحته في ويكيبيديا، وفيها كثير من لاعبي الدوريات العربية
-                val photo = if (hasEspn) espn else db?.photo
+                val photo = if (hasEspn) small(espn) else db?.photo?.let(::small)
                     // ولو كان في الملف: البحث من الجهاز يجد صفحات لم يصلها الملف بعد
-                    ?: runCatching { wikipedia(player.name) }.getOrNull()
+                    ?: runCatching { wikipedia(player.name) }.getOrNull()?.let(::small)
                 val info = PlayerInfo(
                     photo = photo,
                     flag = db?.nationality?.let(::flagOf) ?: base?.flag,
@@ -153,7 +222,7 @@ object PlayerPhotos {
                 root?.forEach { (id, value) ->
                     val row = value as? JsonArray ?: return@forEach
                     fun at(i: Int) = (row.getOrNull(i) as? JsonPrimitive)?.takeIf { it.isString }?.content?.takeIf { it.isNotEmpty() }
-                    cache.putIfAbsent(id, PlayerInfo(at(0), at(1), at(2), at(3)))
+                    cache.putIfAbsent(id, PlayerInfo(at(0)?.let(::small), at(1), at(2), at(3)))
                 }
             }
             lookupsLoaded = true
@@ -182,9 +251,10 @@ object PlayerPhotos {
 
     /** ما في الملف عن اللاعب، ومعه «يحتاج سؤال TheSportsDB من الجهاز؟». */
     private suspend fun fromShared(player: LineupPlayer, teamId: String?): Pair<PlayerInfo, Boolean>? {
-        // ملف فريقه، وإن لم يُنشر بعد فالملف الكامل القديم
+        // ملف فريقه. الملف الكامل القديم (أكثر من ١٠ م.ب) لم يعد احتياطاً: كان يُنزَّل كله
+        // كلما تعثّر ملف الفريق الصغير، فتتأخر صور التشكيلة كلها
         val shard = teamId?.toLongOrNull()?.let { published(String.format(Locale.US, "players-%02d.json", it % SHARDS)) }
-        val table = (shard?.get("players") as? JsonObject) ?: if (shard == null) sharedPlayers() else null
+        val table = shard?.get("players") as? JsonObject
         val entry = table?.get(player.id) as? JsonArray ?: return null
         fun at(index: Int): String =
             ((entry.getOrNull(index) as? JsonPrimitive)?.takeIf { it.isString }?.content ?: "").trim()
@@ -192,9 +262,9 @@ object PlayerPhotos {
         return PlayerInfo(
             photo = when {
                 photo.isEmpty() -> null
-                photo == "e" -> "$ESPN_HEADSHOT${player.id}.png"
+                photo == "e" -> small("$ESPN_HEADSHOT${player.id}.png")
                 photo.startsWith("~") -> SportsDbGate.small(DB_PREFIX + photo.substring(1))
-                else -> photo
+                else -> small(photo)
             },
             flag = at(1).takeIf { it.isNotEmpty() }?.let(::flagOf),
             position = at(2).takeIf { it.isNotEmpty() }?.let(::positionLabel)
@@ -243,7 +313,7 @@ object PlayerPhotos {
             .ifEmpty { return null }
         return CoachInfo(
             name = name,
-            photo = entry.text(2).ifEmpty { null },
+            photo = entry.text(2).ifEmpty { null }?.let(::small),
             flag = entry.text(3).ifEmpty { null }?.let(::flagOf)
         )
     }
@@ -269,13 +339,11 @@ object PlayerPhotos {
         return if (words[words.size - 2] in joined) words.takeLast(2).joinToString(" ") else words.last()
     }
 
-    /** الملف الكامل القديم: فقط إن لم تُنشر ملفات الفرق بعد. */
-    private suspend fun sharedPlayers(): JsonObject? = published("players.json")?.get("players") as? JsonObject
-
     /** ملف منشور باسمه: من الجهاز إن كان عمره أقل من ١٢ ساعة، وإلا من الشبكة. */
     private suspend fun published(name: String): JsonObject? {
         docs[name]?.let { return it }
         if (System.currentTimeMillis() - (docFailedAt[name] ?: 0L) < 120_000) return null
+        val begin = System.currentTimeMillis()
         return docLocks.getOrPut(name) { Mutex() }.withLock {
             docs[name] ?: withContext(Dispatchers.IO) {
                 val saved = cacheDir?.let { File(it, name) }?.takeIf { it.exists() }
@@ -288,6 +356,7 @@ object PlayerPhotos {
                     ?: runCatching { saved?.readText() }.getOrNull()
                 val root = text?.let { runCatching { ktJson.parseToJsonElement(it) as? JsonObject }.getOrNull() }
                 if (root == null) docFailedAt[name] = System.currentTimeMillis() else docs[name] = root
+                Perf.log("file $name ${if (fresh) "disk" else "net"} ${text?.length ?: 0}ch ${System.currentTimeMillis() - begin}ms")
                 root
             }
         }

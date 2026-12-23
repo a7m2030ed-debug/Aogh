@@ -38,7 +38,8 @@ android {
     // (تنقّل الأقسام والقوائم والصور)، وتوقَّع بالمفتاح نفسه فتثبت فوق القديمة
     buildTypes {
         release {
-            isMinifyEnabled = false
+            // R8: واجهات Compose بلا تحسين أبطأ بوضوح في الرسم والتنقّل
+            isMinifyEnabled = true
             signingConfig = signingConfigs.getByName("debug")
             proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"), "proguard-rules.pro")
         }

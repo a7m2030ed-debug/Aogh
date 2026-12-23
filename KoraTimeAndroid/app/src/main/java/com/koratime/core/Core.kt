@@ -32,6 +32,22 @@ val ktJson = Json {
     coerceInputValues = true
 }
 
+/**
+ * قياس السرعة: أزمنة الملفات والصور والأقسام في سجلّ النظام (KTPerf)، يقرؤها
+ * فحص المحاكي ليقارن قبل التعديل وبعده.
+ */
+object Perf {
+    fun log(message: String) {
+        android.util.Log.i("KTPerf", message)
+    }
+
+    /** الرابط بلا معاملاته الطويلة، ومختصراً. */
+    fun short(url: String): String {
+        val plain = url.substringBefore("?utm_")
+        return if (plain.length > 110) plain.take(60) + "…" + plain.takeLast(45) else plain
+    }
+}
+
 /** طلبات الشبكة: مهلة قصيرة، ذاكرة مؤقّتة في الرام، وأخطاء مفهومة. */
 object Http {
 

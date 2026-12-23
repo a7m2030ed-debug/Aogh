@@ -151,6 +151,8 @@ sleep 5;  shot 2-youtube-b
 adb shell input swipe 540 1600 540 600 200
 sleep 15; shot 3-youtube-next
 adb logcat -d -v time -s KTClips:D chromium:I AndroidRuntime:E > "$OUT/logcat-youtube.txt" || true
+adb logcat -d -v time -s KTPerf:I > "$OUT/perf-clips.txt" || true
+echo "::group::قياس المقاطع (KTPerf)"; sed 's/.*KTPerf[^:]*: //' "$OUT/perf-clips.txt" | grep -E "clips|clip " | head -40; echo "::endgroup::"
 adb shell am force-stop "$PKG"
 
 # ٢) فيديو MP4 عادي في نفس المشغّل: هل تُرسم الصورة وتتحرّك داخل التطبيق؟
@@ -213,6 +215,43 @@ tap_text "الإحصائيات|Stats" "400 900"; sleep 2; shot 8-match-stats
 swipe_tabs
 tap_text "وجهاً لوجه|Head to head" "150 900"; sleep 2; shot 8-match-form
 adb logcat -d -v time -s AndroidRuntime:E > "$OUT/logcat-match.txt" || true
+
+# قياس السرعة (أول فتح لهذه المباراة، بلا صور محفوظة): الصفحة تُفتح، وبعد ٦ ثوانٍ
+# يُضغط قسم التشكيلة وتُلتقط الشاشة بعد ثانية وبعد ثلاث، ثم سحب أفقي لتشكيلة
+# الفريق الآخر. أزمنة الملفات والصور من سجلّ KTPerf، والإطارات من gfxinfo
+open_match 401879204
+sleep 6
+adb shell dumpsys gfxinfo "$PKG" reset >/dev/null 2>&1 || true
+tap_text "التشكيلة|التشكيل المتوقع|Lineups|Predicted XI" "800 900"
+sleep 1; shot 8d-speed-lineup-1s
+sleep 2; shot 8d-speed-lineup-3s
+adb shell input swipe 250 1500 850 1500 250; sleep 1; shot 8d-speed-swipe-other-team
+adb shell input swipe 850 1500 250 1500 250; sleep 1; shot 8d-speed-swipe-back
+tap_text "الأحداث|Events" "600 900"; sleep 1; shot 8d-speed-events-1s
+tap_text "التفاصيل|Details" "1000 900"; sleep 1
+tap_text "التشكيلة|التشكيل المتوقع|Lineups|Predicted XI" "800 900"; sleep 1; shot 8d-speed-lineup-again
+adb shell dumpsys gfxinfo "$PKG" | grep -E "Total frames|Janky frames|50th|90th|95th|99th" | tee "$OUT/frames-lineup-speed.txt" || true
+adb logcat -d -v time -s KTPerf:I > "$OUT/perf-match.txt" || true
+python3 - "$OUT/perf-match.txt" <<'PY'
+import re, statistics, sys
+lines = open(sys.argv[1], encoding="utf-8", errors="replace").read().splitlines()
+print("::group::قياس صفحة المباراة (KTPerf)")
+for line in lines:
+    if re.search(r"KTPerf.*(detail|file|prefetch|section)", line):
+        print(line.split("KTPerf")[-1])
+imgs = [re.search(r"img (\w+) (-?\d+)ms", l) for l in lines]
+imgs = [(m.group(1), int(m.group(2))) for m in imgs if m]
+nets = [re.search(r"net (\d+) (-?\d+)B (\d+)ms", l) for l in lines]
+nets = [(int(m.group(2)), int(m.group(3))) for m in nets if m]
+if imgs:
+    times = sorted(ms for _, ms in imgs)
+    print(f"صور: {len(imgs)} | المصدر: " + ", ".join(f"{k}={sum(1 for s, _ in imgs if s == k)}" for k in sorted({s for s, _ in imgs}))
+          + f" | الزمن: الوسيط {statistics.median(times)}ms وأقصى {times[-1]}ms")
+if nets:
+    sizes = [b for b, _ in nets if b >= 0]
+    print(f"تنزيلات: {len(nets)} | مجموع الحجم {sum(sizes) // 1024} ك.ب | أكبرها {max(sizes) // 1024 if sizes else 0} ك.ب")
+print("::endgroup::")
+PY
 
 # صور لاعبي نادٍ كبير: مانشستر يونايتد وآرسنال ٢٠ ديسمبر
 open_match 401879204
