@@ -38,8 +38,10 @@ android {
     // (تنقّل الأقسام والقوائم والصور)، وتوقَّع بالمفتاح نفسه فتثبت فوق القديمة
     buildTypes {
         release {
-            // R8: واجهات Compose بلا تحسين أبطأ بوضوح في الرسم والتنقّل
-            isMinifyEnabled = true
+            // R8 موقوف: منذ تشغيله لم يعد عكس القناة ولا نقلها للتلفزيون يعمل على
+            // TCL، ومكتبات البثّ تنادي شيفرتها بطرق لا يراها. نسخة release وحدها
+            // (بلا تصحيح) تعطي أغلب سرعة Compose
+            isMinifyEnabled = false
             signingConfig = signingConfigs.getByName("debug")
             proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"), "proguard-rules.pro")
         }
