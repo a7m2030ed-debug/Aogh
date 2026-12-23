@@ -336,9 +336,24 @@ def app_key(name):
     return " ".join(t for t in text.replace("-", " ").replace(".", " ").split(" ") if t)
 
 
+def club_name(name, clubs):
+    """الاسم العربي للنادي من ويكيداتا: بالمفتاح كاملاً، ولأسماء «Al-…» بأوله
+    أيضاً («Al-Najma Unaizah» ← «Al-Najma» ← «النجمة»: المدينة تُلحق بالاسم)."""
+    key = team_key(name)
+    if key in clubs:
+        return clubs[key]
+    parts = key.split()
+    if len(parts) > 2 and parts[0] in ("al", "el"):
+        for end in range(len(parts) - 1, 1, -1):
+            hit = clubs.get(" ".join(parts[:end]))
+            if hit:
+                return hit
+    return None
+
+
 def team_arabic(name, clubs, club_words, words):
     """اسم فريق من ESPN ← عربي: من ويكيداتا بالمفتاح، وإلا كلمة كلمة."""
-    hit = clubs.get(team_key(name))
+    hit = club_name(name, clubs)
     if hit:
         return hit
     parts = []

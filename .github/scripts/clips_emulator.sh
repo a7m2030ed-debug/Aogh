@@ -78,7 +78,33 @@ PY
   sleep 1
 }
 
+# نافذة «Pixel Launcher isn't responding» من واجهة المحاكي نفسها (لا من
+# التطبيق) كانت تغطي اللقطات وتحجب اللمس فلا تُفتح الأقسام: تُخفى نوافذ
+# التعليق، وإن ظهرت يُضغط «Wait» قبل كل لقطة
+adb shell settings put global hide_error_dialogs 1 >/dev/null 2>&1 || true
+dismiss_anr() {
+  adb shell uiautomator dump /sdcard/anr.xml >/dev/null 2>&1 || return 0
+  local XY
+  XY=$(adb exec-out cat /sdcard/anr.xml 2>/dev/null | python3 -c '
+import re, sys
+xml = sys.stdin.read()
+if "responding" not in xml:
+    sys.exit()
+for node in re.findall(r"<node [^>]*>", xml):
+    if re.search(r"text=\"(Wait|انتظار)\"", node):
+        a, b, c, d = map(int, re.search(r"bounds=\"\[(\d+),(\d+)\]\[(\d+),(\d+)\]\"", node).groups())
+        print((a + c) // 2, (b + d) // 2)
+        break
+')
+  if [ -n "$XY" ]; then
+    echo "نافذة تعليق من النظام — ضغط Wait"
+    adb shell input tap $XY
+    sleep 1
+  fi
+}
+
 shot() {
+  dismiss_anr
   adb exec-out screencap -p > "$OUT/$1.png"
   echo "لقطة $1 بعد $(( $(date +%s) - START )) ثانية"
 }
@@ -168,6 +194,7 @@ open_match() {
   adb logcat -c
   adb shell am start -W -n "$ACT" --es KTStartTab MATCHES --ez KTSkipIntro true --es KTOpenMatch "$1"
   sleep 14
+  dismiss_anr
 }
 FINISHED_ID=401900900   # الرياض والهلال، دوري روشن ٢١ ديسمبر
 open_match "$FINISHED_ID"

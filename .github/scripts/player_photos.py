@@ -998,6 +998,39 @@ BUNDLED = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "..",
                        "KoraTimeAndroid", "app", "src", "main", "assets", "ar-names.json")
 
 
+# بطولات لا يغطيها ESPN ويعرضها التطبيقان من TheSportsDB (ExtraMatches):
+# يلو والمصري والإماراتي والقطري. فرق السوبر السعودي فرق دوري روشن نفسها
+EXTRA_LEAGUES = ("5627", "4829", "4678", "4663")
+DB_API = "https://www.thesportsdb.com/api/v1/json/123/"
+
+
+def extra_league_teams():
+    """أسماء فرق تلك البطولات كما يكتبها TheSportsDB، من جولتها الحالية كاملة:
+    طلبان لكل بطولة، بتمهّل المصدر نفسه."""
+    names = set()
+    for league in EXTRA_LEAGUES:
+        try:
+            events = []
+            for kind in ("eventsnextleague", "eventspastleague"):
+                events = (json.loads(paced_fetch(f"{DB_API}{kind}.php?id={league}", db_pacer, "TheSportsDB"))
+                          or {}).get("events") or []
+                if events:
+                    break
+            if not events:
+                continue
+            first = events[0]
+            query = urllib.parse.urlencode({"id": league, "r": first.get("intRound") or "", "s": first.get("strSeason") or ""})
+            rounds = (json.loads(paced_fetch(f"{DB_API}eventsround.php?{query}", db_pacer, "TheSportsDB"))
+                      or {}).get("events") or []
+            for event in events + rounds:
+                for key in ("strHomeTeam", "strAwayTeam"):
+                    if (event.get(key) or "").strip():
+                        names.add(event[key].strip())
+        except (SourceDown, ValueError, AttributeError) as error:
+            log(f"  ✗ فرق البطولة {league}: {error}")
+    return sorted(names)
+
+
 def name_everyone(players, fetched, teams, clubs, words, club_words):
     """أسماء عربية مركّبة لكل لاعب وفريق ومدرب بلا اسم عربي حقيقي، كما يعرض
     365 كل الأسماء بالعربية. تُحفظ منفصلة (arnames وteamnames) فلا تُحسب اسماً
@@ -1029,10 +1062,12 @@ def name_everyone(players, fetched, teams, clubs, words, club_words):
         bundled = set()
     names = EXTRA.setdefault("teamnames", {})
     known = composed = 0
-    for _, _, team_name in teams:
+    extra = extra_league_teams()
+    log(f"  فرق يلو والمصري والإماراتي والقطري من TheSportsDB: {len(extra)}")
+    for _, _, team_name in list(teams) + [("", "", name) for name in extra]:
         if not team_name or arabic.app_key(team_name) in bundled:
             continue
-        hit = clubs.get(arabic.team_key(team_name))
+        hit = arabic.club_name(team_name, clubs)
         name = hit or arabic.team_arabic(team_name, clubs, club_words, words)
         if name:
             names[team_name] = name
