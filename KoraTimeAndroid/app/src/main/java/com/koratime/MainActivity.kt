@@ -244,10 +244,13 @@ private fun RootScreen(
 
     // قائمة المقاطع تُجلب بعد ثوانٍ من البداية — بعد القنوات والمباريات —
     // فيفتح تبويبها جاهزاً بدل انتظار خلاصات يوتيوب كلها عند الضغط.
-    val appContext = androidx.compose.ui.platform.LocalContext.current.applicationContext
+    val activityContext = androidx.compose.ui.platform.LocalContext.current
     LaunchedEffect(Unit) {
         delay(4_000)
-        clips.loadIfNeeded(appContext)
+        clips.loadIfNeeded(activityContext.applicationContext)
+        // مشغّل يوتيوب يُجهَّز معها: صفحته ومكتبته فقط، بلا أي مقطع ولا صوت،
+        // فلا ينتظر أول مقطع تحميل المشغّل نفسه عند فتح التبويب
+        clips.player(activityContext)
     }
 
     // تفضيلات جديدة تعني ترتيب مباريات مختلفاً وخلاصات أخبار مختلفة

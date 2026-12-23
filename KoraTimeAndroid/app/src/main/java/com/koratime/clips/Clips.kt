@@ -120,6 +120,9 @@ object ClipSources {
         RegexOption.IGNORE_CASE
     )
 
+    /** أطول مقطع يُعرض: ٤ دقائق. خلاصات يوتيوب لا تذكر الطول، فالمشغّل يعرفه عند البدء. */
+    const val MAX_SECONDS = 240
+
     fun isWanted(title: String): Boolean =
         arabic.containsMatchIn(title) && !unwanted.containsMatchIn(title) &&
             (goal.containsMatchIn(title) || talk.containsMatchIn(title))
@@ -238,8 +241,22 @@ class ClipsViewModel : ViewModel() {
     /** آخر قائمة جُلبت: تظهر فوراً عند فتح التبويب، والجديدة تُجلب خلفها. */
     private var savedFile: File? = null
 
+    /** مقاطع أطول من ٤ دقائق عرفها المشغّل: لا تظهر بعد ذلك أبداً. */
+    private val longIds = ConcurrentHashMap.newKeySet<String>()
+    private var longFile: File? = null
+
+    fun markLong(id: String) {
+        if (!longIds.add(id)) return
+        // تختفي من القائمة الآن، فيأخذ مكانَها المقطعُ التالي
+        clips = clips.filterNot { it.id == id }
+        val file = longFile ?: return
+        val snapshot = longIds.toList().takeLast(2000)
+        viewModelScope.launch(Dispatchers.IO) { runCatching { file.writeText(snapshot.joinToString("\n")) } }
+    }
+
     fun loadIfNeeded(context: Context) {
         if (savedFile == null) savedFile = File(context.cacheDir, "clips-list.json")
+        if (longFile == null) longFile = File(context.cacheDir, "clips-long.txt")
         // الخلاصات تتجدّد كل ساعة تقريباً عند يوتيوب
         if (clips.isNotEmpty() && System.currentTimeMillis() - loadedAt < 60 * 60 * 1000L) return
         reload()
@@ -252,14 +269,17 @@ class ClipsViewModel : ViewModel() {
         viewModelScope.launch {
             val begin = System.currentTimeMillis()
             var fromSaved = false
+            if (longIds.isEmpty()) withContext(Dispatchers.IO) {
+                runCatching { longFile?.takeIf { it.exists() }?.readLines()?.filter { it.isNotBlank() }?.let(longIds::addAll) }
+            }
             if (clips.isEmpty()) {
-                withContext(Dispatchers.IO) { readSaved() }?.takeIf { it.isNotEmpty() }?.let {
+                withContext(Dispatchers.IO) { readSaved() }?.filterNot { it.id in longIds }?.takeIf { it.isNotEmpty() }?.let {
                     clips = it
                     fromSaved = true
                     Perf.log("clips saved ${it.size} ${System.currentTimeMillis() - begin}ms")
                 }
             }
-            val fetched = withContext(Dispatchers.IO) { fetchAll() }
+            val fetched = withContext(Dispatchers.IO) { fetchAll() }.filterNot { it.id in longIds }
             Perf.log("clips net ${fetched.size} ${System.currentTimeMillis() - begin}ms")
             if (fetched.isNotEmpty()) {
                 // القائمة المحفوظة لا تُبدَّل تحت من بدأ يتنقّل فيها: الجديدة للفتح القادم

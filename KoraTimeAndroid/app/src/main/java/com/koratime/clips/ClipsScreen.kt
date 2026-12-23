@@ -141,13 +141,19 @@ private fun ClipsFeed(model: ClipsViewModel, clips: List<Clip>, player: ClipPlay
             playing = true; paused = false
             playingFor = if (ClipsDebug.testVideo != null) currentId else player.currentVideo
         }
-        player.onProgress = { now, total -> position = now; duration = total }
+        player.onProgress = { now, total ->
+            position = now; duration = total
+            // احتياط: طول عرفه المشغّل بعد البدء
+            val id = player.currentVideo
+            if (total > ClipSources.MAX_SECONDS && id != null && ClipsDebug.testVideo == null) model.markLong(id)
+        }
         player.onUnplayable = { id -> model.youtubeOnly[id] = true }
+        player.onTooLong = { id -> model.markLong(id) }
         // الخروج من التبويب يوقف المقطع ويُبقي المشغّل جاهزاً للرجوع
         onDispose {
             player.pause()
             player.onPlaying = {}
-            player.onProgress = { _, _ -> }; player.onUnplayable = {}
+            player.onProgress = { _, _ -> }; player.onUnplayable = {}; player.onTooLong = {}
         }
     }
 
@@ -509,6 +515,8 @@ class ClipPlayerView(context: Context) : WebView(context) {
     var onPlaying: () -> Unit = {}
     var onProgress: (Float, Float) -> Unit = { _, _ -> }
     var onUnplayable: (String) -> Unit = {}
+    /** المقطع أطول من الحد: يُعرف طوله لحظة بدء تحميله، فيُتخطّى قبل أن يظهر. */
+    var onTooLong: (String) -> Unit = {}
 
     /** الفيديو المطلوب الآن؛ الخطأ يخصّه هو. يقرؤه خيط الصفحة أيضاً. */
     @Volatile
@@ -629,6 +637,14 @@ class ClipPlayerView(context: Context) : WebView(context) {
             main.post { onProgress(current.toFloat(), total.toFloat()) }
         }
 
+        @JavascriptInterface
+        fun tooLong(seconds: Double) {
+            val id = videoId ?: return
+            Log.d(TAG, "too long ${seconds.toInt()}s ($id)")
+            Perf.log("clip too long ${seconds.toInt()}s $id")
+            main.post { onTooLong(id) }
+        }
+
         /** سجلّ فحص المحاكي فقط. */
         @JavascriptInterface
         fun log(message: String) {
@@ -706,6 +722,8 @@ class ClipPlayerView(context: Context) : WebView(context) {
                       }, 500);
                     },
                     onStateChange: function (e) {
+                      // طوله يُعرف مع بدء التحميل: الأطول من الحد يتوقف قبل أن يظهر
+                      if ((e.data === 1 || e.data === 3) && tooLong()) return;
                       // أوقفه التطبيق وهو يُحمَّل (سحب أو خروج من التبويب): لا يبدأ وحده
                       if (hold && e.data === 1) { player.pauseVideo(); return; }
                       KT.state(e.data);
@@ -715,6 +733,16 @@ class ClipPlayerView(context: Context) : WebView(context) {
                     onError: function (e) { KT.error(e.data); }
                   }
                 });
+              }
+              function tooLong() {
+                var d = player.getDuration ? player.getDuration() : 0;
+                if (d > ${ClipSources.MAX_SECONDS}) {
+                  hold = true;
+                  player.pauseVideo();
+                  KT.tooLong(d);
+                  return true;
+                }
+                return false;
               }
               function loadClip(id) {
                 hold = false;
