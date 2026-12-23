@@ -246,6 +246,7 @@
     <string name="match_lineup_predicted">تشكيلة متوقعة — من آخر مباراة لعبها كل فريق، والرسمية تظهر هنا قبل البداية بساعة تقريباً</string>
     <string name="match_lineup_from">متوقعة · حسب مباراته أمام %1$s (%2$s)</string>
     <string name="match_lineup_unavailable">التشكيلة غير متوفرة بعد. تُعلن عادةً قبل المباراة بساعة.</string>
+    <string name="match_lineup_missing">التشكيلة الرسمية لهذه المباراة لم تصل من مصادرنا، فلا نعرض تشكيلة متوقعة بعد البداية.</string>
     <string name="match_lineup_missing_team">لا تشكيلة لهذا الفريق بعد</string>
     <string name="match_subs">مقاعد البدلاء</string>
     <string name="match_no_events">لا أحداث بعد</string>

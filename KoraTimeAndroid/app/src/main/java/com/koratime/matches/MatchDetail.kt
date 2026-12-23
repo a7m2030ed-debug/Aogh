@@ -608,8 +608,13 @@ object MatchDetailLoader {
                     val opponent = if (last.homeId == team.id) last.awayName else last.homeName
                     return lineupOf(last.id, team.id, opponent, last.date)
                 }
-                val home = lineups?.first ?: guess(homeTeam, hGames, previous?.home)
-                val away = lineups?.second ?: guess(awayTeam, aGames, previous?.away)
+                // بعد صافرة البداية لا «متوقعة»: تشكيلة آخر مباراة ليست تشكيلة هذه، وعرضها
+                // كأنها هي خطأ (النصر في نهائي السوبر لعب بعوض أمان لا بالشراري). المصدر
+                // قد لا يكتب النتيجة فتبقى الحالة «لم تبدأ»، فالموعد هو الحكم.
+                val started = match.status == MatchStatus.LIVE || match.status == MatchStatus.FINISHED ||
+                    (kickoff != null && System.currentTimeMillis() >= kickoff.time)
+                val home = lineups?.first ?: if (started) null else guess(homeTeam, hGames, previous?.home)
+                val away = lineups?.second ?: if (started) null else guess(awayTeam, aGames, previous?.away)
 
                 MatchDetail(
                     homeId = homeId,

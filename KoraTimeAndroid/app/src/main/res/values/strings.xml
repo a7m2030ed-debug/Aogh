@@ -250,6 +250,7 @@
     <string name="match_lineup_predicted">Expected lineup — from each team\'s last match. The official one appears here about an hour before kickoff</string>
     <string name="match_lineup_from">Expected · based on the match vs %1$s (%2$s)</string>
     <string name="match_lineup_unavailable">Lineups aren\'t out yet. They\'re usually announced an hour before kickoff.</string>
+    <string name="match_lineup_missing">The official lineup for this match hasn\'t reached our sources, so no expected lineup is shown after kickoff.</string>
     <string name="match_lineup_missing_team">No lineup for this team yet</string>
     <string name="match_subs">Bench</string>
     <string name="match_no_events">No events yet</string>

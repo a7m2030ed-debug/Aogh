@@ -951,7 +951,10 @@ private fun LineupSection(
         return
     }
     if (home == null && away == null) {
-        Notice(stringResource(R.string.match_lineup_unavailable))
+        // بدأت المباراة ولم تصل رسمية: «تُعلن قبل المباراة بساعة» لا معنى لها الآن
+        val started = (detail.status ?: match.status).let { it == MatchStatus.LIVE || it == MatchStatus.FINISHED } ||
+            match.kickoff?.let { System.currentTimeMillis() >= it.time } == true
+        Notice(stringResource(if (started) R.string.match_lineup_missing else R.string.match_lineup_unavailable))
         return
     }
     val homeRaw = match.homeName.ifBlank { detail.homeName.orEmpty() }
