@@ -287,6 +287,7 @@ private struct TopPlayersCard: View {
     let homeID: String?
     let awayID: String?
     let arabic: Bool
+    @State private var names: [String: String] = [:]
 
     private static let lines = ["match_line_attack", "match_line_midfield", "match_line_defense"]
 
@@ -307,14 +308,17 @@ private struct TopPlayersCard: View {
                     .padding(.top, 8)
                 HStack(spacing: 8) {
                     TopPlayerCell(top: top.home.indices.contains(index) ? top.home[index] : nil,
-                                  teamID: homeID, line: index, arabic: arabic, mirrored: false)
+                                  teamID: homeID, line: index, arabic: arabic, mirrored: false, names: names)
                     Rectangle().fill(MS.hairline).frame(width: 1, height: 44)
                     TopPlayerCell(top: top.away.indices.contains(index) ? top.away[index] : nil,
-                                  teamID: awayID, line: index, arabic: arabic, mirrored: true)
+                                  teamID: awayID, line: index, arabic: arabic, mirrored: true, names: names)
                 }
                 .padding(.horizontal, 14)
                 .padding(.vertical, 8)
             }
+        }
+        .task(id: "\(homeID ?? "")-\(awayID ?? "")-\(arabic)") {
+            names = arabic ? await PlayerPhotos.shared.arabicNames(teamIDs: [homeID, awayID]) : [:]
         }
     }
 }
@@ -325,6 +329,7 @@ private struct TopPlayerCell: View {
     let line: Int
     let arabic: Bool
     let mirrored: Bool
+    var names: [String: String] = [:]
     @State private var info: PlayerInfo?
 
     var body: some View {
@@ -359,7 +364,7 @@ private struct TopPlayerCell: View {
         let stat = line == 0 ? "\(goals) · \(assists)" : line == 1 ? "\(assists) · \(goals)"
             : L.s("match_top_apps", top.appearances ?? 0)
         return VStack(alignment: mirrored ? .trailing : .leading, spacing: 2) {
-            Text(top.player.shortName)
+            Text((arabic ? names[top.player.id].map(PlayerPhotos.shortArabic) : nil) ?? top.player.shortName)
                 .font(.system(size: 13, weight: .bold))
                 .foregroundStyle(MS.text)
                 .lineLimit(1)
@@ -643,6 +648,8 @@ struct LineupSectionView: View {
     var pending = false
     /// 0 المضيف و1 الضيف: فريق واحد على نصف ملعب في كل مرة.
     @Binding var side: Int?
+    /// أسماء اللاعبين بالعربية من ملفات الفرق المنشورة: [رقم اللاعب: الاسم]
+    @State private var names: [String: String] = [:]
 
     var body: some View {
         let home = detail.home
@@ -669,7 +676,7 @@ struct LineupSectionView: View {
                             .padding(10)
                             .background(RoundedRectangle(cornerRadius: 12, style: .continuous).fill(MS.gold.opacity(0.10)))
                     }
-                    TeamPitch(lineup: lineup, color: color)
+                    TeamPitch(lineup: lineup, color: color, names: names)
                     if let from = lineup.predictedFrom {
                         Text(L.s("match_lineup_from",
                                  ArabicNames.team(from.opponent, enabled: arabic),
@@ -681,11 +688,14 @@ struct LineupSectionView: View {
                     }
                     CoachCard(teamID: lineup.teamID, arabic: arabic)
                     if !lineup.subs.isEmpty {
-                        BenchCard(lineup: lineup, color: color, minutes: subMinutes)
+                        BenchCard(lineup: lineup, color: color, minutes: subMinutes, names: names)
                     }
                 } else {
                     MatchNotice(text: L.s("match_lineup_missing_team"))
                 }
+            }
+            .task(id: "\(detail.homeID ?? "")-\(detail.awayID ?? "")-\(arabic)") {
+                names = arabic ? await PlayerPhotos.shared.arabicNames(teamIDs: [detail.homeID, detail.awayID]) : [:]
             }
         }
     }
@@ -737,6 +747,7 @@ private func pitchScale(_ fraction: CGFloat) -> CGFloat { 0.80 + 0.20 * min(max(
 private struct TeamPitch: View {
     let lineup: TeamLineup
     let color: TeamColor
+    var names: [String: String] = [:]
 
     private let chipWidth: CGFloat = 84
 
@@ -757,7 +768,7 @@ private struct TeamPitch: View {
                         // كل خط مرتّب من يمين الفريق ليساره، والفريق يهاجم للأعلى
                         let fraction = CGFloat(row.count - slot) / CGFloat(row.count + 1)
                         let x = width / 2 + (width * fraction - width / 2) * pitchScale(y / height)
-                        PlayerChip(player: player, teamID: lineup.teamID, color: color)
+                        PlayerChip(player: player, teamID: lineup.teamID, color: color, arabicName: names[player.id])
                             .frame(width: chipWidth)
                             // مركز الدائرة على الخط، والاسم تحتها
                             .position(x: x, y: y + 10)
@@ -843,6 +854,8 @@ private struct PlayerChip: View {
     let player: LineupPlayer
     let teamID: String?
     let color: TeamColor
+    /// الاسم الكامل بالعربية إن وُجد: يُعرض مختصره كما في 365
+    var arabicName: String? = nil
     var size: CGFloat = 42
     var nameColor: Color = .white
     var showPosition = false
@@ -889,7 +902,7 @@ private struct PlayerChip: View {
                     .padding(.bottom, 2)
                 }
 
-            Text(player.shortName)
+            Text(arabicName.map(PlayerPhotos.shortArabic) ?? player.shortName)
                 .font(.system(size: 11, weight: .semibold))
                 .foregroundStyle(nameColor)
                 .lineLimit(1)
@@ -939,6 +952,7 @@ private struct BenchCard: View {
     let lineup: TeamLineup
     let color: TeamColor
     let minutes: [String: String]
+    var names: [String: String] = [:]
 
     var body: some View {
         Card365(title: L.s("match_subs")) {
@@ -953,7 +967,8 @@ private struct BenchCard: View {
                             if index < row.count {
                                 let player = row[index]
                                 VStack(spacing: 2) {
-                                    PlayerChip(player: player, teamID: lineup.teamID, color: color, size: 46,
+                                    PlayerChip(player: player, teamID: lineup.teamID, color: color,
+                                               arabicName: names[player.id], size: 46,
                                                nameColor: MS.text, showPosition: true)
                                         .environment(\.layoutDirection, .leftToRight)
                                     if player.subbedIn {

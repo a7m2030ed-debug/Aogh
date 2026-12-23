@@ -191,6 +191,14 @@ actor PlayerPhotos {
         return names
     }
 
+    /// الاسم المختصر: الكلمة الأخيرة، ومعها ما قبلها إن كانت «عبد» أو «أبو» ونحوها.
+    static func shortArabic(_ full: String) -> String {
+        let words = full.split(whereSeparator: { $0.isWhitespace }).map(String.init)
+        guard words.count > 1 else { return full.trimmingCharacters(in: .whitespaces) }
+        let joined: Set<String> = ["عبد", "أبو", "ابو", "بن", "ابن", "دي", "دا", "فان", "دو", "دل", "ديل", "لا", "لو", "آل"]
+        return joined.contains(words[words.count - 2]) ? words.suffix(2).joined(separator: " ") : words[words.count - 1]
+    }
+
     /// أسماء الفرق بالعربية التي ليست في قاموس التطبيق: [الاسم الإنجليزي: العربي].
     static func teamNames() async -> [String: String] {
         struct File: Decodable { let teams: [String: String] }

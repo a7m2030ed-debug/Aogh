@@ -945,7 +945,7 @@ private fun LineupSection(
         )
     }
 
-    TeamPitch(lineup, color)
+    TeamPitch(lineup, color, arabicNames)
 
     lineup.predictedFrom?.let { from ->
         Text(
@@ -968,7 +968,7 @@ private fun LineupSection(
             listOfNotNull(event.player to event.minute, event.other?.let { it to event.minute })
         }.toMap()
     }
-    if (lineup.subs.isNotEmpty()) BenchCard(lineup, color, minutes)
+    if (lineup.subs.isNotEmpty()) BenchCard(lineup, color, minutes, arabicNames)
 }
 
 /** بطاقة المدرب كما في 365: صورته وعلم بلده في زاويتها، واسمه وتحته «المدرب». */
@@ -1046,7 +1046,7 @@ private fun TeamToggle(home: String, away: String, selected: Int, onSelect: (Int
  * والحارس أسفل والمهاجمون أعلى.
  */
 @Composable
-private fun TeamPitch(lineup: TeamLineup, color: Color) {
+private fun TeamPitch(lineup: TeamLineup, color: Color, arabic: Boolean) {
     BoxWithConstraints(
         modifier = Modifier
             .fillMaxWidth()
@@ -1073,6 +1073,7 @@ private fun TeamPitch(lineup: TeamLineup, color: Color) {
                         player = player,
                         teamId = lineup.teamId,
                         color = color,
+                        arabic = arabic,
                         modifier = Modifier.absoluteOffset(x = x - chipWidth / 2, y = y - 28.dp).width(chipWidth)
                     )
                 }
@@ -1150,6 +1151,7 @@ private fun PlayerChip(
     player: LineupPlayer,
     teamId: String?,
     color: Color,
+    arabic: Boolean,
     modifier: Modifier,
     size: Dp = 42.dp,
     showPosition: Boolean = false
@@ -1205,15 +1207,19 @@ private fun PlayerChip(
             }
             PlayerMarks(player)
         }
+        // الاسم العربي كما في 365 (لعرب اللاعبين وغيرهم)، والإنجليزي إن لم يُعرف بعد
         Text(
-            player.shortName,
+            info?.arabicShort?.takeIf { arabic } ?: player.shortName,
             fontSize = 11.sp,
             fontWeight = FontWeight.SemiBold,
             color = Color.White,
             maxLines = 1,
             overflow = TextOverflow.Ellipsis,
             textAlign = TextAlign.Center,
-            style = TextStyle(shadow = Shadow(Color.Black.copy(alpha = 0.7f), Offset(0f, 1f), 4f))
+            style = TextStyle(
+                shadow = Shadow(Color.Black.copy(alpha = 0.7f), Offset(0f, 1f), 4f),
+                textDirection = TextDirection.Content
+            )
         )
         if (showPosition) {
             info?.position?.let {
@@ -1265,7 +1271,7 @@ private fun BoxScope.PlayerMarks(player: LineupPlayer) {
 
 /** «مقاعد البدلاء» شبكة من ثلاثة أعمدة بفواصل، وتحت كل اسم مركزه. */
 @Composable
-private fun BenchCard(lineup: TeamLineup, color: Color, minutes: Map<String, String>) {
+private fun BenchCard(lineup: TeamLineup, color: Color, minutes: Map<String, String>, arabic: Boolean) {
     Card365(stringResource(R.string.match_subs)) {
         Column(Modifier.padding(vertical = 8.dp)) {
             lineup.subs.chunked(3).forEach { row ->
@@ -1279,7 +1285,7 @@ private fun BenchCard(lineup: TeamLineup, color: Color, minutes: Map<String, Str
                         ) {
                             // الأسماء لاتينية: من اليسار حتى لا تُقصّ من أولها
                             CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Ltr) {
-                                PlayerChip(player, lineup.teamId, color, Modifier.fillMaxWidth(), size = 46.dp, showPosition = true)
+                                PlayerChip(player, lineup.teamId, color, arabic, Modifier.fillMaxWidth(), size = 46.dp, showPosition = true)
                             }
                             if (player.subbedIn) {
                                 Text(
