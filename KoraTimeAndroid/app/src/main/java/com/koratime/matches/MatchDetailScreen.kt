@@ -46,6 +46,7 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
@@ -125,6 +126,11 @@ fun MatchDetailScreen(match: Match, arabicNames: Boolean, onBack: () -> Unit) {
     val scroll = rememberScrollState()
     var headerHeight by remember { mutableIntStateOf(0) }
     val compactHeight = with(LocalDensity.current) { 52.dp.roundToPx() }
+    // قراءة موضع التمرير مباشرة كانت تعيد بناء الصفحة كلها مع كل نقطة تمرير؛
+    // نعيدها فقط حين ينطوي الرأس أو ينفتح
+    val collapsed by remember {
+        derivedStateOf { headerHeight > 0 && scroll.value >= headerHeight - compactHeight }
+    }
     val predicted = detail?.let { it.home?.isPredicted == true || it.away?.isPredicted == true } == true
 
     Box(
@@ -175,7 +181,7 @@ fun MatchDetailScreen(match: Match, arabicNames: Boolean, onBack: () -> Unit) {
 
         // كما في 365: بالسحب للأسفل ينطوي الرأس في شريط صغير بالشعارين والعدّ،
         // وتبقى الأقسام ثابتة تحته
-        if (headerHeight > 0 && scroll.value >= headerHeight - compactHeight) {
+        if (collapsed) {
             Column(Modifier.fillMaxWidth()) {
                 CompactHeader(match, detail, onBack)
                 if (eventId != null && detail != null) {

@@ -183,7 +183,7 @@ class MainActivity : AppCompatActivity() {
 
 private enum class Tab(val title: Int, val icon: ImageVector) {
     MATCHES(R.string.tab_matches, KTIcons.Ball),
-    CHANNELS(R.string.tab_channels, KTIcons.PlayCircle),
+    CHANNELS(R.string.tab_channels, KTIcons.TvTab),
     CLIPS(R.string.tab_clips, KTIcons.Clips),
     NEWS(R.string.tab_news, KTIcons.Newspaper)
 }

@@ -149,7 +149,7 @@ struct ChannelsView: View {
 
     private var idlePlaceholder: some View {
         VStack(spacing: 10) {
-            Image(systemName: "play.tv")
+            Image(systemName: "tv")
                 .font(.system(size: 36, weight: .light))
                 .foregroundStyle(.white.opacity(0.5))
             Text(L.s("pick_channel"))

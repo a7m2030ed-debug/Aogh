@@ -263,7 +263,7 @@ object ArabicNames {
         try {
             val raw = context.assets.open("ar-names.json").bufferedReader().use { it.readText() }
             val payload = ktJson.decodeFromString<Map<String, Map<String, String>>>(raw)
-            leagues = payload["leagues"].orEmpty().mapKeys { normalize(it.key) }
+            leagues = payload["leagues"].orEmpty().mapKeys { leagueKey(it.key) }
             teams = payload["teams"].orEmpty().mapKeys { normalize(it.key) }
         } catch (_: Exception) {
             // بلا قاموس تظهر الأسماء الإنجليزية — أفضل من الانهيار
@@ -282,12 +282,28 @@ object ArabicNames {
     fun team(name: String, enabled: Boolean = true): String =
         if (!enabled || name.isBlank()) name else teams[normalize(name)] ?: name
 
+    /**
+     * مفتاح البطولة: حروف صغيرة بلا شرطات ولا نقاط. لا نحذف منه «FC» كما في
+     * الفرق: حذفها من وسط «AFC» جعل «دوري أبطال آسيا» يطابق «UEFA Champions League».
+     */
+    private fun leagueKey(name: String): String =
+        name.lowercase(Locale.US).replace(Regex("[-./]"), " ")
+            .split(" ").filter { it.isNotBlank() }.joinToString(" ")
+
+    /**
+     * الاسم كما هو في القاموس، وإلا أطول اسم في القاموس يبدأ به اسم المصدر
+     * («UEFA Champions League Qualifying» ← دوري أبطال أوروبا). لا نطابق
+     * اسماً في وسطه: كان «Russian Premier League» يصير الدوري الإنجليزي، و
+     * «Austrian Bundesliga» الدوري الألماني.
+     */
     fun league(name: String, enabled: Boolean = true): String {
         if (!enabled || name.isBlank()) return name
-        val key = normalize(name)
+        val key = leagueKey(name)
         leagues[key]?.let { return it }
-        leagues.entries.firstOrNull { it.key.length > 6 && key.contains(it.key) }?.let { return it.value }
-        return name
+        return leagues.entries
+            .filter { key.startsWith(it.key + " ") }
+            .maxByOrNull { it.key.length }
+            ?.value ?: name
     }
 
     fun monogram(name: String): String {

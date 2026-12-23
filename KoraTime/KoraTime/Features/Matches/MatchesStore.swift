@@ -51,7 +51,15 @@ final class MatchesStore {
     }
 
     var allMatchesForDay: [Match] {
-        cache[key(for: selectedDay)] ?? []
+        withExtras(selectedDay, cache[key(for: selectedDay)] ?? [])
+    }
+
+    /// مباريات يوم من المصدر الأساسي، ومعها ما وصل من البطولات التي لا يغطيها
+    /// (السوبر السعودي ويلو والمصري والإماراتي والقطري) بلا تكرار.
+    private func withExtras(_ day: Date, _ base: [Match]) -> [Match] {
+        let extra = ExtraMatches.shared.forDay(day)
+        guard !extra.isEmpty else { return base }
+        return base + extra.filter { candidate in !base.contains { ExtraMatches.sameFixture($0, candidate) } }
     }
 
     /// مباريات اليوم بعد المباشر والبحث، قبل اختيار البطولات.
@@ -152,7 +160,8 @@ final class MatchesStore {
     /// بعنوانه وعدده، واليوم يبدأ بأبرز مباراة فيه.
     var mineFeed: [FeedDay] {
         feedDays.compactMap { day -> FeedDay? in
-            guard let all = cache[key(for: day)] else { return nil }
+            guard let base = cache[key(for: day)] else { return nil }
+            let all = withExtras(day, base)
             let mine = mineOf(all)
             let isToday = KTDate.isSameDay(day, Date())
             let top = (isToday && !liveOnly) ? featuredOf(mine.isEmpty ? all : mine) : nil
@@ -170,6 +179,7 @@ final class MatchesStore {
         let today = KTDate.startOfDay(Date())
         let order = feedDays.sorted { abs($0.timeIntervalSince(today)) < abs($1.timeIntervalSince(today)) }
         let plan = fetchPlan
+        ExtraMatches.shared.refresh()
         feedLoading = true
         feedTask = Task { [weak self] in
             for day in order {
@@ -375,6 +385,7 @@ final class MatchesStore {
         if !force, cache[cacheKey] != nil { return }
 
         loadTask?.cancel()
+        ExtraMatches.shared.refresh()
         isLoading = true
         errorMessage = nil
 
@@ -427,6 +438,7 @@ final class MatchesStore {
                 try? await Task.sleep(nanoseconds: 60 * 1_000_000_000)
                 guard !Task.isCancelled else { return }
                 guard let self = self else { return }
+                ExtraMatches.shared.refresh()
                 if !self.showAllLeagues && !KTDate.isSameDay(self.selectedDay, Date()) {
                     await self.refreshFeedToday()
                 }

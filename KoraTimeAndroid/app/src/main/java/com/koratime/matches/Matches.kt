@@ -113,6 +113,7 @@ object CompetitionPriority {
         "دوري أبطال آسيا للنخبة" to "AFC Champions League Elite",
         "دوري أبطال آسيا" to "AFC Champions League",
         "كأس خادم الحرمين" to "King Cup",
+        "كأس السوبر السعودي" to "Saudi Super Cup",
         "دوري يلو السعودي" to "Saudi First Division",
         "دوري أبطال أوروبا" to "UEFA Champions League",
         "الدوري الإنجليزي الممتاز" to "English Premier League",
@@ -282,7 +283,17 @@ class MatchesViewModel(private val settings: Settings) : ViewModel() {
         }
 
     private val dayMatches: List<Match>
-        get() = cache[KTDate.apiDay.format(selectedDay)].orEmpty()
+        get() = withExtras(selectedDay, cache[KTDate.apiDay.format(selectedDay)].orEmpty())
+
+    /**
+     * مباريات يوم من المصدر الأساسي، ومعها ما وصل من البطولات التي لا يغطيها
+     * (السوبر السعودي ويلو والمصري والإماراتي والقطري) بلا تكرار.
+     */
+    private fun withExtras(day: Date, base: List<Match>): List<Match> {
+        val extra = ExtraMatches.forDay(day)
+        if (extra.isEmpty()) return base
+        return base + extra.filter { candidate -> base.none { ExtraMatches.sameFixture(it, candidate) } }
+    }
 
     val liveCount: Int get() = dayMatches.count { it.isLive }
 
@@ -467,7 +478,7 @@ class MatchesViewModel(private val settings: Settings) : ViewModel() {
         get() {
             @Suppress("UNUSED_VARIABLE") val version = feedVersion // يعيد القراءة مع كل يوم يصل
             return feedDays.mapNotNull { day ->
-                val all = cache[KTDate.apiDay.format(day)] ?: return@mapNotNull null
+                val all = cache[KTDate.apiDay.format(day)]?.let { withExtras(day, it) } ?: return@mapNotNull null
                 val mine = mineOf(all)
                 val isToday = KTDate.isSameDay(day, Date())
                 val top = if (isToday && !liveOnly) featuredOf(mine.ifEmpty { all }) else null
@@ -487,6 +498,7 @@ class MatchesViewModel(private val settings: Settings) : ViewModel() {
         val today = KTDate.startOfDay(Date())
         val order = feedDays.sortedBy { kotlin.math.abs(it.time - today.time) }
         feedJob?.cancel()
+        ExtraMatches.refresh(viewModelScope)
         feedJob = viewModelScope.launch {
             feedLoading = true
             try {
@@ -526,6 +538,7 @@ class MatchesViewModel(private val settings: Settings) : ViewModel() {
         if (!force && cache.containsKey(key)) return
 
         loadJob?.cancel()
+        ExtraMatches.refresh(viewModelScope)
         isLoading = true
         errorMessage = null
         // الطلب الملغى (تغيّر اليوم أو تحديث أحدث) لا يكتب خطأً ولا يُطفئ
@@ -606,6 +619,7 @@ class MatchesViewModel(private val settings: Settings) : ViewModel() {
         refreshJob = viewModelScope.launch {
             while (true) {
                 delay(60_000)
+                ExtraMatches.refresh(viewModelScope)
                 if (liveCount > 0 || KTDate.isSameDay(selectedDay, Date())) {
                     load(force = true)
                 }

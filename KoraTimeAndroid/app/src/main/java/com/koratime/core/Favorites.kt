@@ -195,7 +195,7 @@ object MatchLeagues {
         m("eredivisie", "الدوري الهولندي", "Dutch Eredivisie", "الدوري الهولندي"),
         m("turkey", "الدوري التركي", "Turkish Super Lig", "الدوري التركي"),
         m("euro", "كأس أمم أوروبا ودوري الأمم", "Euro & Nations League",
-            "كأس أمم أوروبا", "دوري الأمم الأوروبية"),
+            "كأس أمم أوروبا", "تصفيات كأس أمم أوروبا", "دوري الأمم الأوروبية"),
         m("clubworldcup", "كأس العالم للأندية", "FIFA Club World Cup", "كأس العالم للأندية"),
         m("egypt", "الدوري المصري الممتاز", "Egyptian Premier League", "الدوري المصري الممتاز"),
         m("adnoc", "دوري أدنوك للمحترفين", "UAE Pro League", "دوري أدنوك للمحترفين"),

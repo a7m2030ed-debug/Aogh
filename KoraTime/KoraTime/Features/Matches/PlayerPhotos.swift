@@ -30,6 +30,8 @@ actor PlayerPhotos {
 
     func info(for player: LineupPlayer) async -> PlayerInfo {
         if let hit = cache[player.id] { return hit }
+        loadLookups()
+        if let hit = cache[player.id] { return hit }
         // أولاً الملف المُعدّ مسبقاً: فيه لاعبو الدوريات الكبرى ومباريات الأيام القريبة
         let ready = await fromShared(player)
         if let ready, !ready.needsLookup {
@@ -61,7 +63,7 @@ actor PlayerPhotos {
         } else if raw == "e" {
             photo = URL(string: "\(Self.espnHeadshot)\(player.id).png")
         } else if raw.hasPrefix("~") {
-            photo = URL(string: Self.dbPrefix + String(raw.dropFirst()))
+            photo = URL(string: Self.small(Self.dbPrefix + String(raw.dropFirst())))
         } else {
             photo = URL(string: raw)
         }
@@ -72,7 +74,7 @@ actor PlayerPhotos {
             flag: at(1).isEmpty ? nil : Self.flag(at(1)),
             position: detailed ?? Self.positionFromESPN(player.position) ?? general
         )
-        return (info, raw.isEmpty && at(5) == "db")
+        return (info, raw.isEmpty && ["db", "dw"].contains(at(5)))
     }
 
     /// الملف المنشور: من الجهاز إن كان عمره أقل من ١٢ ساعة، وإلا من الشبكة.
@@ -139,7 +141,8 @@ actor PlayerPhotos {
         let (espnOK, db) = await (hasEspn, found)
         // ثالثاً صورة صفحته في ويكيبيديا، وفيها كثير من لاعبي الدوريات العربية
         var photo = espnOK ? espn : db?.photo
-        if photo == nil, base == nil { photo = await Self.wikipedia(name: player.name) }
+        // ولو كان في الملف: البحث من الجهاز يجد صفحات لم يصلها الملف بعد
+        if photo == nil { photo = await Self.wikipedia(name: player.name) }
         release()
 
         let info = PlayerInfo(
@@ -149,8 +152,42 @@ actor PlayerPhotos {
                 ?? Self.positionFromESPN(player.position)
         )
         // خطأ شبكة عابر لا يُحفظ، ليُعاد السؤال في المرة القادمة
-        if info.photo != nil || db != nil { cache[player.id] = info }
+        if info.photo != nil || db != nil {
+            cache[player.id] = info
+            saveLookup(player.id, info)
+        }
         return info
+    }
+
+    // MARK: - ما سُئل عنه من الجهاز
+
+    // يُحفظ في ملف، فلا تعود التشكيلة تنتظر الأسئلة نفسها في كل تشغيل
+    private var lookups: [String: [String]] = [:]
+    private var lookupsLoaded = false
+    private static let lookupsFile = FileManager.default.urls(for: .cachesDirectory, in: .userDomainMask).first?
+        .appendingPathComponent("player-lookups.json")
+
+    private func loadLookups() {
+        guard !lookupsLoaded else { return }
+        lookupsLoaded = true
+        guard let file = Self.lookupsFile,
+              let modified = (try? FileManager.default.attributesOfItem(atPath: file.path))?[.modificationDate] as? Date,
+              Date().timeIntervalSince(modified) < 14 * 86_400,
+              let data = try? Data(contentsOf: file),
+              let saved = try? JSONDecoder().decode([String: [String]].self, from: data) else { return }
+        lookups = saved
+        for (id, row) in saved where cache[id] == nil {
+            func at(_ i: Int) -> String? { i < row.count && !row[i].isEmpty ? row[i] : nil }
+            cache[id] = PlayerInfo(photo: at(0).flatMap(URL.init(string:)), flag: at(1), position: at(2))
+        }
+    }
+
+    private func saveLookup(_ id: String, _ info: PlayerInfo) {
+        lookups[id] = [info.photo?.absoluteString ?? "", info.flag ?? "", info.position ?? ""]
+        // أحدث ٤٠٠ لاعب تكفي: تشكيلات المباريات التي يفتحها المستخدم
+        if lookups.count > 400, let first = lookups.keys.first { lookups[first] = nil }
+        guard let file = Self.lookupsFile, let data = try? JSONEncoder().encode(lookups) else { return }
+        try? data.write(to: file, options: .atomic)
     }
 
     // MARK: - الشبكة
@@ -193,7 +230,7 @@ actor PlayerPhotos {
         })
         guard let found = exact ?? close else { return nil }
         let photo = text(found, "strCutout") ?? text(found, "strRender") ?? text(found, "strThumb")
-        return DBPlayer(photo: photo.flatMap(URL.init(string:)),
+        return DBPlayer(photo: photo.map(small).flatMap(URL.init(string:)),
                         nationality: text(found, "strNationality"),
                         position: text(found, "strPosition"))
     }
@@ -225,7 +262,16 @@ actor PlayerPhotos {
 
     /// نص الصفحة، أو nil. إذا ردّ المصدر «طلبات كثيرة» (429) ننتظر ما يطلبه
     /// ونعيد حتى ثلاث مرات: التشكيلة تطلب أربعين لاعباً دفعة واحدة.
-    private static func fetch(_ url: URL) async -> Data? {
+    /// صور TheSportsDB أصلية بأحجام كبيرة (قد تتجاوز ٥٠٠ كيلوبايت للاعب)، والمصدر
+    /// يقدّم نسخة بعرض ٢٥٠ نقطة بإضافة ‎/small‎ — تكفي الدائرة الصغيرة وتصل أسرع.
+    static func small(_ url: String) -> String {
+        guard url.contains("thesportsdb.com/images/"),
+              !url.hasSuffix("/small"), !url.hasSuffix("/tiny"), !url.hasSuffix("/medium") else { return url }
+        return url + "/small"
+    }
+
+    /// باب TheSportsDB للتطبيق كله (الصور ومباريات البطولات الإضافية) بتمهّل واحد.
+    static func fetch(_ url: URL) async -> Data? {
         let host = url.host ?? ""
         if await HostGate.shared.isBlocked(host) { return nil }
         for attempt in 1...3 {

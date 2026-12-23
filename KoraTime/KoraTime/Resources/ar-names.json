@@ -115,7 +115,18 @@
     "Bolivian Liga Profesional Promotion/Relegation Playoffs": "ملحق الصعود والهبوط البوليفي",
     "Guatemalan Liga Nacional": "الدوري الغواتيمالي",
     "Norwegian Eliteserien Promotion/Relegation Playoffs": "ملحق الصعود والهبوط النرويجي",
-    "Italian Supercoppa": "كأس السوبر الإيطالي"
+    "Italian Supercoppa": "كأس السوبر الإيطالي",
+    "UEFA European Championship": "كأس أمم أوروبا",
+    "UEFA European Championship Qualifying": "تصفيات كأس أمم أوروبا",
+    "UEFA European Under-21 Championship": "كأس أمم أوروبا تحت 21 سنة",
+    "UEFA European Under-21 Championship Qualifying": "تصفيات كأس أمم أوروبا تحت 21 سنة",
+    "UEFA European Under-19 Championship": "كأس أمم أوروبا تحت 19 سنة",
+    "Arabian Gulf Cup": "كأس الخليج",
+    "Women's Africa Cup of Nations": "كأس أمم أفريقيا للسيدات",
+    "Under-21 International Friendly": "مباريات ودية دولية تحت 21 سنة",
+    "Russian Premier League": "الدوري الروسي",
+    "Austrian Bundesliga": "الدوري النمساوي",
+    "Egypt League Cup": "كأس رابطة الأندية المصرية"
   },
   "teams": {
     "Al Hilal": "الهلال",

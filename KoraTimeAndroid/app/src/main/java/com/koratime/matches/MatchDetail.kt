@@ -5,8 +5,10 @@ import com.koratime.core.KTDate
 import com.koratime.core.ktJson
 import java.util.Date
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.async
 import kotlinx.coroutines.coroutineScope
+import kotlinx.coroutines.withContext
 import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
@@ -105,6 +107,17 @@ data class StandingRow(
     val points: Int
 )
 
+/** لاعب في «أهم اللاعبين»: أرقامه هذا الموسم في البطولة. */
+data class TopPlayer(
+    val player: LineupPlayer,
+    val goals: Int?,
+    val assists: Int?,
+    val appearances: Int?
+)
+
+/** «أهم اللاعبين» لكل فريق في كل خط: 0 الهجوم، 1 الوسط، 2 الدفاع. */
+data class TopPlayers(val home: List<TopPlayer?>, val away: List<TopPlayer?>)
+
 data class MatchDetail(
     val homeId: String?,
     val awayId: String?,
@@ -131,7 +144,11 @@ data class MatchDetail(
     val info: MatchInfo? = null,
     val headToHead: HeadToHead? = null,
     /** ترتيب المجموعة التي فيها الفريقان (أو الدوري كاملاً). */
-    val standings: List<StandingRow> = emptyList()
+    val standings: List<StandingRow> = emptyList(),
+    /** رمز البطولة في ESPN (ksa.1)، للقناة الناقلة وبلد البطولة. */
+    val leagueSlug: String? = null,
+    val venueId: String? = null,
+    val topPlayers: TopPlayers? = null
 )
 
 object MatchDetailLoader {
@@ -147,7 +164,12 @@ object MatchDetailLoader {
      * [previous] تفاصيل سابقة للمباراة نفسها: التشكيلة المتوقعة لا تتغيّر بين
      * تحديث وآخر، فلا نعيد جلب مباريات الفريقين السابقة كل نصف دقيقة.
      */
-    suspend fun load(eventId: String, kickoff: Date?, live: Boolean, previous: MatchDetail?): MatchDetail {
+    suspend fun load(eventId: String, kickoff: Date?, live: Boolean, previous: MatchDetail?): MatchDetail =
+        // ملف المباراة مئات الكيلوبايتات، ومعه مباراتا الفريقين السابقتان للتشكيلة
+        // المتوقعة: تحليلها على الخيط الرئيسي كان يجمّد الصفحة فيبطئ التنقّل بين أقسامها
+        withContext(Dispatchers.Default) { loadNow(eventId, kickoff, live, previous) }
+
+    private suspend fun loadNow(eventId: String, kickoff: Date?, live: Boolean, previous: MatchDetail?): MatchDetail = coroutineScope {
         val root = ktJson.parseToJsonElement(
             Http.text(SUMMARY + eventId, maxAgeSeconds = if (live) 20 else 120)
         ).jsonObject
@@ -178,6 +200,11 @@ object MatchDetailLoader {
         var home = actual(homeId)
         var away = actual(awayId)
 
+        // «أهم اللاعبين» من قائمتي الفريقين، بالتوازي مع التشكيلة المتوقعة
+        val slug = root.obj("header")?.obj("league")?.str("slug")
+        val reusedTop = previous?.takeIf { it.eventId == eventId }?.topPlayers
+        val topJob = if (reusedTop == null) async { runCatching { topPlayers(slug, homeId, awayId) }.getOrNull() } else null
+
         val form = root.arr("lastFiveGames")?.objects().orEmpty()
         fun formOf(teamId: String?) = form.firstOrNull { it.obj("team")?.str("id") == teamId }
             ?.arr("events")?.objects().orEmpty()
@@ -187,15 +214,15 @@ object MatchDetailLoader {
             val reuse = previous?.takeIf { it.eventId == eventId }
             if (home == null) home = reuse?.home?.takeIf { it.isPredicted }
             if (away == null) away = reuse?.away?.takeIf { it.isPredicted }
-            coroutineScope {
-                val h = if (home == null) async { predicted(homeId, formOf(homeId), start, eventId) } else null
-                val a = if (away == null) async { predicted(awayId, formOf(awayId), start, eventId) } else null
-                h?.await()?.let { home = it }
-                a?.await()?.let { away = it }
-            }
+            val h = if (home == null) async { predicted(homeId, formOf(homeId), start, eventId) } else null
+            val a = if (away == null) async { predicted(awayId, formOf(awayId), start, eventId) } else null
+            h?.await()?.let { home = it }
+            a?.await()?.let { away = it }
         }
 
-        return MatchDetail(
+        val top = reusedTop ?: topJob?.await()
+
+        MatchDetail(
             homeId = homeId,
             awayId = awayId,
             home = home,
@@ -218,8 +245,60 @@ object MatchDetailLoader {
             competition = root.obj("header")?.obj("league")?.str("name"),
             info = info(root),
             headToHead = headToHead(root, homeId),
-            standings = standings(root, homeId, awayId)
+            standings = standings(root, homeId, awayId),
+            leagueSlug = slug,
+            venueId = root.obj("gameInfo")?.obj("venue")?.str("id"),
+            topPlayers = top
         )
+    }
+
+    /**
+     * «أهم اللاعبين» كما في 365: لكل فريق أبرز مهاجم بالأهداف، وأبرز لاعب وسط
+     * بالأهداف والصناعة، وأبرز مدافع بالمشاركات، من أرقامه هذا الموسم.
+     */
+    private suspend fun topPlayers(slug: String?, homeId: String?, awayId: String?): TopPlayers? {
+        slug ?: return null
+        suspend fun team(id: String?): List<TopPlayer?> {
+            id ?: return listOf(null, null, null)
+            val root = ktJson.parseToJsonElement(
+                Http.text("https://site.api.espn.com/apis/site/v2/sports/soccer/$slug/teams/$id/roster", maxAgeSeconds = 12 * 3600)
+            ).jsonObject
+            val all = root.arr("athletes")?.objects().orEmpty().mapNotNull { athlete ->
+                val name = athlete.str("displayName") ?: return@mapNotNull null
+                val stats = athlete.obj("statistics")?.obj("splits")?.arr("categories")?.objects().orEmpty()
+                    .flatMap { it.arr("stats")?.objects().orEmpty() }
+                    .associate { (it.str("name") ?: "") to it.str("value")?.toDoubleOrNull()?.toInt() }
+                val position = athlete.obj("position")?.str("abbreviation").orEmpty()
+                TopPlayer(
+                    player = LineupPlayer(
+                        id = athlete.str("id") ?: name,
+                        name = name,
+                        shortName = athlete.str("lastName")?.takeIf { it.length <= 14 } ?: athlete.str("shortName") ?: name,
+                        number = athlete.str("jersey"),
+                        position = position,
+                        place = 0, subbedIn = false, subbedOut = false, goals = 0, ownGoals = 0, yellow = 0, red = 0
+                    ),
+                    goals = stats["totalGoals"],
+                    assists = stats["goalAssists"],
+                    appearances = stats["appearances"]
+                )
+            }
+            fun best(letter: String, score: (TopPlayer) -> Int): TopPlayer? =
+                all.filter { it.player.position.uppercase().startsWith(letter) }
+                    .maxWithOrNull(compareBy<TopPlayer> { score(it) }.thenBy { it.appearances ?: 0 })
+            return listOf(
+                best("F") { (it.goals ?: 0) * 100 + (it.assists ?: 0) },
+                best("M") { (it.goals ?: 0) + (it.assists ?: 0) },
+                best("D") { it.appearances ?: 0 }
+            )
+        }
+        return coroutineScope {
+            val h = async { runCatching { team(homeId) }.getOrNull() }
+            val a = async { runCatching { team(awayId) }.getOrNull() }
+            val home = h.await() ?: return@coroutineScope null
+            val away = a.await() ?: return@coroutineScope null
+            TopPlayers(home, away).takeIf { (home + away).any { it != null } }
+        }
     }
 
     private fun info(root: JsonObject): MatchInfo? {

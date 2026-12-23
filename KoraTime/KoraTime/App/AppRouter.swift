@@ -24,7 +24,7 @@ final class AppRouter {
         var icon: String {
             switch self {
             case .matches: return "sportscourt.fill"
-            case .channels: return "play.tv.fill"
+            case .channels: return "tv.fill"
             case .clips: return "play.rectangle.on.rectangle.fill"
             case .news: return "newspaper.fill"
             }

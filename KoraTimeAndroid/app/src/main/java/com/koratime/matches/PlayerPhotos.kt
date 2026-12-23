@@ -22,8 +22,17 @@ import java.net.URLEncoder
 import java.util.Locale
 import java.util.concurrent.ConcurrentHashMap
 
-/** صورة اللاعب وعلم بلده ومركزه بالكلمات، لبطاقات التشكيلة. */
-data class PlayerInfo(val photo: String?, val flag: String?, val position: String?)
+/** صورة اللاعب وعلم بلده ومركزه بالكلمات واسمه بالعربية، لبطاقات التشكيلة. */
+data class PlayerInfo(val photo: String?, val flag: String?, val position: String?, val arabicName: String? = null) {
+    /** الاسم المختصر كما في 365: «مارتينيز» من «لاوتارو مارتينيز». */
+    val arabicShort: String? get() = arabicName?.let(PlayerPhotos::shortArabic)
+}
+
+/** مدرب الفريق الآن: اسمه بالعربية (أو الإنجليزية) وصورته وعلم بلده. */
+data class CoachInfo(val name: String, val photo: String?, val flag: String?)
+
+/** الملعب بالعربية وسعته وبلده. */
+data class VenueInfo(val name: String?, val capacity: Int?, val country: String?)
 
 /**
  * يجمع صورة كل لاعب: صورة ESPN برقمه إن وُجدت، وإلا صورته من TheSportsDB
@@ -42,17 +51,22 @@ object PlayerPhotos {
 
     private var sharedFile: File? = null
     @Volatile private var shared: JsonObject? = null
+    @Volatile private var sharedRoot: JsonObject? = null
     @Volatile private var sharedFailedAt = 0L
     private val sharedLock = Mutex()
 
-    // TheSportsDB يقبل نحو ثلاثين طلباً في الدقيقة: طلب كل ٢٫١ ثانية، وإذا
-    // طلب انتظاراً طويلاً نتركه حتى ينقضي بدل أن نطرق بابه
-    private val paceLock = Mutex()
-    @Volatile private var nextDbRequest = 0L
+    // ويكيبيديا: إذا طلبت انتظاراً طويلاً نتركها حتى ينقضي
     private val blockedUntil = ConcurrentHashMap<String, Long>()
+
+    // ما عرفناه بالسؤال من الجهاز يُحفظ في ملف، فلا تعود التشكيلة تنتظر
+    // الأسئلة نفسها في كل تشغيل
+    private var lookupsFile: File? = null
+    private val lookupsLock = Mutex()
+    @Volatile private var lookupsLoaded = false
 
     fun init(context: Context) {
         sharedFile = File(context.applicationContext.cacheDir, "players.json")
+        lookupsFile = File(context.applicationContext.cacheDir, "player-lookups.json")
         if (!loaderSet) {
             loaderSet = true
             coil.Coil.setImageLoader(imageLoader(context.applicationContext))
@@ -86,6 +100,8 @@ object PlayerPhotos {
 
     suspend fun info(player: LineupPlayer): PlayerInfo {
         cache[player.id]?.let { return it }
+        loadLookups()
+        cache[player.id]?.let { return it }
         // أولاً الملف المُعدّ مسبقاً: فيه لاعبو الدوريات الكبرى ومباريات الأيام القريبة
         val ready = fromShared(player)
         if (ready != null && !ready.second) {
@@ -102,17 +118,58 @@ object PlayerPhotos {
                 val db = runCatching { sportsDb(player.name) }.getOrNull()
                 // ثالثاً صورة صفحته في ويكيبيديا، وفيها كثير من لاعبي الدوريات العربية
                 val photo = if (hasEspn) espn else db?.photo
-                    ?: if (base != null) null else runCatching { wikipedia(player.name) }.getOrNull()
+                    // ولو كان في الملف: البحث من الجهاز يجد صفحات لم يصلها الملف بعد
+                    ?: runCatching { wikipedia(player.name) }.getOrNull()
                 val info = PlayerInfo(
                     photo = photo,
                     flag = db?.nationality?.let(::flagOf) ?: base?.flag,
                     position = db?.position?.let(::positionLabel)
                         ?: base?.position
-                        ?: positionFromEspn(player.position)
+                        ?: positionFromEspn(player.position),
+                    arabicName = base?.arabicName
                 )
                 // خطأ شبكة عابر لا يُحفظ، ليُعاد السؤال في المرة القادمة
-                if (info.photo != null || db != null) cache[player.id] = info
+                if (info.photo != null || db != null) {
+                    cache[player.id] = info
+                    saveLookup(player.id, info)
+                }
                 info
+            }
+        }
+    }
+
+    /** يقرأ ما سُئل عنه من الجهاز في تشغيلات سابقة (أسبوعين على الأكثر). */
+    private suspend fun loadLookups() {
+        if (lookupsLoaded) return
+        lookupsLock.withLock {
+            if (lookupsLoaded) return
+            withContext(Dispatchers.IO) {
+                val root = runCatching {
+                    lookupsFile?.takeIf { it.exists() && System.currentTimeMillis() - it.lastModified() < 14L * 86_400_000 }
+                        ?.readText()?.let { ktJson.parseToJsonElement(it) as? JsonObject }
+                }.getOrNull()
+                root?.forEach { (id, value) ->
+                    val row = value as? JsonArray ?: return@forEach
+                    fun at(i: Int) = (row.getOrNull(i) as? JsonPrimitive)?.takeIf { it.isString }?.content?.takeIf { it.isNotEmpty() }
+                    cache.putIfAbsent(id, PlayerInfo(at(0), at(1), at(2), at(3)))
+                }
+            }
+            lookupsLoaded = true
+        }
+    }
+
+    private suspend fun saveLookup(id: String, info: PlayerInfo) {
+        lookupsLock.withLock {
+            withContext(Dispatchers.IO) {
+                runCatching {
+                    val file = lookupsFile ?: return@runCatching
+                    val old = file.takeIf { it.exists() }?.readText()
+                        ?.let { ktJson.parseToJsonElement(it) as? JsonObject }.orEmpty()
+                    val row = JsonArray(listOf(info.photo, info.flag, info.position, info.arabicName).map { JsonPrimitive(it ?: "") })
+                    // أحدث ٤٠٠ لاعب تكفي: تشكيلات المباريات التي يفتحها المستخدم
+                    val merged = (old - id).entries.toList().takeLast(399).associate { it.key to it.value } + (id to row)
+                    file.writeText(JsonObject(merged).toString())
+                }
             }
         }
     }
@@ -127,14 +184,54 @@ object PlayerPhotos {
             photo = when {
                 photo.isEmpty() -> null
                 photo == "e" -> "$ESPN_HEADSHOT${player.id}.png"
-                photo.startsWith("~") -> DB_PREFIX + photo.substring(1)
+                photo.startsWith("~") -> SportsDbGate.small(DB_PREFIX + photo.substring(1))
                 else -> photo
             },
             flag = at(1).takeIf { it.isNotEmpty() }?.let(::flagOf),
             position = at(2).takeIf { it.isNotEmpty() }?.let(::positionLabel)
                 ?: positionFromEspn(player.position)
-                ?: at(3).takeIf { it.isNotEmpty() }?.let(::positionLabel)
-        ) to (photo.isEmpty() && at(5) == "db")
+                ?: at(3).takeIf { it.isNotEmpty() }?.let(::positionLabel),
+            arabicName = at(6).takeIf { it.isNotEmpty() }
+        ) to (photo.isEmpty() && at(5) in setOf("db", "dw"))
+    }
+
+    private suspend fun section(key: String): JsonObject? {
+        sharedPlayers()
+        return sharedRoot?.get(key) as? JsonObject
+    }
+
+    private fun JsonArray.text(index: Int): String =
+        ((getOrNull(index) as? JsonPrimitive)?.takeIf { it.isString }?.content ?: "").trim()
+
+    /** مدرب الفريق برقمه في ESPN، من الملف المُعدّ مسبقاً. */
+    suspend fun coach(teamId: String?, arabic: Boolean): CoachInfo? {
+        val entry = section("coaches")?.get(teamId ?: return null) as? JsonArray ?: return null
+        val name = (if (arabic) entry.text(0).ifEmpty { entry.text(1) } else entry.text(1).ifEmpty { entry.text(0) })
+            .ifEmpty { return null }
+        return CoachInfo(
+            name = name,
+            photo = entry.text(2).ifEmpty { null },
+            flag = entry.text(3).ifEmpty { null }?.let(::flagOf)
+        )
+    }
+
+    suspend fun venue(venueId: String?): VenueInfo? {
+        val entry = section("venues")?.get(venueId ?: return null) as? JsonArray ?: return null
+        val capacity = (entry.getOrNull(1) as? JsonPrimitive)?.content?.toDoubleOrNull()?.toInt()?.takeIf { it > 0 }
+        val info = VenueInfo(entry.text(0).ifEmpty { null }, capacity, entry.text(2).ifEmpty { null })
+        return info.takeIf { it.name != null || it.capacity != null || it.country != null }
+    }
+
+    /** القناة الناقلة في المنطقة العربية لبطولة (برمزها في ESPN). */
+    suspend fun tv(leagueSlug: String?): String? =
+        ((section("tv")?.get(leagueSlug ?: return null) as? JsonPrimitive)?.content)?.trim()?.ifEmpty { null }
+
+    /** الاسم المختصر: الكلمة الأخيرة، ومعها ما قبلها إن كانت «عبد» أو «أبو» ونحوها. */
+    fun shortArabic(full: String): String {
+        val words = full.trim().split(Regex("\\s+")).filter { it.isNotEmpty() }
+        if (words.size <= 1) return full.trim()
+        val joined = setOf("عبد", "أبو", "ابو", "بن", "ابن", "دي", "دا", "فان", "دو", "دل", "ديل", "لا", "لو", "آل")
+        return if (words[words.size - 2] in joined) words.takeLast(2).joinToString(" ") else words.last()
     }
 
     /** الملف المنشور: من الجهاز إن كان عمره أقل من ١٢ ساعة، وإلا من الشبكة. */
@@ -151,10 +248,12 @@ object PlayerPhotos {
                     }
                     // بلا شبكة: النسخة القديمة خير من لا شيء
                     ?: runCatching { saved?.readText() }.getOrNull()
-                val players = text?.let {
-                    runCatching { (ktJson.parseToJsonElement(it) as? JsonObject)?.get("players") as? JsonObject }.getOrNull()
+                val root = text?.let { runCatching { ktJson.parseToJsonElement(it) as? JsonObject }.getOrNull() }
+                val players = root?.get("players") as? JsonObject
+                if (players == null) sharedFailedAt = System.currentTimeMillis() else {
+                    sharedRoot = root
+                    shared = players
                 }
-                if (players == null) sharedFailedAt = System.currentTimeMillis() else shared = players
                 players
             }
         }
@@ -194,7 +293,7 @@ object PlayerPhotos {
             }
             ?: return null
         return DbPlayer(
-            photo = found.str("strCutout") ?: found.str("strRender") ?: found.str("strThumb"),
+            photo = SportsDbGate.small(found.str("strCutout") ?: found.str("strRender") ?: found.str("strThumb")),
             nationality = found.str("strNationality"),
             position = found.str("strPosition")
         )
@@ -222,15 +321,10 @@ object PlayerPhotos {
      */
     private suspend fun fetch(url: String): String? {
         val host = URL(url).host
+        // TheSportsDB من باب واحد يشترك فيه جدول المباريات، فلا يتجاوزان حدّه معاً
+        if (host.endsWith("thesportsdb.com")) return SportsDbGate.text(url)
         if (System.currentTimeMillis() < (blockedUntil[host] ?: 0L)) return null
         for (attempt in 1..3) {
-            if (host.endsWith("thesportsdb.com")) {
-                paceLock.withLock {
-                    val wait = nextDbRequest - System.currentTimeMillis()
-                    if (wait > 0) delay(wait)
-                    nextDbRequest = System.currentTimeMillis() + 2_100
-                }
-            }
             val connection = URL(url).openConnection() as HttpURLConnection
             var code = 0
             var retryAfter: Long? = null

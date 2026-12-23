@@ -18,7 +18,11 @@ enum ArabicNames {
         return decoded
     }()
 
-    private static let leagueIndex: [String: String] = normalizedIndex(payload.leagues)
+    private static let leagueIndex: [String: String] = {
+        var index: [String: String] = [:]
+        for (key, value) in payload.leagues { index[leagueKey(key)] = value }
+        return index
+    }()
     private static let teamIndex: [String: String] = normalizedIndex(payload.teams)
 
     private static func normalizedIndex(_ source: [String: String]) -> [String: String] {
@@ -49,15 +53,30 @@ enum ArabicNames {
         return teamIndex[normalize(name)] ?? name
     }
 
+    /// مفتاح البطولة: حروف صغيرة بلا شرطات ولا نقاط. لا نحذف منه «FC» كما في
+    /// الفرق: حذفها من وسط «AFC» جعل «دوري أبطال آسيا» يطابق «UEFA Champions League».
+    private static func leagueKey(_ name: String) -> String {
+        var text = name.lowercased()
+        for mark in ["-", ".", "/"] {
+            text = text.replacingOccurrences(of: mark, with: " ")
+        }
+        return text.components(separatedBy: .whitespacesAndNewlines)
+            .filter { !$0.isEmpty }
+            .joined(separator: " ")
+    }
+
+    /// الاسم كما هو في القاموس، وإلا أطول اسم في القاموس يبدأ به اسم المصدر
+    /// («UEFA Champions League Qualifying» ← دوري أبطال أوروبا). لا نطابق اسماً
+    /// في وسطه: كان «Russian Premier League» يصير الدوري الإنجليزي. والأطول
+    /// يحسم، فلا تتغيّر النتيجة بترتيب القاموس من تشغيل لآخر.
     static func league(_ name: String, enabled: Bool = true) -> String {
         guard enabled, !name.isEmpty else { return name }
-        let key = normalize(name)
+        let key = leagueKey(name)
         if let exact = leagueIndex[key] { return exact }
-        // بعض المصادر تلحق الموسم أو البلد باسم البطولة.
-        for (candidate, value) in leagueIndex where candidate.count > 6 && key.contains(candidate) {
-            return value
-        }
-        return name
+        let best = leagueIndex
+            .filter { key.hasPrefix($0.key + " ") }
+            .max { $0.key.count < $1.key.count }
+        return best?.value ?? name
     }
 
     /// أول حرفين لعرضهما داخل دائرة عندما لا يتوفر شعار الفريق.

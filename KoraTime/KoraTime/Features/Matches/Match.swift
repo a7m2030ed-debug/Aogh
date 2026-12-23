@@ -94,6 +94,7 @@ enum CompetitionPriority {
         ("دوري أبطال آسيا للنخبة", "AFC Champions League Elite"),
         ("دوري أبطال آسيا", "AFC Champions League"),
         ("كأس خادم الحرمين", "King Cup"),
+        ("كأس السوبر السعودي", "Saudi Super Cup"),
         ("دوري يلو السعودي", "Saudi First Division"),
         ("دوري أبطال أوروبا", "UEFA Champions League"),
         ("الدوري الإنجليزي الممتاز", "English Premier League"),

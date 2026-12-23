@@ -259,6 +259,118 @@ def wiki_search(athlete):
     return ((page.get("thumbnail") or {}).get("source") or "").strip()
 
 
+# ————— ويكيداتا وويكيبيديا العربية —————
+# كثير من لاعبي الدوريات العربية والصغيرة بلا صفحة إنجليزية، ولهم في ويكيداتا
+# صورة (الخاصية P18) أو صفحة عربية فيها صورة. نبحث بالاسم، ونقبل فقط من
+# مهنته لاعب كرة (P106) وتطابق سنة ميلاده (إن عُرفت).
+
+WIKIDATA = "https://www.wikidata.org/w/api.php?"
+ARWIKI = "https://ar.wikipedia.org/w/api.php?"
+FOOTBALLER = "Q937857"
+wd_pacer = Pacer(0.4, 6.0)
+
+
+def commons_thumb(filename, width=330):
+    """رابط مصغّرة ملف من ويكيميديا كومنز باسمه."""
+    import hashlib
+    name = filename.replace(" ", "_")
+    digest = hashlib.md5(name.encode("utf-8")).hexdigest()
+    quoted = urllib.parse.quote(name)
+    return (f"https://upload.wikimedia.org/wikipedia/commons/thumb/{digest[0]}/{digest[:2]}/"
+            f"{quoted}/{width}px-{quoted}" + (".png" if name.lower().endswith(".svg") else ""))
+
+
+def wikidata_candidates(athlete):
+    """عناصر ويكيداتا التي يطابق اسمها اسم اللاعب كله."""
+    want = tokens(athlete["name"])
+    if not want:
+        return []
+    query = urllib.parse.urlencode({
+        "action": "wbsearchentities", "format": "json", "type": "item",
+        "language": "en", "uselang": "en", "limit": 7, "search": athlete["name"],
+    })
+    try:
+        data = json.loads(paced_fetch(WIKIDATA + query, wd_pacer, "Wikidata"))
+    except ValueError:
+        raise SourceDown("Wikidata: ردّ غير مفهوم")
+    ids = []
+    for hit in data.get("search", []):
+        label = hit.get("label") or ""
+        matched = (hit.get("match") or {}).get("text") or ""
+        if want <= tokens(label) or want <= tokens(matched):
+            ids.append(hit["id"])
+    return ids
+
+
+def claim_values(entity, prop):
+    values = []
+    for claim in (entity.get("claims") or {}).get(prop, []):
+        value = ((claim.get("mainsnak") or {}).get("datavalue") or {}).get("value")
+        if value is not None:
+            values.append(value)
+    return values
+
+
+def wikidata_photos(athletes):
+    """{id: رابط صورة} من ويكيداتا، ثم من ويكيبيديا العربية لمن له صفحة فيها بلا P18."""
+    found, arabic = {}, {}
+    wanted = {}
+    for athlete in athletes:
+        if elapsed() > BUDGET * 0.8:
+            break
+        wanted[athlete["id"]] = (athlete, wikidata_candidates(athlete))
+    ids = sorted({q for _, qs in wanted.values() for q in qs})
+    entities = {}
+    for i in range(0, len(ids), 50):
+        query = urllib.parse.urlencode({
+            "action": "wbgetentities", "format": "json", "ids": "|".join(ids[i:i + 50]),
+            "props": "claims|sitelinks", "sitefilter": "arwiki",
+        })
+        try:
+            entities.update(json.loads(paced_fetch(WIKIDATA + query, wd_pacer, "Wikidata")).get("entities") or {})
+        except ValueError:
+            raise SourceDown("Wikidata: ردّ غير مفهوم")
+    for athlete_id, (athlete, qs) in wanted.items():
+        for q in qs:
+            entity = entities.get(q) or {}
+            jobs = {(v or {}).get("id") for v in claim_values(entity, "P106") if isinstance(v, dict)}
+            if FOOTBALLER not in jobs:
+                continue
+            born = athlete.get("born")
+            years = {str((v or {}).get("time", ""))[1:5] for v in claim_values(entity, "P569") if isinstance(v, dict)}
+            if born and years and born not in years:
+                continue
+            images = [v for v in claim_values(entity, "P18") if isinstance(v, str)]
+            if images:
+                found[athlete_id] = commons_thumb(images[0])
+                break
+            title = ((entity.get("sitelinks") or {}).get("arwiki") or {}).get("title")
+            if title:
+                arabic[athlete_id] = title
+                break
+    titles = list(arabic.items())
+    for i in range(0, len(titles), 50):
+        group = titles[i:i + 50]
+        query = urllib.parse.urlencode({
+            "action": "query", "format": "json", "redirects": 1, "prop": "pageimages",
+            "piprop": "thumbnail", "pithumbsize": 256, "titles": "|".join(t for _, t in group),
+        })
+        try:
+            data = json.loads(paced_fetch(ARWIKI + query, wiki_pacer, "ويكيبيديا العربية"))
+        except (ValueError, SourceDown):
+            continue
+        result = data.get("query") or {}
+        renamed = {x["from"]: x["to"] for x in result.get("normalized", [])}
+        redirected = {x["from"]: x["to"] for x in result.get("redirects", [])}
+        pages = {page.get("title"): page for page in (result.get("pages") or {}).values()}
+        for athlete_id, asked in group:
+            title = redirected.get(renamed.get(asked, asked), renamed.get(asked, asked))
+            source = ((pages.get(title) or {}).get("thumbnail") or {}).get("source")
+            if source:
+                found[athlete_id] = source
+    return found
+
+
 # ————— TheSportsDB —————
 
 def sportsdb(athlete):
@@ -294,6 +406,13 @@ def sportsdb(athlete):
 
 # ————— من نبحث عنه —————
 
+# قرب مباراة كل فريق: اليوم ثم غداً ثم أمس ثم ما بعدهما. من ينتظرون
+# TheSportsDB يُسألون بهذا الترتيب، فلا تبقى تشكيلة مباراة الليلة بلا صور
+# لأن دوريها ليس من الكبار
+DAY_RANK = {0: 0, 1: 1, -1: 2, 2: 3, 3: 4, -2: 5}
+TEAM_DAY = {}
+
+
 def window_teams():
     """فرق مباريات الأيام القريبة."""
     today = datetime.datetime.now(datetime.timezone.utc).date()
@@ -311,6 +430,8 @@ def window_teams():
                         team = side.get("team") or {}
                         if team.get("id"):
                             teams.append((slug, team["id"], team.get("displayName", "")))
+                            rank = DAY_RANK.get(offset, 9)
+                            TEAM_DAY[team["id"]] = min(rank, TEAM_DAY.get(team["id"], 9))
     return teams
 
 
@@ -359,7 +480,9 @@ def collect(base, out):
     other = [t for t in near if t[0] not in LEAGUES and not SKIP_SLUGS.search(t[0])]
     near_ids = {t[1] for t in big}
     teams, seen_teams = [], set()
-    for entry in big + [t for slug in LEAGUES for t in league_teams(slug)] + other:
+    # بقية فرق مباريات اليوم وغد (أي دوري) قبل فرق الدوريات الكبرى التي لا تلعب قريباً
+    soon = [t for t in other if TEAM_DAY.get(t[1], 9) <= 1]
+    for entry in big + soon + [t for slug in LEAGUES for t in league_teams(slug)] + other:
         if entry[1] not in seen_teams:
             seen_teams.add(entry[1])
             teams.append(entry)
@@ -376,6 +499,7 @@ def collect(base, out):
             if athlete["id"] in seen_players:
                 continue
             athlete["near"] = team_id in near_ids
+            athlete["day"] = TEAM_DAY.get(team_id, 9)
             seen_players.add(athlete["id"])
             old = players.get(athlete["id"])
             if old:
@@ -384,13 +508,15 @@ def collect(base, out):
                 old[3] = athlete["pos"] or old[3]
                 if old[0]:
                     continue
-                if len(old) > 5 and old[5] == "db":
+                if len(old) > 5 and old[5] in ("db", "dw"):
                     db_queue.append(athlete)
                     continue
                 if old[4] >= recheck:
                     continue
             fresh.append(athlete)
-    log(f"جدد: {len(fresh)} | ينتظرون TheSportsDB: {len(db_queue)}")
+    db_queue.sort(key=lambda a: a["day"])
+    log(f"جدد: {len(fresh)} | ينتظرون TheSportsDB: {len(db_queue)} "
+        f"(منهم في مباريات اليوم وغد: {sum(1 for a in db_queue if a['day'] <= 1)})")
 
     # ٤) TheSportsDB في خيط مستقل طوال الجولة، بتمهّله هو (طلب كل ١٢ ثانية)،
     # يأخذ من ينتظرونه بالأولوية ثم من لا تجد له ويكيبيديا صورة أولاً بأول
@@ -411,7 +537,7 @@ def collect(base, out):
                 continue
             with lock:
                 entry = players.get(athlete["id"])
-            if not entry or entry[0] or len(entry) < 6 or entry[5] != "db":
+            if not entry or entry[0] or len(entry) < 6 or entry[5] not in ("db", "dw"):
                 continue
             try:
                 result = sportsdb(athlete)
@@ -427,6 +553,38 @@ def collect(base, out):
 
     worker = threading.Thread(target=ask_sportsdb, daemon=True)
     worker.start()
+
+    # من ينتظرون TheSportsDB من جولات سابقة ولم تُسأل عنهم ويكيداتا بعد
+    wd_stats = {"asked": 0, "found": 0}
+
+    def wikidata_backlog(items, until):
+        backlog = [a for a in items if (players.get(a["id"]) or [""] * 6)[5:6] == ["db"]]
+        for begin in range(0, len(backlog), 50):
+            if elapsed() > until:
+                break
+            group = backlog[begin:begin + 50]
+            try:
+                extra = wikidata_photos(group)
+            except SourceDown as error:
+                log(f"  ✗ ويكيداتا: {error}")
+                break
+            with lock:
+                for athlete in group:
+                    entry = players.get(athlete["id"])
+                    if not entry or entry[0]:
+                        continue
+                    if athlete["id"] in extra:
+                        players[athlete["id"]] = keep_name(entry, [extra[athlete["id"]], athlete["nat"], "",
+                                                                   athlete["pos"], stamp])
+                    elif len(entry) > 5 and entry[5] == "db":
+                        entry[5] = "dw"
+                save(out, players)
+            wd_stats["asked"] += len(group)
+            wd_stats["found"] += len(extra)
+            log(f"  ويكيداتا للمنتظرين: سُئل {wd_stats['asked']} ووجد {wd_stats['found']}")
+
+    # لاعبو مباريات اليوم وغد أولاً، قبل الجدد من بقية الفرق
+    wikidata_backlog([a for a in db_queue if a["day"] <= 1], BUDGET * 0.35)
 
     # ١–٣) ESPN ثم ويكيبيديا، دفعة بعد دفعة بالأولوية، حتى ثلاثة أرباع الوقت
     done = found = 0
@@ -453,6 +611,14 @@ def collect(base, out):
                     missed.append(athlete)
         except SourceDown as error:
             log(f"  ✗ ويكيبيديا: {error} — البقية في الجولة القادمة")
+        # ثم ويكيداتا وويكيبيديا العربية لمن بقي، قبل أن يُترك لـ TheSportsDB
+        if missed:
+            try:
+                extra = wikidata_photos(missed)
+                photos.update(extra)
+                missed = [a for a in missed if a["id"] not in extra]
+            except SourceDown as error:
+                log(f"  ✗ ويكيداتا: {error}")
         with lock:
             for athlete in chunk:
                 if athlete["id"] in photos:
@@ -460,7 +626,7 @@ def collect(base, out):
                                                        [photos[athlete["id"]], athlete["nat"], "", athlete["pos"], stamp])
             for athlete in missed:
                 players[athlete["id"]] = keep_name(players.get(athlete["id"]),
-                                                   ["", athlete["nat"], "", athlete["pos"], stamp, "db"])
+                                                   ["", athlete["nat"], "", athlete["pos"], stamp, "dw"])
             recorded = len([a for a in chunk if a["id"] in photos]) + len(missed)
             save(out, players)
         for athlete in missed:
@@ -470,6 +636,9 @@ def collect(base, out):
         log(f"  {done}/{len(fresh)} — بصورة {found} | TheSportsDB: سُئل {stats['asked']} ووجد {stats['found']}")
         if recorded < len(chunk):
             break
+
+    # ثم بقية المنتظرين (ليسوا في مباريات اليوم وغد) حتى نفاد وقت ويكيداتا
+    wikidata_backlog([a for a in db_queue if a["day"] > 1], BUDGET * 0.8)
 
     # ما بقي من الوقت لـ TheSportsDB وحده
     wiki_done.set()

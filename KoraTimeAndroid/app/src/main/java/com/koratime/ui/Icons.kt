@@ -414,4 +414,75 @@ object KTIcons {
             }
         }.build()
     }
+
+    /**
+     * تلفاز بهوائيّين وقاعدة — تبويب القنوات. بلا علامة تشغيل: الإطار مفرَّغ
+     * حول شاشة ممتلئة، فيبقى واضحاً بلون واحد في الحالتين.
+     */
+    val TvTab: ImageVector by lazy {
+        ImageVector.Builder(
+            name = "KTTvTab",
+            defaultWidth = 24.dp,
+            defaultHeight = 24.dp,
+            viewportWidth = 24f,
+            viewportHeight = 24f
+        ).apply {
+            // الهوائيان
+            path(
+                stroke = SolidColor(Color.Black),
+                strokeLineWidth = 1.7f,
+                strokeLineCap = StrokeCap.Round,
+                strokeLineJoin = StrokeJoin.Round
+            ) {
+                moveTo(8.30f, 2.60f)
+                lineTo(12.00f, 6.10f)
+                lineTo(15.70f, 2.60f)
+            }
+            // الإطار: مستطيل مدوّر مفرَّغ من داخله
+            path(fill = SolidColor(Color.Black), pathFillType = PathFillType.EvenOdd) {
+                moveTo(5.00f, 6.10f)
+                lineTo(19.00f, 6.10f)
+                arcTo(2.60f, 2.60f, 0.0f, false, true, 21.60f, 8.70f)
+                lineTo(21.60f, 16.90f)
+                arcTo(2.60f, 2.60f, 0.0f, false, true, 19.00f, 19.50f)
+                lineTo(5.00f, 19.50f)
+                arcTo(2.60f, 2.60f, 0.0f, false, true, 2.40f, 16.90f)
+                lineTo(2.40f, 8.70f)
+                arcTo(2.60f, 2.60f, 0.0f, false, true, 5.00f, 6.10f)
+                close()
+                moveTo(5.60f, 7.90f)
+                lineTo(18.40f, 7.90f)
+                arcTo(1.40f, 1.40f, 0.0f, false, true, 19.80f, 9.30f)
+                lineTo(19.80f, 16.30f)
+                arcTo(1.40f, 1.40f, 0.0f, false, true, 18.40f, 17.70f)
+                lineTo(5.60f, 17.70f)
+                arcTo(1.40f, 1.40f, 0.0f, false, true, 4.20f, 16.30f)
+                lineTo(4.20f, 9.30f)
+                arcTo(1.40f, 1.40f, 0.0f, false, true, 5.60f, 7.90f)
+                close()
+            }
+            // الشاشة ممتلئة داخل الإطار بفاصل رفيع
+            path(fill = SolidColor(Color.Black)) {
+                moveTo(6.20f, 8.90f)
+                lineTo(17.80f, 8.90f)
+                arcTo(0.90f, 0.90f, 0.0f, false, true, 18.70f, 9.80f)
+                lineTo(18.70f, 15.80f)
+                arcTo(0.90f, 0.90f, 0.0f, false, true, 17.80f, 16.70f)
+                lineTo(6.20f, 16.70f)
+                arcTo(0.90f, 0.90f, 0.0f, false, true, 5.30f, 15.80f)
+                lineTo(5.30f, 9.80f)
+                arcTo(0.90f, 0.90f, 0.0f, false, true, 6.20f, 8.90f)
+                close()
+            }
+            // القاعدة
+            path(
+                stroke = SolidColor(Color.Black),
+                strokeLineWidth = 1.7f,
+                strokeLineCap = StrokeCap.Round
+            ) {
+                moveTo(8.50f, 21.80f)
+                lineTo(15.50f, 21.80f)
+            }
+        }.build()
+    }
 }

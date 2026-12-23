@@ -9,9 +9,11 @@ import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
 import java.util.TimeZone
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.async
 import kotlinx.coroutines.awaitAll
 import kotlinx.coroutines.coroutineScope
+import kotlinx.coroutines.withContext
 import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
@@ -63,11 +65,14 @@ class EspnProvider {
         }
 
         val seen = HashSet<String>()
-        return bodies.flatMap { parse(it) }
-            .filter { match ->
-                val kickoff = match.kickoff ?: return@filter false
-                !kickoff.before(start) && kickoff.before(end) && seen.add(match.id)
-            }
+        // جدول يوم مزدحم مئات الكيلوبايتات: يُحلَّل بعيداً عن الخيط الرئيسي
+        return withContext(Dispatchers.Default) {
+            bodies.flatMap { parse(it) }
+                .filter { match ->
+                    val kickoff = match.kickoff ?: return@filter false
+                    !kickoff.before(start) && kickoff.before(end) && seen.add(match.id)
+                }
+        }
     }
 
     /** أيام ESPN (بتوقيت نيويورك) التي يقع عليها يومنا المحلّي. */
