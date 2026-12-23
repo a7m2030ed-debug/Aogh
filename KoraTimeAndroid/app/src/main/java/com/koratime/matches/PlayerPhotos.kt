@@ -270,7 +270,7 @@ object PlayerPhotos {
             position = at(2).takeIf { it.isNotEmpty() }?.let(::positionLabel)
                 ?: positionFromEspn(player.position)
                 ?: at(3).takeIf { it.isNotEmpty() }?.let(::positionLabel),
-            arabicName = at(6).takeIf { it.isNotEmpty() }
+            arabicName = withoutNote(at(6)).takeIf { it.isNotEmpty() }
         ) to (photo.isEmpty() && at(5) in setOf("db", "dw"))
     }
 
@@ -285,7 +285,7 @@ object PlayerPhotos {
             val table = published(String.format(Locale.US, "players-%02d.json", number % SHARDS))
                 ?.get("players") as? JsonObject ?: continue
             for ((id, row) in table) {
-                val name = ((row as? JsonArray)?.getOrNull(6) as? JsonPrimitive)?.content?.trim().orEmpty()
+                val name = withoutNote(((row as? JsonArray)?.getOrNull(6) as? JsonPrimitive)?.content.orEmpty())
                 if (name.isNotEmpty()) names[id] = name
             }
         }
@@ -332,6 +332,11 @@ object PlayerPhotos {
     }
 
     /** الاسم المختصر: الكلمة الأخيرة، ومعها ما قبلها إن كانت «عبد» أو «أبو» ونحوها. */
+    private val NOTE = Regex("\\s*[(（][^)）]*[)）]")
+
+    /** «أندري سانتوس (لاعب كرة قدم مواليد 2004)» ← «أندري سانتوس»: تمييز صفحة ويكيبيديا لا جزء من الاسم. */
+    fun withoutNote(name: String): String = name.replace(NOTE, "").trim()
+
     fun shortArabic(full: String): String {
         val words = full.trim().split(Regex("\\s+")).filter { it.isNotEmpty() }
         if (words.size <= 1) return full.trim()

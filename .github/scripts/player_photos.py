@@ -347,7 +347,7 @@ def wikidata_people(words):
             if value("image") and not item["image"]:
                 item["image"] = commons_thumb(urllib.parse.unquote(value("image").rsplit("/", 1)[-1]))
             if value("ar") and not item["ar"]:
-                item["ar"] = value("ar").strip()
+                item["ar"] = without_note(value("ar"))
 
     last = datetime.date.today().year - 14
     for start in range(1972, last, 4):
@@ -434,7 +434,7 @@ def wikidata_bulk():
         image = (row.get("image") or {}).get("value", "")
         if image and not entry[0]:
             entry[0] = commons_thumb(urllib.parse.unquote(image.rsplit("/", 1)[-1]))
-        arabic = (row.get("ar") or {}).get("value", "").strip()
+        arabic = without_note((row.get("ar") or {}).get("value", ""))
         if arabic and not entry[1]:
             entry[1] = arabic
     return found
@@ -448,6 +448,12 @@ def with_name(old, entry, arabic):
             entry.append("")
         entry.append(arabic)
     return entry
+
+
+def without_note(name):
+    """«أندري سانتوس (لاعب كرة قدم مواليد 2004)» ← «أندري سانتوس»: ما بين
+    القوسين تمييز صفحة ويكيبيديا لا جزء من الاسم."""
+    return re.sub(r"\s*[(（][^)）]*[)）]", "", name or "").strip()
 
 
 def commons_thumb(filename, width=330):
@@ -1107,6 +1113,10 @@ def keep_name(old, entry):
 
 
 def save(path, players):
+    # الأسماء المحفوظة من قبل أيضاً، لا الجديدة وحدها
+    for row in players.values():
+        if isinstance(row, list) and len(row) > 6 and isinstance(row[6], str) and "(" in row[6]:
+            row[6] = without_note(row[6])
     data = {**EXTRA, "v": 1, "updated": datetime.datetime.now(datetime.timezone.utc).strftime("%Y-%m-%dT%H:%MZ"),
             "players": players}
     with open(path + ".tmp", "w") as file:

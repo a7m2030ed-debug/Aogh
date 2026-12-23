@@ -186,11 +186,17 @@ actor PlayerPhotos {
             guard let teamID, let number = Int(teamID),
                   let rows = await table(String(format: "players-%02d.json", number % Self.shards)) else { continue }
             for (id, row) in rows where row.count > 6 {
-                let name = row[6].trimmingCharacters(in: .whitespaces)
+                let name = Self.withoutNote(row[6])
                 if !name.isEmpty { names[id] = name }
             }
         }
         return names
+    }
+
+    /// «أندري سانتوس (لاعب كرة قدم مواليد 2004)» ← «أندري سانتوس»: تمييز صفحة ويكيبيديا لا جزء من الاسم.
+    static func withoutNote(_ name: String) -> String {
+        name.replacingOccurrences(of: "\\s*[(（][^)）]*[)）]", with: "", options: .regularExpression)
+            .trimmingCharacters(in: .whitespaces)
     }
 
     /// الاسم المختصر: الكلمة الأخيرة، ومعها ما قبلها إن كانت «عبد» أو «أبو» ونحوها.
