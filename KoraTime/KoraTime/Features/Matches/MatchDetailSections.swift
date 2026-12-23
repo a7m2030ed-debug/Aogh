@@ -185,6 +185,9 @@ private struct MatchInfoCard: View {
     let match: Match
     let detail: MatchDetailData
     let arabic: Bool
+    // من الملف المُعدّ مسبقاً: اسم الملعب بالعربية وسعته وبلده، والقناة الناقلة
+    @State private var venueInfo: VenueInfo?
+    @State private var tv: String?
 
     private struct InfoLine: Identifiable {
         let id: String
@@ -210,22 +213,37 @@ private struct MatchInfoCard: View {
         if let referee = info?.referee {
             rows.append(InfoLine(id: "referee", icon: "person.fill", value: referee, sub: L.s("detail_referee")))
         }
-        if let venue = info?.venue ?? match.venue, !venue.isEmpty {
-            var extra: [String] = []
-            if let city = info?.city { extra.append(city) }
-            if let attendance = info?.attendance {
-                let formatter = NumberFormatter()
-                formatter.numberStyle = .decimal
-                formatter.locale = Locale(identifier: "en_US")
-                extra.append(L.s("detail_attendance") + " " + (formatter.string(from: NSNumber(value: attendance)) ?? "\(attendance)"))
+        let arabicVenue = arabic ? venueInfo?.name : nil
+        if let venue = arabicVenue ?? info?.venue ?? match.venue, !venue.isEmpty {
+            let formatter = NumberFormatter()
+            formatter.numberStyle = .decimal
+            formatter.locale = Locale(identifier: "en_US")
+            // كما في 365: «الملعب، البلد» وتحته السعة (أو الحضور إن لم تُعرف السعة)
+            let place = [venue, (arabic ? venueInfo?.country : nil) ?? info?.city].compactMap { $0 }.joined(separator: "، ")
+            var sub: String?
+            if let capacity = venueInfo?.capacity {
+                sub = L.s("match_venue_capacity", formatter.string(from: NSNumber(value: capacity)) ?? "\(capacity)")
+            } else if let attendance = info?.attendance {
+                sub = L.s("detail_attendance") + " " + (formatter.string(from: NSNumber(value: attendance)) ?? "\(attendance)")
             }
-            rows.append(InfoLine(id: "venue", icon: "mappin.circle.fill", value: venue,
-                                 sub: extra.isEmpty ? nil : extra.joined(separator: " · ")))
+            rows.append(InfoLine(id: "venue", icon: "mappin.circle.fill", value: place, sub: sub))
+        }
+        if let tv {
+            rows.append(InfoLine(id: "tv", icon: "tv.fill", value: L.s("match_tv"), sub: tv))
         }
         return rows
     }
 
     var body: some View {
+        content
+            .task(id: detail.eventID) {
+                venueInfo = await PlayerPhotos.shared.venue(id: detail.venueID)
+                tv = await PlayerPhotos.shared.tv(leagueSlug: detail.leagueSlug)
+            }
+    }
+
+    @ViewBuilder
+    private var content: some View {
         let rows = lines
         if !rows.isEmpty {
             Card365(title: L.s("match_info_title")) {
@@ -256,6 +274,54 @@ private struct MatchInfoCard: View {
                     .padding(.vertical, 11)
                 }
             }
+        }
+    }
+}
+
+/// بطاقة المدرب كما في 365: صورته وعلم بلده في زاويتها، واسمه وتحته «المدرب».
+private struct CoachCard: View {
+    let teamID: String
+    let arabic: Bool
+    @State private var coach: CoachInfo?
+
+    var body: some View {
+        Group {
+            if let coach {
+                Card365(title: nil) {
+                    HStack(spacing: 12) {
+                        ZStack(alignment: .topLeading) {
+                            RemoteImage(url: coach.photo, contentMode: .fill) {
+                                Image(systemName: "person.fill")
+                                    .font(.system(size: 24))
+                                    .foregroundStyle(MS.textSecondary)
+                                    .frame(maxWidth: .infinity, maxHeight: .infinity)
+                                    .background(MS.hairline)
+                            }
+                            .frame(width: 50, height: 50)
+                            .clipShape(Circle())
+                            .padding([.top, .leading], 4)
+                            if let flag = coach.flag {
+                                Text(flag).font(.system(size: 15))
+                            }
+                        }
+                        VStack(alignment: .leading, spacing: 2) {
+                            Text(coach.name)
+                                .font(.system(size: 14, weight: .bold))
+                                .foregroundStyle(MS.text)
+                                .lineLimit(1)
+                            Text(L.s("match_coach"))
+                                .font(.system(size: 12))
+                                .foregroundStyle(MS.textSecondary)
+                        }
+                        .frame(maxWidth: .infinity, alignment: .leading)
+                    }
+                    .padding(.horizontal, 14)
+                    .padding(.vertical, 10)
+                }
+            }
+        }
+        .task(id: "\(teamID)-\(arabic)") {
+            coach = await PlayerPhotos.shared.coach(teamID: teamID, arabic: arabic)
         }
     }
 }
@@ -518,6 +584,7 @@ struct LineupSectionView: View {
                             .multilineTextAlignment(.center)
                             .frame(maxWidth: .infinity)
                     }
+                    CoachCard(teamID: lineup.teamID, arabic: arabic)
                     if !lineup.subs.isEmpty {
                         BenchCard(lineup: lineup, color: color, minutes: subMinutes)
                     }

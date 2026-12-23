@@ -223,8 +223,10 @@ object PlayerPhotos {
     }
 
     /** القناة الناقلة في المنطقة العربية لبطولة (برمزها في ESPN). */
-    suspend fun tv(leagueSlug: String?): String? =
-        ((section("tv")?.get(leagueSlug ?: return null) as? JsonPrimitive)?.content)?.trim()?.ifEmpty { null }
+    suspend fun tv(leagueSlug: String?): String? {
+        if (leagueSlug == null) return null
+        return ((section("tv")?.get(leagueSlug) as? JsonPrimitive)?.content)?.trim()?.ifEmpty { null }
+    }
 
     /** الاسم المختصر: الكلمة الأخيرة، ومعها ما قبلها إن كانت «عبد» أو «أبو» ونحوها. */
     fun shortArabic(full: String): String {

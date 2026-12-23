@@ -132,6 +132,9 @@ struct MatchDetailData {
     let headToHead: HeadToHead?
     /// ترتيب المجموعة التي فيها الفريقان (أو الدوري كاملاً).
     let standings: [StandingRow]
+    /// رمز البطولة في ESPN (ksa.1) للقناة الناقلة، ورقم الملعب لاسمه العربي وسعته.
+    var leagueSlug: String? = nil
+    var venueID: String? = nil
 }
 
 private typealias JSON = [String: Any]
@@ -255,7 +258,9 @@ enum MatchDetailLoader {
             awayID: awayID,
             info: info(root),
             headToHead: headToHead(root, homeID: homeID),
-            standings: standings(root, homeID: homeID, awayID: awayID)
+            standings: standings(root, homeID: homeID, awayID: awayID),
+            leagueSlug: root.obj("header")?.obj("league")?.str("slug"),
+            venueID: root.obj("gameInfo")?.obj("venue")?.str("id")
         )
     }
 

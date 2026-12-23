@@ -303,6 +303,9 @@
     <string name="matches_mine_none">لا مباريات لفرقك وبطولاتك في الأيام القادمة</string>
     <string name="live_pill">مباشر</string>
     <string name="match_info_title">معلومات حول المباراة</string>
+    <string name="match_coach">المدرب</string>
+    <string name="match_tv">قنوات تلفزيون</string>
+    <string name="match_venue_capacity">سعة الملعب %1$s</string>
     <string name="match_performance">الأداء</string>
     <string name="match_last_five">آخر ٥ مباريات</string>
     <string name="standings_both">ترتيب الفريقين</string>

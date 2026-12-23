@@ -7,6 +7,20 @@ struct PlayerInfo: Sendable {
     let position: String?
 }
 
+/// مدرب الفريق الآن: اسمه بالعربية (أو الإنجليزية) وصورته وعلم بلده.
+struct CoachInfo: Sendable {
+    let name: String
+    let photo: URL?
+    let flag: String?
+}
+
+/// الملعب بالعربية وسعته وبلده.
+struct VenueInfo: Sendable {
+    let name: String?
+    let capacity: Int?
+    let country: String?
+}
+
 /// يجمع صورة كل لاعب: صورة ESPN برقمه إن وُجدت، وإلا صورته من TheSportsDB
 /// باسمه، وإلا صورة صفحته في ويكيبيديا، ومن TheSportsDB أيضاً جنسيته ومركزه. النتيجة تبقى في الذاكرة طوال تشغيل
 /// التطبيق، فلا يُسأل عن اللاعب نفسه مرتين. نسخة مطابقة لـ PlayerPhotos.kt.
@@ -25,6 +39,8 @@ actor PlayerPhotos {
     private static let sharedMaxAge: TimeInterval = 12 * 60 * 60
 
     private var shared: [String: [String]]?
+    /// بقية الملف المنشور: المدربون والملاعب والقنوات.
+    private var sections: [String: Any] = [:]
     private var sharedFailedAt = Date.distantPast
     private var sharedTask: Task<[String: [String]]?, Never>?
 
@@ -86,8 +102,62 @@ actor PlayerPhotos {
         sharedTask = task
         let result = await task.value
         sharedTask = nil
-        if let result { shared = result } else { sharedFailedAt = Date() }
+        if let result {
+            shared = result
+            sections = Self.loadSections()
+        } else {
+            sharedFailedAt = Date()
+        }
         return result
+    }
+
+    /// المدربون والملاعب والقنوات من نسخة الملف المحفوظة على الجهاز.
+    private static func loadSections() -> [String: Any] {
+        guard let file = FileManager.default.urls(for: .cachesDirectory, in: .userDomainMask).first?
+                .appendingPathComponent("players.json"),
+              let data = try? Data(contentsOf: file),
+              var root = try? JSONSerialization.jsonObject(with: data) as? [String: Any] else { return [:] }
+        root["players"] = nil
+        return root
+    }
+
+    private func section(_ key: String) async -> [String: Any]? {
+        _ = await sharedPlayers()
+        return sections[key] as? [String: Any]
+    }
+
+    private static func cell(_ row: [Any], _ index: Int) -> String {
+        guard index < row.count else { return "" }
+        if let text = row[index] as? String { return text.trimmingCharacters(in: .whitespaces) }
+        if let number = row[index] as? NSNumber { return number.stringValue }
+        return ""
+    }
+
+    /// مدرب الفريق برقمه في ESPN، من الملف المُعدّ مسبقاً.
+    func coach(teamID: String?, arabic: Bool) async -> CoachInfo? {
+        guard let teamID, let row = await section("coaches")?[teamID] as? [Any] else { return nil }
+        let ar = Self.cell(row, 0), en = Self.cell(row, 1)
+        let name = arabic ? (ar.isEmpty ? en : ar) : (en.isEmpty ? ar : en)
+        guard !name.isEmpty else { return nil }
+        let photo = Self.cell(row, 2), nationality = Self.cell(row, 3)
+        return CoachInfo(name: name,
+                         photo: photo.isEmpty ? nil : URL(string: photo),
+                         flag: nationality.isEmpty ? nil : Self.flag(nationality))
+    }
+
+    func venue(id: String?) async -> VenueInfo? {
+        guard let id, let row = await section("venues")?[id] as? [Any] else { return nil }
+        let name = Self.cell(row, 0), country = Self.cell(row, 2)
+        let capacity = Double(Self.cell(row, 1)).map { Int($0) }.flatMap { $0 > 0 ? $0 : nil }
+        guard !name.isEmpty || capacity != nil || !country.isEmpty else { return nil }
+        return VenueInfo(name: name.isEmpty ? nil : name, capacity: capacity, country: country.isEmpty ? nil : country)
+    }
+
+    /// القناة الناقلة في المنطقة العربية لبطولة (برمزها في ESPN).
+    func tv(leagueSlug: String?) async -> String? {
+        guard let leagueSlug, let text = await section("tv")?[leagueSlug] as? String else { return nil }
+        let trimmed = text.trimmingCharacters(in: .whitespaces)
+        return trimmed.isEmpty ? nil : trimmed
     }
 
     private struct SharedFile: Decodable {

@@ -85,6 +85,7 @@ import com.koratime.core.ArabicNames
 import com.koratime.core.KTDate
 import com.koratime.ui.LiveBadge
 import coil.compose.AsyncImage
+import com.koratime.ui.KTIcons
 import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
@@ -510,16 +511,26 @@ private fun MatchInfoCard(match: Match, detail: MatchDetail, arabicNames: Boolea
     val attendance = info?.attendance?.let { stringResource(R.string.detail_attendance) + " " + String.format(Locale.US, "%,d", it) }
     val competitionLabel = stringResource(R.string.detail_competition)
     val refereeLabel = stringResource(R.string.detail_referee)
+    // من الملف المُعدّ مسبقاً: اسم الملعب بالعربية وسعته وبلده، والقناة الناقلة
+    val venueInfo by produceState<VenueInfo?>(null, detail.venueId) { value = PlayerPhotos.venue(detail.venueId) }
+    val tv by produceState<String?>(null, detail.leagueSlug) { value = PlayerPhotos.tv(detail.leagueSlug) }
+    val capacity = venueInfo?.capacity?.let {
+        stringResource(R.string.match_venue_capacity, String.format(Locale.US, "%,d", it))
+    }
+    val tvLabel = stringResource(R.string.match_tv)
     val rows = buildList<Triple<ImageVector, String, String?>> {
         kickoff?.let { add(Triple(Icons.Filled.DateRange, KTDate.fullDay(it), KTDate.time12(it))) }
         if (competition.isNotBlank()) {
             add(Triple(Icons.Filled.Star, ArabicNames.league(competition, arabicNames), competitionLabel))
         }
         info?.referee?.let { add(Triple(Icons.Filled.Person, it, refereeLabel)) }
-        val venue = info?.venue ?: match.venue
+        val venue = venueInfo?.name?.takeIf { arabicNames } ?: info?.venue ?: match.venue
         if (!venue.isNullOrBlank()) {
-            add(Triple(Icons.Filled.Place, venue, listOfNotNull(info?.city, attendance).joinToString(" · ").ifBlank { null }))
+            // كما في 365: «الملعب، البلد» وتحته السعة (أو الحضور إن لم تُعرف السعة)
+            val place = listOfNotNull(venue, venueInfo?.country?.takeIf { arabicNames } ?: info?.city).joinToString("، ")
+            add(Triple(Icons.Filled.Place, place, capacity ?: attendance))
         }
+        tv?.let { add(Triple(KTIcons.TvTab, tvLabel, it)) }
     }
     if (rows.isEmpty()) return
     Card365(stringResource(R.string.match_info_title)) {
@@ -834,12 +845,54 @@ private fun LineupSection(match: Match, detail: MatchDetail, arabicNames: Boolea
         )
     }
 
+    CoachCard(lineup.teamId, arabicNames)
+
     val minutes = remember(detail.events) {
         detail.events.filter { it.kind == EventKind.SUB }.flatMap { event ->
             listOfNotNull(event.player to event.minute, event.other?.let { it to event.minute })
         }.toMap()
     }
     if (lineup.subs.isNotEmpty()) BenchCard(lineup, color, minutes)
+}
+
+/** بطاقة المدرب كما في 365: صورته وعلم بلده في زاويتها، واسمه وتحته «المدرب». */
+@Composable
+private fun CoachCard(teamId: String, arabicNames: Boolean) {
+    val coach by produceState<CoachInfo?>(null, teamId, arabicNames) { value = PlayerPhotos.coach(teamId, arabicNames) }
+    val info = coach ?: return
+    var failed by remember(info.photo) { mutableStateOf(false) }
+    Card365(null) {
+        Row(
+            verticalAlignment = Alignment.CenterVertically,
+            modifier = Modifier.fillMaxWidth().padding(horizontal = 14.dp, vertical = 10.dp)
+        ) {
+            Box(Modifier.size(54.dp)) {
+                Box(
+                    contentAlignment = Alignment.Center,
+                    modifier = Modifier.size(50.dp).align(Alignment.BottomEnd).clip(CircleShape).background(MS.hairline)
+                ) {
+                    val photo = info.photo?.takeUnless { failed }
+                    if (photo != null) {
+                        AsyncImage(
+                            model = photo,
+                            contentDescription = info.name,
+                            contentScale = ContentScale.Crop,
+                            alignment = Alignment.TopCenter,
+                            onError = { failed = true },
+                            modifier = Modifier.fillMaxSize()
+                        )
+                    } else {
+                        Icon(Icons.Filled.Person, contentDescription = null, tint = MS.textSecondary, modifier = Modifier.size(28.dp))
+                    }
+                }
+                info.flag?.let { Text(it, fontSize = 15.sp, modifier = Modifier.align(Alignment.TopStart)) }
+            }
+            Column(modifier = Modifier.padding(start = 12.dp).weight(1f)) {
+                Text(info.name, fontSize = 14.sp, fontWeight = FontWeight.Bold, color = MS.text, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                Text(stringResource(R.string.match_coach), fontSize = 12.sp, color = MS.textSecondary)
+            }
+        }
+    }
 }
 
 @Composable
