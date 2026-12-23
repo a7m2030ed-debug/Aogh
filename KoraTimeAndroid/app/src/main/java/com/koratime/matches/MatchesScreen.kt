@@ -828,10 +828,21 @@ private fun TeamName(name: String, modifier: Modifier, align: TextAlign) {
 }
 
 /** شعار الفريق كما هو، وحروف اسمه في دائرة حين لا شعار. */
+/**
+ * شعار ESPN الأصلي ٥٠٠×٥٠٠ (٦٠–١٥٠ ك.ب) وهو يُعرض بعرض ٢٠–٦٠ نقطة: خادمها
+ * نفسه يرسله مصغّراً (~٢٠ ك.ب)، فتظهر شعارات قائمة المباريات أسرع بكثير.
+ */
+fun smallLogo(url: String, size: Int): String {
+    val espn = "https://a.espncdn.com"
+    if (!url.startsWith("$espn/i/teamlogos/") || '?' in url) return url
+    val px = if (size > 40) 200 else 128
+    return "$espn/combiner/i?img=${url.removePrefix(espn)}&w=$px&h=$px"
+}
+
 @Composable
 fun TeamBadge(name: String, url: String?, size: Int = 34) {
     if (url != null) {
-        AsyncImage(model = url, contentDescription = null, modifier = Modifier.size(size.dp))
+        AsyncImage(model = smallLogo(url, size), contentDescription = null, modifier = Modifier.size(size.dp))
         return
     }
     Box(

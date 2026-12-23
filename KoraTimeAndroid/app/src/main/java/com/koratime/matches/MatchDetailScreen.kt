@@ -172,10 +172,12 @@ fun MatchDetailScreen(match: Match, arabicNames: Boolean, onBack: () -> Unit) {
         modifier = Modifier
             .fillMaxSize()
             .background(MS.bg)
-            // الصفحة فوق جدول المباريات: لا تمرّر لمسة لما تحتها
+            // الصفحة فوق جدول المباريات: وجود مستقبِل للمس هنا يكفي ليحجبه عمّا
+            // تحتها. لا «تستهلك» اللمسات: الاستهلاك كان يلغي أي سحب أفقي داخل الصفحة
+            // (التنقّل بين تشكيلتي الفريقين) قبل أن يبدأ
             .pointerInput(Unit) {
                 awaitPointerEventScope {
-                    while (true) awaitPointerEvent().changes.forEach { it.consume() }
+                    while (true) awaitPointerEvent()
                 }
             }
     ) {
