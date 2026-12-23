@@ -502,10 +502,48 @@ object MatchDetailLoader {
     }
 
     /**
-     * التشكيلة الرسمية من API-Football (مفتاح المستخدم أو الوسيط). تُطلب من قبل
-     * المباراة بثمانين دقيقة فقط، ومخزّنة خمس دقائق، فلا تستنزف حصّة الخطة.
+     * التشكيلة الرسمية التي نشرها سير عمل lineups.yml (API-Football بمفتاح المستودع)،
+     * لكل المستخدمين بلا مفتاح. تُقرأ من قبل المباراة بتسعين دقيقة فقط.
      */
-    private suspend fun officialLineups(match: Match, apiKey: String, homeId: String, awayId: String): Pair<TeamLineup, TeamLineup>? {
+    private suspend fun publishedLineups(match: Match): List<JsonObject>? {
+        val kickoff = match.kickoff ?: return null
+        val started = match.status == MatchStatus.LIVE || match.status == MatchStatus.FINISHED
+        if (!started && kickoff.time - System.currentTimeMillis() > 90 * 60_000L) return null
+        return try {
+            val root = ktJson.parseToJsonElement(
+                Http.text(com.koratime.core.LiveData.published("lineups.json"), maxAgeSeconds = 60)
+            ).jsonObject
+            // نفس الموعد (±٣ ساعات) وفريق واحد على الأقل بنفس الاسم يكفي: لا يلعب فريق
+            // مباراتين في ثلاث ساعات، وتهجئة المصدر تختلف («Al-Ahli Jeddah» و«Al-Ahli»)
+            val competition = match.competition.lowercase()
+            val country = when {
+                competition.contains("saudi") -> "Saudi-Arabia"
+                competition.contains("egypt") -> "Egypt"
+                competition.contains("uae") || competition.contains("emirat") || competition.contains("adnoc") -> "United-Arab-Emirates"
+                competition.contains("qatar") -> "Qatar"
+                else -> null
+            }
+            root.obj("fixtures")?.values?.mapNotNull { it as? JsonObject }?.firstOrNull { fixture ->
+                // «الأهلي» المصري و«الأهلي» السعودي قد يلعبان في الساعة نفسها
+                if (country != null && fixture.str("country") != null && fixture.str("country") != country) return@firstOrNull false
+                val at = fixture.str("kickoff")?.toLongOrNull() ?: return@firstOrNull false
+                val home = fixture.str("home").orEmpty()
+                val away = fixture.str("away").orEmpty()
+                kotlin.math.abs(at * 1000 - kickoff.time) <= 3L * 3_600_000 &&
+                    listOf(home, away).any { sameTeam(it, match.homeName) || sameTeam(it, match.awayName) }
+            }?.arr("lineups")?.objects()?.takeIf { it.size >= 2 }
+        } catch (error: CancellationException) {
+            throw error
+        } catch (_: Exception) {
+            null
+        }
+    }
+
+    /**
+     * التشكيلة الرسمية من API-Football بمفتاح المستخدم أو الوسيط، من قبل المباراة
+     * بثمانين دقيقة فقط، ومخزّنة خمس دقائق، فلا تستنزف حصّة الخطة.
+     */
+    private suspend fun keyLineups(match: Match, apiKey: String): List<JsonObject>? {
         val key = apiKey.trim()
         val proxy = com.koratime.core.AppConfig.cachedProxyBase
         if (key.isEmpty() && proxy == null) return null
@@ -523,51 +561,116 @@ object MatchDetailLoader {
                 headers = if (proxy != null) emptyMap() else mapOf("x-apisports-key" to key),
                 maxAgeSeconds = if (match.status == MatchStatus.FINISHED) 6 * 3600 else 300
             )
-            val teams = ktJson.parseToJsonElement(body).jsonObject.arr("response")?.objects().orEmpty()
-            if (teams.size < 2) return null
-            fun players(list: JsonArray?) = list?.objects().orEmpty().mapIndexedNotNull { index, entry ->
-                val player = entry.obj("player") ?: return@mapIndexedNotNull null
-                val name = player.str("name") ?: return@mapIndexedNotNull null
-                LineupPlayer(
-                    id = "af" + (player.str("id") ?: name),
-                    name = name,
-                    shortName = name.substringAfterLast(' ').takeIf { it.length in 2..14 } ?: name,
-                    number = player.str("number"),
-                    position = when (player.str("pos")?.uppercase()) {
-                        "G" -> "G"
-                        "D" -> "CD"
-                        "M" -> "CM"
-                        "F" -> "F"
-                        else -> ""
-                    },
-                    place = index + 1,
-                    subbedIn = false, subbedOut = false, goals = 0, ownGoals = 0, yellow = 0, red = 0
-                )
-            }
-            fun convert(item: JsonObject, teamId: String): TeamLineup? {
-                val starters = players(item.arr("startXI"))
-                if (starters.size < 11) return null
-                return TeamLineup(
-                    teamId = teamId,
-                    formation = item.str("formation"),
-                    starters = starters,
-                    subs = players(item.arr("substitutes")),
-                    color = item.obj("team")?.obj("colors")?.obj("player")?.str("primary")?.removePrefix("#")
-                )
-            }
-            val homeKey = ExtraMatches.key(match.homeName)
-            val first = teams[0]
-            val firstIsHome = first.obj("team")?.str("name")?.let { ExtraMatches.key(it) == homeKey } ?: true
-            val home = if (firstIsHome) teams[0] else teams[1]
-            val away = if (firstIsHome) teams[1] else teams[0]
-            val h = convert(home, homeId) ?: return null
-            val a = convert(away, awayId) ?: return null
-            h to a
+            ktJson.parseToJsonElement(body).jsonObject.arr("response")?.objects()?.takeIf { it.size >= 2 }
         } catch (error: CancellationException) {
             throw error
         } catch (_: Exception) {
             null
         }
+    }
+
+    private val NOISE = setOf("fc", "sc", "sfc", "afc", "club", "saudi", "jeddah", "riyadh", "dammam", "cairo", "doha")
+
+    /** الفريق نفسه بتهجئتين: القاموس العربي، أو الاسم بلا «FC» والمدينة، أو أحدهما بداية الآخر. */
+    private fun sameTeam(a: String, b: String): Boolean {
+        if (a.isBlank() || b.isBlank()) return false
+        if (ExtraMatches.key(a) == ExtraMatches.key(b)) return true
+        fun plain(name: String) = name.lowercase().replace(Regex("[^\\p{L}\\p{N}]+"), " ")
+            .split(' ').filter { it.isNotBlank() && it !in NOISE }.joinToString(" ")
+        val x = plain(a)
+        val y = plain(b)
+        return x.isNotEmpty() && y.isNotEmpty() && (x == y || x.startsWith("$y ") || y.startsWith("$x "))
+    }
+
+    /**
+     * تشكيلتا مباراة بصيغة API-Football، المضيف أولاً. أعمدة الخطة عندهم من يسار
+     * الفريق إلى يمينه، والملعب عندنا يُرسم من يمينه، فيُعكس العمود.
+     */
+    private suspend fun apiLineups(
+        teams: List<JsonObject>,
+        match: Match,
+        slug: String?,
+        homeId: String,
+        awayId: String
+    ): Pair<TeamLineup, TeamLineup>? {
+        if (teams.size < 2) return null
+        fun players(list: JsonArray?) = list?.objects().orEmpty().mapIndexedNotNull { index, entry ->
+            val player = entry.obj("player") ?: return@mapIndexedNotNull null
+            val name = player.str("name") ?: return@mapIndexedNotNull null
+            val grid = player.str("grid")?.split(':')?.mapNotNull { it.toIntOrNull() }
+            LineupPlayer(
+                id = "af" + (player.str("id") ?: name),
+                name = name,
+                shortName = name.substringAfterLast(' ').takeIf { it.length in 2..14 } ?: name,
+                number = player.str("number"),
+                position = when (player.str("pos")?.uppercase()) {
+                    "G" -> "G"
+                    "D" -> "CD"
+                    "M" -> "CM"
+                    "F" -> "F"
+                    else -> ""
+                },
+                place = if (grid != null && grid.size == 2) grid[0] * 20 + (20 - grid[1]) else 200 + index,
+                subbedIn = false, subbedOut = false, goals = 0, ownGoals = 0, yellow = 0, red = 0
+            )
+        }
+        suspend fun convert(item: JsonObject, teamId: String): TeamLineup? {
+            val starters = players(item.arr("startXI")).sortedBy { it.place }
+            if (starters.size < 11) return null
+            val lineup = TeamLineup(
+                teamId = teamId,
+                formation = item.str("formation"),
+                starters = starters,
+                subs = players(item.arr("substitutes")),
+                color = item.obj("team")?.obj("colors")?.obj("player")?.str("primary")?.removePrefix("#")
+            )
+            return withEspnIds(lineup, slug)
+        }
+        // المصدر يذكر المضيف أولاً، إلا إن طابق اسم الأول ضيفنا (نهائي في ملعب محايد)
+        val firstName = teams[0].obj("team")?.str("name").orEmpty()
+        val firstIsHome = sameTeam(firstName, match.homeName) || !sameTeam(firstName, match.awayName)
+        val home = if (firstIsHome) teams[0] else teams[1]
+        val away = if (firstIsHome) teams[1] else teams[0]
+        val h = convert(home, homeId) ?: return null
+        val a = convert(away, awayId) ?: return null
+        return h to a
+    }
+
+    /**
+     * لاعبو API-Football بأرقامهم في ESPN (بالقميص واسم العائلة من قائمة الفريق)،
+     * فتظهر صورهم وأسماؤهم العربية كبقية التشكيلات.
+     */
+    private suspend fun withEspnIds(lineup: TeamLineup, slug: String?): TeamLineup {
+        slug ?: return lineup
+        if (lineup.teamId.toLongOrNull() == null) return lineup
+        val athletes = try {
+            ktJson.parseToJsonElement(
+                Http.text("https://site.api.espn.com/apis/site/v2/sports/soccer/$slug/teams/${lineup.teamId}/roster", maxAgeSeconds = 12 * 3600)
+            ).jsonObject.arr("athletes")?.objects().orEmpty()
+        } catch (error: CancellationException) {
+            throw error
+        } catch (_: Exception) {
+            return lineup
+        }
+        fun fold(text: String) = java.text.Normalizer.normalize(text, java.text.Normalizer.Form.NFD)
+            .replace(Regex("\\p{M}+"), "").lowercase().replace(Regex("[^a-z0-9]+"), " ").trim()
+        // بالاسم الأخير لا بأي كلمة: «محمد» و«عبدالله» في أكثر من لاعب بالفريق نفسه
+        fun match(player: LineupPlayer): JsonObject? {
+            val last = fold(player.name).split(' ').lastOrNull()?.takeIf { it.length >= 3 } ?: return null
+            val named = athletes.filter { athlete -> last in fold(athlete.str("displayName").orEmpty()).split(' ') }
+            return named.firstOrNull { it.str("jersey") == player.number }
+                ?: named.singleOrNull()
+        }
+        fun swap(player: LineupPlayer): LineupPlayer {
+            val athlete = match(player) ?: return player
+            val name = athlete.str("displayName") ?: return player
+            return player.copy(
+                id = athlete.str("id") ?: player.id,
+                name = name,
+                shortName = athlete.str("lastName")?.takeIf { it.length <= 14 } ?: athlete.str("shortName") ?: name
+            )
+        }
+        return lineup.copy(starters = lineup.starters.map(::swap), subs = lineup.subs.map(::swap))
     }
 
     /**
@@ -585,7 +688,10 @@ object MatchDetailLoader {
                 val awayId = awayTeam?.id ?: "away"
                 val kickoff = match.kickoff
 
-                val official = async { officialLineups(match, apiKey, homeId, awayId) }
+                // الرسمية: ملف التشكيلات المنشور لكل المستخدمين، ثم مفتاح المستخدم إن وضعه
+                val official = async {
+                    (publishedLineups(match) ?: keyLineups(match, apiKey))?.let { apiLineups(it, match, slug, homeId, awayId) }
+                }
                 val homeGames = async { homeTeam?.let { played(it.id) }.orEmpty() }
                 val awayGames = async { awayTeam?.let { played(it.id) }.orEmpty() }
                 val cup = match.competition.contains("Cup", ignoreCase = true) || match.competition.contains("كأس")
