@@ -264,10 +264,10 @@ object ArabicNames {
      * أسماء بقية الفرق (آلاف الفرق في كل البطولات) بالعربية، منشورة مع ملفات
      * اللاعبين. حالةٌ تُراقَب: حين تصل تُعاد كتابة الأسماء المعروضة بها.
      */
-    private var published by mutableStateOf<Map<String, String>>(emptyMap())
+    private var publishedTeams by mutableStateOf<Map<String, String>>(emptyMap())
 
     fun setPublished(names: Map<String, String>) {
-        if (names.isNotEmpty()) published = names.mapKeys { normalize(it.key) }
+        if (names.isNotEmpty()) publishedTeams = names.mapKeys { normalize(it.key) }
     }
 
     fun load(context: Context) {
@@ -295,7 +295,7 @@ object ArabicNames {
     fun team(name: String, enabled: Boolean = true): String {
         if (!enabled || name.isBlank()) return name
         val key = normalize(name)
-        return teams[key] ?: published[key] ?: name
+        return teams[key] ?: publishedTeams[key] ?: name
     }
 
     /**
