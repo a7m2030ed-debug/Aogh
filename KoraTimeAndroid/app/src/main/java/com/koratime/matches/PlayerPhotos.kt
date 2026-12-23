@@ -49,11 +49,13 @@ object PlayerPhotos {
     // طلبات قليلة في وقت واحد: المصدر المجاني يرفض الكثرة
     private val gate = Semaphore(3)
 
-    private var sharedFile: File? = null
-    @Volatile private var shared: JsonObject? = null
-    @Volatile private var sharedRoot: JsonObject? = null
-    @Volatile private var sharedFailedAt = 0L
-    private val sharedLock = Mutex()
+    // الملفات المُعدّة مسبقاً: ملف لكل مجموعة فرق (رقم الفريق باقي قسمته على
+    // SHARDS)، فالتشكيلة تحمّل لاعبي فريقيها فقط لا كل لاعبي البطولات
+    private const val SHARDS = 64
+    private var cacheDir: File? = null
+    private val docs = ConcurrentHashMap<String, JsonObject>()
+    private val docFailedAt = ConcurrentHashMap<String, Long>()
+    private val docLocks = ConcurrentHashMap<String, Mutex>()
 
     // ويكيبيديا: إذا طلبت انتظاراً طويلاً نتركها حتى ينقضي
     private val blockedUntil = ConcurrentHashMap<String, Long>()
@@ -65,7 +67,7 @@ object PlayerPhotos {
     @Volatile private var lookupsLoaded = false
 
     fun init(context: Context) {
-        sharedFile = File(context.applicationContext.cacheDir, "players.json")
+        cacheDir = context.applicationContext.cacheDir
         lookupsFile = File(context.applicationContext.cacheDir, "player-lookups.json")
         if (!loaderSet) {
             loaderSet = true
@@ -98,12 +100,12 @@ object PlayerPhotos {
 
     fun cached(player: LineupPlayer): PlayerInfo? = cache[player.id]
 
-    suspend fun info(player: LineupPlayer): PlayerInfo {
+    suspend fun info(player: LineupPlayer, teamId: String? = null): PlayerInfo {
         cache[player.id]?.let { return it }
         loadLookups()
         cache[player.id]?.let { return it }
-        // أولاً الملف المُعدّ مسبقاً: فيه لاعبو الدوريات الكبرى ومباريات الأيام القريبة
-        val ready = fromShared(player)
+        // أولاً الملف المُعدّ مسبقاً لفريقه: فيه لاعبو كل فرق البطولات
+        val ready = fromShared(player, teamId)
         if (ready != null && !ready.second) {
             cache[player.id] = ready.first
             return ready.first
@@ -175,8 +177,11 @@ object PlayerPhotos {
     }
 
     /** ما في الملف عن اللاعب، ومعه «يحتاج سؤال TheSportsDB من الجهاز؟». */
-    private suspend fun fromShared(player: LineupPlayer): Pair<PlayerInfo, Boolean>? {
-        val entry = sharedPlayers()?.get(player.id) as? JsonArray ?: return null
+    private suspend fun fromShared(player: LineupPlayer, teamId: String?): Pair<PlayerInfo, Boolean>? {
+        // ملف فريقه، وإن لم يُنشر بعد فالملف الكامل القديم
+        val shard = teamId?.toLongOrNull()?.let { published(String.format(Locale.US, "players-%02d.json", it % SHARDS)) }
+        val table = (shard?.get("players") as? JsonObject) ?: if (shard == null) sharedPlayers() else null
+        val entry = table?.get(player.id) as? JsonArray ?: return null
         fun at(index: Int): String =
             ((entry.getOrNull(index) as? JsonPrimitive)?.takeIf { it.isString }?.content ?: "").trim()
         val photo = at(0)
@@ -195,10 +200,8 @@ object PlayerPhotos {
         ) to (photo.isEmpty() && at(5) in setOf("db", "dw"))
     }
 
-    private suspend fun section(key: String): JsonObject? {
-        sharedPlayers()
-        return sharedRoot?.get(key) as? JsonObject
-    }
+    private suspend fun section(key: String): JsonObject? =
+        (published("teams-extra.json") ?: published("players.json"))?.get(key) as? JsonObject
 
     private fun JsonArray.text(index: Int): String =
         ((getOrNull(index) as? JsonPrimitive)?.takeIf { it.isString }?.content ?: "").trim()
@@ -236,27 +239,26 @@ object PlayerPhotos {
         return if (words[words.size - 2] in joined) words.takeLast(2).joinToString(" ") else words.last()
     }
 
-    /** الملف المنشور: من الجهاز إن كان عمره أقل من ١٢ ساعة، وإلا من الشبكة. */
-    private suspend fun sharedPlayers(): JsonObject? {
-        shared?.let { return it }
-        if (System.currentTimeMillis() - sharedFailedAt < 120_000) return null
-        return sharedLock.withLock {
-            shared ?: withContext(Dispatchers.IO) {
-                val saved = sharedFile?.takeIf { it.exists() }
+    /** الملف الكامل القديم: فقط إن لم تُنشر ملفات الفرق بعد. */
+    private suspend fun sharedPlayers(): JsonObject? = published("players.json")?.get("players") as? JsonObject
+
+    /** ملف منشور باسمه: من الجهاز إن كان عمره أقل من ١٢ ساعة، وإلا من الشبكة. */
+    private suspend fun published(name: String): JsonObject? {
+        docs[name]?.let { return it }
+        if (System.currentTimeMillis() - (docFailedAt[name] ?: 0L) < 120_000) return null
+        return docLocks.getOrPut(name) { Mutex() }.withLock {
+            docs[name] ?: withContext(Dispatchers.IO) {
+                val saved = cacheDir?.let { File(it, name) }?.takeIf { it.exists() }
                 val fresh = saved != null && System.currentTimeMillis() - saved.lastModified() < SHARED_MAX_AGE
                 val text: String? = (if (fresh) runCatching { saved?.readText() }.getOrNull() else null)
-                    ?: runCatching { Http.text(LiveData.PLAYERS) }.getOrNull()?.also { body ->
-                        runCatching { sharedFile?.writeText(body) }
+                    ?: runCatching { Http.text(LiveData.published(name)) }.getOrNull()?.also { body ->
+                        runCatching { cacheDir?.let { File(it, name).writeText(body) } }
                     }
                     // بلا شبكة: النسخة القديمة خير من لا شيء
                     ?: runCatching { saved?.readText() }.getOrNull()
                 val root = text?.let { runCatching { ktJson.parseToJsonElement(it) as? JsonObject }.getOrNull() }
-                val players = root?.get("players") as? JsonObject
-                if (players == null) sharedFailedAt = System.currentTimeMillis() else {
-                    sharedRoot = root
-                    shared = players
-                }
-                players
+                if (root == null) docFailedAt[name] = System.currentTimeMillis() else docs[name] = root
+                root
             }
         }
     }

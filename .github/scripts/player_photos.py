@@ -533,7 +533,11 @@ def collect(base, out):
     if len(fetched) < len(teams):
         log(f"وقت جمع القوائم انتهى عند {len(fetched)} من {len(teams)} فريقاً، والبقية في الجولة القادمة")
         incomplete = True
+    # لاعبو كل فريق: منها تُبنى ملفات التطبيق المقسّمة على الفرق (shards.py)
+    squads = EXTRA.setdefault("squads", {})
     for (slug, team_id, team_name), athletes in fetched:
+        if athletes:
+            squads[team_id] = [a["id"] for a in athletes]
         team_fresh.setdefault(team_id, [])
         for athlete in athletes:
             if athlete["id"] in seen_players:

@@ -955,6 +955,7 @@ private fun TeamPitch(lineup: TeamLineup, color: Color) {
                     val x = width / 2 + (width * fraction - width / 2) * pitchScale(y / height)
                     PlayerChip(
                         player = player,
+                        teamId = lineup.teamId,
                         color = color,
                         modifier = Modifier.absoluteOffset(x = x - chipWidth / 2, y = y - 28.dp).width(chipWidth)
                     )
@@ -1029,8 +1030,15 @@ private fun DrawScope.drawHalfPitch() {
  * بلده في اليمنى، واسمه تحتها. بلا صورة تبقى دائرة بلون فريقه ورقمه.
  */
 @Composable
-private fun PlayerChip(player: LineupPlayer, color: Color, modifier: Modifier, size: Dp = 42.dp, showPosition: Boolean = false) {
-    val info by produceState(PlayerPhotos.cached(player), player.id) { value = PlayerPhotos.info(player) }
+private fun PlayerChip(
+    player: LineupPlayer,
+    teamId: String?,
+    color: Color,
+    modifier: Modifier,
+    size: Dp = 42.dp,
+    showPosition: Boolean = false
+) {
+    val info by produceState(PlayerPhotos.cached(player), player.id) { value = PlayerPhotos.info(player, teamId) }
     // صورة لم تُحمَّل (رابط معطوب أو خادم رفض): الرقم في دائرة الفريق بدل دائرة فارغة
     var failed by remember(info?.photo) { mutableStateOf(false) }
     val photo = info?.photo?.takeUnless { failed }
@@ -1151,7 +1159,7 @@ private fun BenchCard(lineup: TeamLineup, color: Color, minutes: Map<String, Str
                         ) {
                             // الأسماء لاتينية: من اليسار حتى لا تُقصّ من أولها
                             CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Ltr) {
-                                PlayerChip(player, color, Modifier.fillMaxWidth(), size = 46.dp, showPosition = true)
+                                PlayerChip(player, lineup.teamId, color, Modifier.fillMaxWidth(), size = 46.dp, showPosition = true)
                             }
                             if (player.subbedIn) {
                                 Text(

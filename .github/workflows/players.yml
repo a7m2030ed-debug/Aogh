@@ -15,6 +15,7 @@ on:
     paths:
       - ".github/scripts/player_photos.py"
       - ".github/scripts/team_data.py"
+      - ".github/scripts/shards.py"
       - ".github/workflows/players.yml"
       - "KoraTime/**"
       - "KoraTimeAndroid/**"
@@ -84,6 +85,9 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: |
           set -euo pipefail
+          # ملفات التطبيق المقسّمة على الفرق، ثم الملف الكامل (حالة هذه المهمة)
+          python3 .github/scripts/shards.py players.json shards
+          gh release upload data shards/*.json --clobber
           gh release upload data players.json --clobber
           CODE=$(curl -sSL -o /tmp/check.json -w '%{http_code}' "$PLAYERS_URL")
           [ "$CODE" = "200" ] || { echo "::error::الرابط ردّ بـ HTTP $CODE"; exit 1; }

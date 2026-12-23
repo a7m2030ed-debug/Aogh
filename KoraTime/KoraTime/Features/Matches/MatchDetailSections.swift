@@ -662,7 +662,7 @@ private struct TeamPitch: View {
                         // كل خط مرتّب من يمين الفريق ليساره، والفريق يهاجم للأعلى
                         let fraction = CGFloat(row.count - slot) / CGFloat(row.count + 1)
                         let x = width / 2 + (width * fraction - width / 2) * pitchScale(y / height)
-                        PlayerChip(player: player, color: color)
+                        PlayerChip(player: player, teamID: lineup.teamID, color: color)
                             .frame(width: chipWidth)
                             // مركز الدائرة على الخط، والاسم تحتها
                             .position(x: x, y: y + 10)
@@ -746,6 +746,7 @@ private struct HalfPitchMarkings: View {
 /// بلده في اليمنى، واسمه تحتها. بلا صورة تبقى دائرة بلون فريقه ورقمه.
 private struct PlayerChip: View {
     let player: LineupPlayer
+    let teamID: String?
     let color: TeamColor
     var size: CGFloat = 42
     var nameColor: Color = .white
@@ -807,7 +808,7 @@ private struct PlayerChip: View {
             }
         }
         .task(id: player.id) {
-            info = await PlayerPhotos.shared.info(for: player)
+            info = await PlayerPhotos.shared.info(for: player, teamID: teamID)
         }
     }
 
@@ -857,7 +858,8 @@ private struct BenchCard: View {
                             if index < row.count {
                                 let player = row[index]
                                 VStack(spacing: 2) {
-                                    PlayerChip(player: player, color: color, size: 46, nameColor: MS.text, showPosition: true)
+                                    PlayerChip(player: player, teamID: lineup.teamID, color: color, size: 46,
+                                               nameColor: MS.text, showPosition: true)
                                         .environment(\.layoutDirection, .leftToRight)
                                     if player.subbedIn {
                                         Text("↑ " + L.s("match_sub_in_at", minutes[player.name] ?? ""))

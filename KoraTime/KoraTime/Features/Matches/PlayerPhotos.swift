@@ -38,18 +38,22 @@ actor PlayerPhotos {
     private static let dbPrefix = "https://r2.thesportsdb.com/images/media/player/"
     private static let sharedMaxAge: TimeInterval = 12 * 60 * 60
 
-    private var shared: [String: [String]]?
-    /// بقية الملف المنشور: المدربون والملاعب والقنوات.
-    private var sections: [String: Any] = [:]
-    private var sharedFailedAt = Date.distantPast
-    private var sharedTask: Task<[String: [String]]?, Never>?
+    /// الملفات المُعدّة مسبقاً: ملف لكل مجموعة فرق (رقم الفريق باقي قسمته على
+    /// shards)، فالتشكيلة تحمّل لاعبي فريقيها فقط لا كل لاعبي البطولات.
+    private static let shards = 64
+    private var tables: [String: [String: [String]]] = [:]
+    private var tableFailedAt: [String: Date] = [:]
+    private var tableTasks: [String: Task<[String: [String]]?, Never>] = [:]
+    /// المدربون والملاعب والقنوات.
+    private var extra: [String: Any]?
+    private var extraFailedAt = Date.distantPast
 
-    func info(for player: LineupPlayer) async -> PlayerInfo {
+    func info(for player: LineupPlayer, teamID: String? = nil) async -> PlayerInfo {
         if let hit = cache[player.id] { return hit }
         loadLookups()
         if let hit = cache[player.id] { return hit }
-        // أولاً الملف المُعدّ مسبقاً: فيه لاعبو الدوريات الكبرى ومباريات الأيام القريبة
-        let ready = await fromShared(player)
+        // أولاً الملف المُعدّ مسبقاً لفريقه: فيه لاعبو كل فرق البطولات
+        let ready = await fromShared(player, teamID: teamID)
         if let ready, !ready.needsLookup {
             cache[player.id] = ready.info
             return ready.info
@@ -67,8 +71,8 @@ actor PlayerPhotos {
     }
 
     /// ما في الملف عن اللاعب، ومعه «يحتاج سؤال TheSportsDB من الجهاز؟».
-    private func fromShared(_ player: LineupPlayer) async -> (info: PlayerInfo, needsLookup: Bool)? {
-        guard let entry = await sharedPlayers()?[player.id] else { return nil }
+    private func fromShared(_ player: LineupPlayer, teamID: String?) async -> (info: PlayerInfo, needsLookup: Bool)? {
+        guard let entry = await players(teamID: teamID)?[player.id] else { return nil }
         func at(_ index: Int) -> String {
             index < entry.count ? entry[index].trimmingCharacters(in: .whitespaces) : ""
         }
@@ -93,21 +97,23 @@ actor PlayerPhotos {
         return (info, raw.isEmpty && ["db", "dw"].contains(at(5)))
     }
 
-    /// الملف المنشور: من الجهاز إن كان عمره أقل من ١٢ ساعة، وإلا من الشبكة.
-    private func sharedPlayers() async -> [String: [String]]? {
-        if let shared { return shared }
-        if Date().timeIntervalSince(sharedFailedAt) < 120 { return nil }
-        if let sharedTask { return await sharedTask.value }
-        let task = Task { await Self.loadShared() }
-        sharedTask = task
-        let result = await task.value
-        sharedTask = nil
-        if let result {
-            shared = result
-            sections = Self.loadSections()
-        } else {
-            sharedFailedAt = Date()
+    /// ملف فريقه، وإن لم يُنشر بعد فالملف الكامل القديم.
+    private func players(teamID: String?) async -> [String: [String]]? {
+        if let teamID, let number = Int(teamID) {
+            if let shard = await table(String(format: "players-%02d.json", number % Self.shards)) { return shard }
         }
+        return await table("players.json")
+    }
+
+    private func table(_ name: String) async -> [String: [String]]? {
+        if let hit = tables[name] { return hit }
+        if let failed = tableFailedAt[name], Date().timeIntervalSince(failed) < 120 { return nil }
+        if let task = tableTasks[name] { return await task.value }
+        let task = Task { await Self.decodePlayers(name) }
+        tableTasks[name] = task
+        let result = await task.value
+        tableTasks[name] = nil
+        if let result { tables[name] = result } else { tableFailedAt[name] = Date() }
         return result
     }
 
@@ -122,8 +128,18 @@ actor PlayerPhotos {
     }
 
     private func section(_ key: String) async -> [String: Any]? {
-        _ = await sharedPlayers()
-        return sections[key] as? [String: Any]
+        if extra == nil, Date().timeIntervalSince(extraFailedAt) >= 120 {
+            if let data = await Self.published("teams-extra.json"),
+               let root = try? JSONSerialization.jsonObject(with: data) as? [String: Any] {
+                extra = root
+            } else if await table("players.json") != nil {
+                // ملفات الفرق لم تُنشر بعد: من الملف الكامل القديم
+                extra = Self.loadSections()
+            } else {
+                extraFailedAt = Date()
+            }
+        }
+        return extra?[key] as? [String: Any]
     }
 
     private static func cell(_ row: [Any], _ index: Int) -> String {
@@ -164,16 +180,23 @@ actor PlayerPhotos {
         let players: [String: [String]]
     }
 
-    private static func loadShared() async -> [String: [String]]? {
+    private static func decodePlayers(_ name: String) async -> [String: [String]]? {
+        guard let data = await published(name),
+              let decoded = try? JSONDecoder().decode(SharedFile.self, from: data) else { return nil }
+        return decoded.players
+    }
+
+    /// ملف منشور باسمه: من الجهاز إن كان عمره أقل من ١٢ ساعة، وإلا من الشبكة.
+    private static func published(_ name: String) async -> Data? {
         let file = FileManager.default.urls(for: .cachesDirectory, in: .userDomainMask).first?
-            .appendingPathComponent("players.json")
+            .appendingPathComponent(name)
         let modified = file
             .flatMap { try? FileManager.default.attributesOfItem(atPath: $0.path) }?[.modificationDate] as? Date
         var data: Data?
         if let file, let modified, Date().timeIntervalSince(modified) < sharedMaxAge {
             data = try? Data(contentsOf: file)
         }
-        if data == nil, let url = LiveData.players,
+        if data == nil, let url = LiveData.published(name),
            let result = try? await URLSession.shared.data(for: URLRequest(url: url, timeoutInterval: 20)),
            (result.1 as? HTTPURLResponse)?.statusCode == 200 {
             data = result.0
@@ -181,8 +204,7 @@ actor PlayerPhotos {
         }
         // بلا شبكة: النسخة القديمة خير من لا شيء
         if data == nil, let file { data = try? Data(contentsOf: file) }
-        guard let data, let decoded = try? JSONDecoder().decode(SharedFile.self, from: data) else { return nil }
-        return decoded.players
+        return data
     }
 
     private func acquire() async {

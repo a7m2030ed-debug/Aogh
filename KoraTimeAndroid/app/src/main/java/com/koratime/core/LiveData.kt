@@ -26,6 +26,8 @@ object LiveData {
     const val APP_VERSION = "$BASE/app-version.json"
     /** صور اللاعبين وجنسياتهم، يجمعها سير عمل players.yml مسبقاً. */
     const val PLAYERS = "$BASE/players.json"
+    /** الملفات المنشورة باسمها: players-NN.json لكل مجموعة فرق، وteams-extra.json. */
+    fun published(name: String) = "$BASE/$name"
 
     /** ست ساعات: أطول من جلسة استخدام، وأقصر من أن تبقى قناة ميتة يوماً. */
     const val MAX_AGE_SECONDS = 6L * 60 * 60
