@@ -52,6 +52,7 @@ LEAGUES = ["ksa.1", "eng.1", "esp.1", "ita.1", "ger.1", "fra.1",
 SKIP_SLUGS = re.compile(r"\.w\.|women|\.u\d\d|_u\d\d|youth")
 WINDOW = range(-2, 4)          # من أول أمس إلى بعد ثلاثة أيام
 RECHECK_DAYS = 14              # من لم نجد صورته نعيد البحث عنه بعد أسبوعين
+SWEEP_DAYS = 7                 # قائمة كل فريق في كل الدوريات تُراجع أسبوعياً (لاعبون جدد وانتقالات)
 CHUNK = 200                    # لاعبون يُنهَون معاً قبل الانتقال لمن بعدهم
 BUDGET = float(os.environ.get("BUDGET_MINUTES", "45")) * 60
 START = time.time()
@@ -435,6 +436,19 @@ def window_teams():
     return teams
 
 
+def all_leagues():
+    """كل بطولات الرجال في ESPN (نحو مئتين): ليُجهَّز لاعبو كل فريق مسبقاً،
+    لا فرق المباريات القريبة وحدها."""
+    data = fetch_json("https://site.api.espn.com/apis/site/v2/leagues/dropdown?sport=soccer&limit=1000") or {}
+    slugs = []
+    for league in data.get("leagues", []):
+        slug = (league.get("slug") or "").strip()
+        name = (league.get("name") or "").lower()
+        if slug and slug not in slugs and not SKIP_SLUGS.search(slug) and "women" not in name:
+            slugs.append(slug)
+    return slugs
+
+
 def league_teams(slug):
     data = fetch_json(f"{ESPN}/{slug}/teams") or {}
     try:
@@ -486,16 +500,42 @@ def collect(base, out):
         if entry[1] not in seen_teams:
             seen_teams.add(entry[1])
             teams.append(entry)
-    log(f"فرق للفحص: {len(teams)}")
+    always = len(teams)
+
+    # ثم كل فريق في كل بطولة بلا استثناء، ما لم تُراجع قائمته هذا الأسبوع:
+    # الصور جاهزة قبل أن يلعب الفريق، وكل جولة تكمل من حيث توقفت سابقتها
+    checked = EXTRA.setdefault("rosters", {})
+    sweep_before = (today - datetime.timedelta(days=SWEEP_DAYS)).strftime("%Y%m%d")
+    leagues = [slug for slug in all_leagues() if slug not in LEAGUES]
+    with concurrent.futures.ThreadPoolExecutor(4) as pool:
+        for found_teams in pool.map(league_teams, leagues):
+            for entry in found_teams:
+                if entry[1] not in seen_teams:
+                    seen_teams.add(entry[1])
+                    if checked.get(entry[1], "") < sweep_before:
+                        teams.append(entry)
+    log(f"بطولات: {len(LEAGUES) + len(leagues)} | فرق للفحص: {len(teams)} "
+        f"(دائمة {always}، ومن بقية البطولات {len(teams) - always}) | فرق رُوجعت هذا الأسبوع: "
+        f"{sum(1 for v in checked.values() if v >= sweep_before)}")
 
     fresh, db_queue, seen_players = [], [], set()
+    team_fresh = {}
     incomplete = False
-    for slug, team_id, team_name in teams:
-        if elapsed() > BUDGET / 4:
-            log("وقت جمع القوائم انتهى، نكمل بمن جُمع")
-            incomplete = True
-            break
-        for athlete in roster(slug, team_id, team_name, slug in LEAGUES):
+    fetched = []
+    # القوائم أربعاً أربعاً بالترتيب، حتى ربع الوقت
+    with concurrent.futures.ThreadPoolExecutor(4) as pool:
+        for begin in range(0, len(teams), 40):
+            if elapsed() > BUDGET / 4:
+                break
+            group = teams[begin:begin + 40]
+            rosters = list(pool.map(lambda t: roster(t[0], t[1], t[2], t[0] in LEAGUES), group))
+            fetched.extend(zip(group, rosters))
+    if len(fetched) < len(teams):
+        log(f"وقت جمع القوائم انتهى عند {len(fetched)} من {len(teams)} فريقاً، والبقية في الجولة القادمة")
+        incomplete = True
+    for (slug, team_id, team_name), athletes in fetched:
+        team_fresh.setdefault(team_id, [])
+        for athlete in athletes:
             if athlete["id"] in seen_players:
                 continue
             athlete["near"] = team_id in near_ids
@@ -514,6 +554,7 @@ def collect(base, out):
                 if old[4] >= recheck:
                     continue
             fresh.append(athlete)
+            team_fresh[team_id].append(athlete["id"])
     db_queue.sort(key=lambda a: a["day"])
     log(f"جدد: {len(fresh)} | ينتظرون TheSportsDB: {len(db_queue)} "
         f"(منهم في مباريات اليوم وغد: {sum(1 for a in db_queue if a['day'] <= 1)})")
@@ -649,6 +690,12 @@ def collect(base, out):
         save(out, players)
         snapshot = dict(players)
     players = snapshot
+
+    # الفريق يُعدّ مُراجَعاً إذا فُحص كل جدده في هذه الجولة؛ وإلا يعود في القادمة
+    for team_id, ids in team_fresh.items():
+        if all(i in players and players[i][4] == stamp for i in ids):
+            checked[team_id] = stamp
+    save(out, players)
 
     # كم بقي من الجدد بلا فحص: إن بقي شيء يعيد سير العمل تشغيل نفسه
     left = sum(1 for a in fresh if a["id"] not in players or players[a["id"]][4] != stamp)
