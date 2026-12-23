@@ -13,6 +13,7 @@ on:
     branches: [claude/kora-time-ios-app-q9dalt]
     paths:
       - ".github/scripts/player_photos.py"
+      - ".github/scripts/team_data.py"
       - ".github/workflows/players.yml"
       - "KoraTime/**"
       - "KoraTimeAndroid/**"
@@ -46,10 +47,16 @@ jobs:
           curl -fsSL -o base.json "$PLAYERS_URL" || echo '{}' > base.json
           python3 -c "import json; json.load(open('base.json'))" || echo '{}' > base.json
 
+      # المدربون والملاعب والأسماء العربية والقنوات (ما لا يرسله ESPN)
+      - name: المدربون والملاعب والأسماء العربية
+        env:
+          BUDGET_MINUTES: "12"
+        run: python3 .github/scripts/team_data.py base.json teams.json || cp base.json teams.json
+
       - name: البحث عن صور من لم تُعرف صورته
         env:
-          BUDGET_MINUTES: "45"
-        run: python3 .github/scripts/player_photos.py base.json players.json
+          BUDGET_MINUTES: "33"
+        run: python3 .github/scripts/player_photos.py teams.json players.json
 
       # لا ننشر ملفاً أصغر من المنشور: جولة فاشلة لا تمحو ما جُمع
       - name: التحقّق قبل النشر
@@ -60,7 +67,10 @@ jobs:
           old = (json.load(open("base.json")) or {}).get("players") or {}
           new = json.load(open("players.json"))["players"]
           photos = sum(1 for v in new.values() if v[0])
-          line = f"قبل: {len(old)} | بعد: {len(new)} | بصورة: {photos}"
+          names = sum(1 for v in new.values() if len(v) > 6 and v[6])
+          doc = json.load(open("players.json"))
+          coaches = sum(1 for v in (doc.get("coaches") or {}).values() if v[0] or v[1])
+          line = f"قبل: {len(old)} | بعد: {len(new)} | بصورة: {photos} | بأسماء عربية: {names} | مدربون: {coaches}"
           print(line)
           with open(os.environ["GITHUB_STEP_SUMMARY"], "a") as summary:
               summary.write(line + "\n")

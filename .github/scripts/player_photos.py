@@ -411,7 +411,7 @@ def collect(base, out):
                 continue
             with lock:
                 entry = players.get(athlete["id"])
-            if not entry or entry[0] or len(entry) < 6:
+            if not entry or entry[0] or len(entry) < 6 or entry[5] != "db":
                 continue
             try:
                 result = sportsdb(athlete)
@@ -420,7 +420,8 @@ def collect(base, out):
                 continue
             photo, position = result if result else ("", "")
             with lock:
-                players[athlete["id"]] = [photo, athlete["nat"], position, athlete["pos"], stamp]
+                players[athlete["id"]] = keep_name(players.get(athlete["id"]),
+                                                   [photo, athlete["nat"], position, athlete["pos"], stamp])
                 stats["asked"] += 1
                 stats["found"] += 1 if photo else 0
 
@@ -455,9 +456,11 @@ def collect(base, out):
         with lock:
             for athlete in chunk:
                 if athlete["id"] in photos:
-                    players[athlete["id"]] = [photos[athlete["id"]], athlete["nat"], "", athlete["pos"], stamp]
+                    players[athlete["id"]] = keep_name(players.get(athlete["id"]),
+                                                       [photos[athlete["id"]], athlete["nat"], "", athlete["pos"], stamp])
             for athlete in missed:
-                players[athlete["id"]] = ["", athlete["nat"], "", athlete["pos"], stamp, "db"]
+                players[athlete["id"]] = keep_name(players.get(athlete["id"]),
+                                                   ["", athlete["nat"], "", athlete["pos"], stamp, "db"])
             recorded = len([a for a in chunk if a["id"] in photos]) + len(missed)
             save(out, players)
         for athlete in missed:
@@ -487,15 +490,33 @@ def collect(base, out):
     log(f"بقي من الجدد: {left}. المجموع {len(players)}، منهم بصورة {with_photo}")
 
 
+# ما في الملف غير اللاعبين (المدربون والملاعب والقنوات من team_data.py)، يُحفظ كما هو
+EXTRA = {}
+
+
 def load(path):
     try:
-        return (json.load(open(path)) or {}).get("players") or {}
-    except (OSError, ValueError, AttributeError):
+        doc = json.load(open(path)) or {}
+    except (OSError, ValueError):
         return {}
+    if not isinstance(doc, dict):
+        return {}
+    EXTRA.clear()
+    EXTRA.update({k: v for k, v in doc.items() if k not in ("v", "updated", "players")})
+    return doc.get("players") or {}
+
+
+def keep_name(old, entry):
+    """يبقي الاسم العربي (الخانة السابعة) عند تحديث صورة لاعب."""
+    if old and len(old) > 6:
+        while len(entry) < 6:
+            entry.append("")
+        entry.append(old[6])
+    return entry
 
 
 def save(path, players):
-    data = {"v": 1, "updated": datetime.datetime.now(datetime.timezone.utc).strftime("%Y-%m-%dT%H:%MZ"),
+    data = {**EXTRA, "v": 1, "updated": datetime.datetime.now(datetime.timezone.utc).strftime("%Y-%m-%dT%H:%MZ"),
             "players": players}
     with open(path + ".tmp", "w") as file:
         json.dump(data, file, ensure_ascii=False, separators=(",", ":"))
