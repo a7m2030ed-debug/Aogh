@@ -981,8 +981,19 @@ private struct BenchCard: View {
 
 struct EventsSectionView: View {
     let detail: MatchDetailData
+    var arabic = true
+    /// أسماء اللاعبين بالعربية من ملفي الفريقين، كما يعرضها 365.
+    @State private var names: [String: String] = [:]
 
     var body: some View {
+        content
+            .task(id: "\(detail.homeID ?? "")-\(detail.awayID ?? "")-\(arabic)") {
+                names = arabic ? await PlayerPhotos.shared.arabicNames(teamIDs: [detail.homeID, detail.awayID]) : [:]
+            }
+    }
+
+    @ViewBuilder
+    private var content: some View {
         if detail.events.isEmpty {
             MatchNotice(text: L.s("match_no_events"))
         } else {
@@ -991,7 +1002,7 @@ struct EventsSectionView: View {
                 ForEach(Array(detail.events.reversed().enumerated()), id: \.offset) { _, event in
                     HStack(spacing: 6) {
                         Group {
-                            if event.isHome { EventContent(event: event, alignEnd: false) }
+                            if event.isHome { EventContent(event: event, names: names, alignEnd: false) }
                         }
                         .frame(maxWidth: .infinity, alignment: .leading)
 
@@ -1003,7 +1014,7 @@ struct EventsSectionView: View {
                             .background(RoundedRectangle(cornerRadius: 8).fill(MS.cardHigh))
 
                         Group {
-                            if !event.isHome { EventContent(event: event, alignEnd: true) }
+                            if !event.isHome { EventContent(event: event, names: names, alignEnd: true) }
                         }
                         .frame(maxWidth: .infinity, alignment: .trailing)
                     }
@@ -1019,13 +1030,17 @@ struct EventsSectionView: View {
 
 private struct EventContent: View {
     let event: MatchEvent
+    let names: [String: String]
     let alignEnd: Bool
+
+    private var player: String { event.playerID.flatMap { names[$0] } ?? event.player }
+    private var other: String? { event.otherID.flatMap { names[$0] } ?? event.other }
 
     var body: some View {
         HStack(spacing: 8) {
             if !alignEnd { EventIcon(kind: event.kind) }
             VStack(alignment: alignEnd ? .trailing : .leading, spacing: 2) {
-                Text(event.player)
+                Text(player)
                     .font(.system(size: 13, weight: .semibold))
                     .foregroundStyle(event.kind == .substitution ? MS.accent : MS.text)
                     .lineLimit(1)
@@ -1042,12 +1057,12 @@ private struct EventContent: View {
 
     private var secondary: String? {
         switch event.kind {
-        case .goal: return event.other.map { L.s("match_assist", $0) }
+        case .goal: return other.map { L.s("match_assist", $0) }
         case .penaltyGoal: return L.s("match_event_penalty")
         case .ownGoal: return L.s("match_event_own_goal")
         case .penaltyMissed: return L.s("match_event_penalty_missed")
         case .red: return L.s("match_event_red")
-        case .substitution: return event.other.map { L.s("match_sub_out", $0) }
+        case .substitution: return other.map { L.s("match_sub_out", $0) }
         case .yellow: return nil
         }
     }

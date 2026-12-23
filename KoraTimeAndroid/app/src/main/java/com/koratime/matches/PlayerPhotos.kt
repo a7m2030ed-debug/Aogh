@@ -204,6 +204,32 @@ object PlayerPhotos {
         ) to (photo.isEmpty() && at(5) in setOf("db", "dw"))
     }
 
+    /**
+     * الأسماء العربية للاعبي الفريقين من ملفيهما: {رقم اللاعب: اسمه}، لأحداث
+     * المباراة. ما ليس فيها يبقى بالاسم الذي أرسله المصدر.
+     */
+    suspend fun arabicNames(teamIds: List<String?>): Map<String, String> {
+        val names = HashMap<String, String>()
+        for (teamId in teamIds) {
+            val number = teamId?.toLongOrNull() ?: continue
+            val table = published(String.format(Locale.US, "players-%02d.json", number % SHARDS))
+                ?.get("players") as? JsonObject ?: continue
+            for ((id, row) in table) {
+                val name = ((row as? JsonArray)?.getOrNull(6) as? JsonPrimitive)?.content?.trim().orEmpty()
+                if (name.isNotEmpty()) names[id] = name
+            }
+        }
+        return names
+    }
+
+    /** أسماء الفرق بالعربية التي ليست في قاموس التطبيق: {الاسم الإنجليزي: العربي}. */
+    suspend fun teamNames(): Map<String, String> {
+        val teams = published("team-names.json")?.get("teams") as? JsonObject ?: return emptyMap()
+        return teams.mapNotNull { (english, arabic) ->
+            (arabic as? JsonPrimitive)?.content?.trim()?.takeIf { it.isNotEmpty() }?.let { english to it }
+        }.toMap()
+    }
+
     private suspend fun section(key: String): JsonObject? =
         (published("teams-extra.json") ?: published("players.json"))?.get(key) as? JsonObject
 

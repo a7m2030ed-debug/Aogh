@@ -1,4 +1,31 @@
 import Foundation
+import Observation
+
+/// أسماء بقية الفرق (آلاف الفرق في كل البطولات) بالعربية، منشورة مع ملفات
+/// اللاعبين. version يُراقَب: حين تصل الأسماء تُعاد كتابة المعروض بها.
+@Observable
+final class PublishedTeamNames: @unchecked Sendable {
+    static let shared = PublishedTeamNames()
+    private(set) var version = 0
+    @ObservationIgnored private let lock = NSLock()
+    @ObservationIgnored private var storage: [String: String] = [:]
+
+    func name(for key: String) -> String? {
+        _ = version
+        lock.lock()
+        defer { lock.unlock() }
+        return storage[key]
+    }
+
+    @MainActor
+    func set(_ names: [String: String]) {
+        guard !names.isEmpty else { return }
+        lock.lock()
+        storage = names
+        lock.unlock()
+        version += 1
+    }
+}
 
 /// تعريب أسماء الفرق والبطولات القادمة من واجهات البيانات الإنجليزية.
 /// ما لا يوجد له مقابل يُعرض كما هو بدل أن يختفي.
@@ -50,7 +77,16 @@ enum ArabicNames {
 
     static func team(_ name: String, enabled: Bool = true) -> String {
         guard enabled, !name.isEmpty else { return name }
-        return teamIndex[normalize(name)] ?? name
+        let key = normalize(name)
+        return teamIndex[key] ?? PublishedTeamNames.shared.name(for: key) ?? name
+    }
+
+    /// أسماء الفرق المنشورة، بمفاتيح موحّدة كمفاتيح القاموس المضمَّن.
+    @MainActor
+    static func setPublished(_ names: [String: String]) {
+        var index: [String: String] = [:]
+        for (key, value) in names { index[normalize(key)] = value }
+        PublishedTeamNames.shared.set(index)
     }
 
     /// مفتاح البطولة: حروف صغيرة بلا شرطات ولا نقاط. لا نحذف منه «FC» كما في

@@ -8,6 +8,8 @@ import androidx.activity.compose.BackHandler
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.appcompat.app.AppCompatActivity
+import androidx.lifecycle.lifecycleScope
+import kotlinx.coroutines.launch
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Row
@@ -107,6 +109,10 @@ class MainActivity : AppCompatActivity() {
         com.koratime.matches.PlayerPhotos.init(applicationContext)
         LangManager.apply(settings)
         ArabicNames.load(applicationContext)
+        // أسماء بقية الفرق بالعربية (من الجهاز إن حُفظت، وإلا من الشبكة)
+        lifecycleScope.launch {
+            ArabicNames.setPublished(com.koratime.matches.PlayerPhotos.teamNames())
+        }
 
         // للفحص الآلي على المحاكي: يفتح على تبويب بعينه ويتخطّى شاشة البداية
         // والتفضيلات. لا أثر لهما في الاستخدام العادي.

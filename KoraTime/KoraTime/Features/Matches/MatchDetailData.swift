@@ -51,6 +51,9 @@ struct MatchEvent: Hashable {
     let player: String
     /// صانع الهدف، أو اللاعب الخارج في التبديل.
     let other: String?
+    /// رقما اللاعبين في ESPN: بهما يُعرض اسماهما بالعربية.
+    var playerID: String? = nil
+    var otherID: String? = nil
 }
 
 struct StatLine: Hashable {
@@ -543,7 +546,10 @@ enum MatchDetailLoader {
             } else {
                 return nil
             }
-            let people = event.arr("participants").compactMap { $0.obj("athlete")?.str("displayName") }
+            let people: [(id: String?, name: String)] = event.arr("participants").compactMap { item in
+                guard let athlete = item.obj("athlete"), let name = athlete.str("displayName") else { return nil }
+                return (athlete.str("id"), name)
+            }
             guard let player = people.first else { return nil }
             // علامة اتجاه لاتيني حولها: بدونها تظهر «'87» بدل «87'» في الواجهة العربية
             let minute = event.obj("clock")?.str("displayValue").map { "\u{200E}\($0)\u{200E}" } ?? ""
@@ -551,8 +557,10 @@ enum MatchDetailLoader {
                 minute: minute,
                 kind: kind,
                 isHome: event.obj("team")?.str("id") == homeID,
-                player: player,
-                other: people.count > 1 ? people[1] : nil
+                player: player.name,
+                other: people.count > 1 ? people[1].name : nil,
+                playerID: player.id,
+                otherID: people.count > 1 ? people[1].id : nil
             )
         }
     }

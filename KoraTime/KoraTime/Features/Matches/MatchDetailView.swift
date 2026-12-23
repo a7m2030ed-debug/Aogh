@@ -299,7 +299,7 @@ struct MatchDetailView: View {
                     LineupSectionView(match: match, detail: detail, arabic: settings.arabicNames,
                                       pending: extrasPending, side: $lineupSide)
                 case .events:
-                    EventsSectionView(detail: detail)
+                    EventsSectionView(detail: detail, arabic: settings.arabicNames)
                 case .stats:
                     StatsSectionView(detail: detail)
                 case .form:

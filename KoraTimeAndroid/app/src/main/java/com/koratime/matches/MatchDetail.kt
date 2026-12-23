@@ -57,7 +57,10 @@ data class MatchEvent(
     val isHome: Boolean,
     val player: String,
     /** صانع الهدف، أو اللاعب الخارج في التبديل. */
-    val other: String?
+    val other: String?,
+    /** رقما اللاعبين في ESPN: بهما يُعرض اسماهما بالعربية. */
+    val playerId: String? = null,
+    val otherId: String? = null
 )
 
 data class StatLine(val key: String, val home: String, val away: String, val homeValue: Double, val awayValue: Double)
@@ -466,15 +469,18 @@ object MatchDetailLoader {
                 else -> return@mapNotNull null
             }
             val people = event.arr("participants")?.objects().orEmpty()
-                .mapNotNull { it.obj("athlete")?.str("displayName") }
+                .mapNotNull { it.obj("athlete") }
+                .mapNotNull { athlete -> athlete.str("displayName")?.let { athlete.str("id") to it } }
             val player = people.firstOrNull() ?: return@mapNotNull null
             MatchEvent(
                 // علامة اتجاه لاتيني حولها: بدونها تظهر «'87» بدل «87'» في الواجهة العربية
                 minute = event.obj("clock")?.str("displayValue")?.let { "\u200E$it\u200E" }.orEmpty(),
                 kind = kind,
                 isHome = event.obj("team")?.str("id") == homeId,
-                player = player,
-                other = people.getOrNull(1)
+                player = player.second,
+                other = people.getOrNull(1)?.second,
+                playerId = player.first,
+                otherId = people.getOrNull(1)?.first
             )
         }
 

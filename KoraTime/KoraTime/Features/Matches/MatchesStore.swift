@@ -40,6 +40,11 @@ final class MatchesStore {
     init(settings: AppSettings) {
         self.settings = settings
         self.showAllLeagues = settings.matchLeagues.isEmpty && settings.favoriteTeams.isEmpty
+        // أسماء بقية الفرق بالعربية (من الجهاز إن حُفظت، وإلا من الشبكة)
+        Task {
+            let names = await PlayerPhotos.teamNames()
+            ArabicNames.setPublished(names)
+        }
     }
 
     /// شريط الأيام حول اليوم، أو حول تاريخ اختير من التقويم خارجه.

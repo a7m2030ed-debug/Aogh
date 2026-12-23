@@ -176,6 +176,29 @@ actor PlayerPhotos {
         return trimmed.isEmpty ? nil : trimmed
     }
 
+    /// الأسماء العربية للاعبي الفريقين من ملفيهما: [رقم اللاعب: اسمه]، لأحداث
+    /// المباراة. ما ليس فيها يبقى بالاسم الذي أرسله المصدر.
+    func arabicNames(teamIDs: [String?]) async -> [String: String] {
+        var names: [String: String] = [:]
+        for teamID in teamIDs {
+            guard let teamID, let number = Int(teamID),
+                  let rows = await table(String(format: "players-%02d.json", number % Self.shards)) else { continue }
+            for (id, row) in rows where row.count > 6 {
+                let name = row[6].trimmingCharacters(in: .whitespaces)
+                if !name.isEmpty { names[id] = name }
+            }
+        }
+        return names
+    }
+
+    /// أسماء الفرق بالعربية التي ليست في قاموس التطبيق: [الاسم الإنجليزي: العربي].
+    static func teamNames() async -> [String: String] {
+        struct File: Decodable { let teams: [String: String] }
+        guard let data = await published("team-names.json"),
+              let decoded = try? JSONDecoder().decode(File.self, from: data) else { return [:] }
+        return decoded.teams
+    }
+
     private struct SharedFile: Decodable {
         let players: [String: [String]]
     }

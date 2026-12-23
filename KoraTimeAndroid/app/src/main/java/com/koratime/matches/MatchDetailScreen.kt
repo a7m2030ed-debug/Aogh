@@ -183,7 +183,7 @@ fun MatchDetailScreen(match: Match, arabicNames: Boolean, onBack: () -> Unit) {
                     else -> when (section) {
                         0 -> DetailsSection(match, current, arabicNames)
                         1 -> LineupSection(match, current, arabicNames, extrasPending, lineupSide) { lineupSide = it }
-                        2 -> EventsSection(current)
+                        2 -> EventsSection(current, arabicNames)
                         3 -> StatsSection(current)
                         else -> HeadToHeadSection(match, current, arabicNames)
                     }
@@ -1319,10 +1319,14 @@ private fun colorsClash(a: Color, b: Color): Boolean {
 // ————— الأحداث —————
 
 @Composable
-private fun EventsSection(detail: MatchDetail) {
+private fun EventsSection(detail: MatchDetail, arabicNames: Boolean) {
     if (detail.events.isEmpty()) {
         Notice(stringResource(R.string.match_no_events))
         return
+    }
+    // أسماء اللاعبين بالعربية من ملفي الفريقين، كما يعرضها 365
+    val names by produceState(emptyMap<String, String>(), detail.homeId, detail.awayId, arabicNames) {
+        value = if (arabicNames) PlayerPhotos.arabicNames(listOf(detail.homeId, detail.awayId)) else emptyMap()
     }
     Column(
         modifier = Modifier
@@ -1337,7 +1341,7 @@ private fun EventsSection(detail: MatchDetail) {
                 modifier = Modifier.fillMaxWidth().padding(horizontal = 10.dp, vertical = 8.dp),
                 verticalAlignment = Alignment.CenterVertically
             ) {
-                Box(Modifier.weight(1f)) { if (event.isHome) EventContent(event, alignEnd = false) }
+                Box(Modifier.weight(1f)) { if (event.isHome) EventContent(event, names, alignEnd = false) }
                 Text(
                     event.minute,
                     fontSize = 12.sp,
@@ -1351,7 +1355,7 @@ private fun EventsSection(detail: MatchDetail) {
                         .padding(vertical = 4.dp)
                 )
                 Box(Modifier.weight(1f), contentAlignment = Alignment.CenterEnd) {
-                    if (!event.isHome) EventContent(event, alignEnd = true)
+                    if (!event.isHome) EventContent(event, names, alignEnd = true)
                 }
             }
         }
@@ -1359,14 +1363,16 @@ private fun EventsSection(detail: MatchDetail) {
 }
 
 @Composable
-private fun EventContent(event: MatchEvent, alignEnd: Boolean) {
+private fun EventContent(event: MatchEvent, names: Map<String, String>, alignEnd: Boolean) {
+    val player = event.playerId?.let(names::get) ?: event.player
+    val other = event.otherId?.let(names::get) ?: event.other
     val secondary = when (event.kind) {
-        EventKind.GOAL -> event.other?.let { stringResource(R.string.match_assist, it) }
+        EventKind.GOAL -> other?.let { stringResource(R.string.match_assist, it) }
         EventKind.PENALTY_GOAL -> stringResource(R.string.match_event_penalty)
         EventKind.OWN_GOAL -> stringResource(R.string.match_event_own_goal)
         EventKind.PENALTY_MISSED -> stringResource(R.string.match_event_penalty_missed)
         EventKind.RED -> stringResource(R.string.match_event_red)
-        EventKind.SUB -> event.other?.let { stringResource(R.string.match_sub_out, it) }
+        EventKind.SUB -> other?.let { stringResource(R.string.match_sub_out, it) }
         EventKind.YELLOW -> null
     }
     Row(
@@ -1376,7 +1382,7 @@ private fun EventContent(event: MatchEvent, alignEnd: Boolean) {
         if (!alignEnd) EventIcon(event.kind)
         Column(horizontalAlignment = if (alignEnd) Alignment.End else Alignment.Start) {
             Text(
-                event.player,
+                player,
                 fontSize = 13.sp,
                 fontWeight = FontWeight.SemiBold,
                 color = if (event.kind == EventKind.SUB) MS.accent else MS.text,

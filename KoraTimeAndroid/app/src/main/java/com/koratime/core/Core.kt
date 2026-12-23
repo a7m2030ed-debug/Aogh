@@ -3,6 +3,9 @@ package com.koratime.core
 import android.content.Context
 import android.content.SharedPreferences
 import androidx.appcompat.app.AppCompatDelegate
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
 import com.koratime.R
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
@@ -257,6 +260,16 @@ object ArabicNames {
     private var teams: Map<String, String> = emptyMap()
     private var loaded = false
 
+    /**
+     * أسماء بقية الفرق (آلاف الفرق في كل البطولات) بالعربية، منشورة مع ملفات
+     * اللاعبين. حالةٌ تُراقَب: حين تصل تُعاد كتابة الأسماء المعروضة بها.
+     */
+    private var published by mutableStateOf<Map<String, String>>(emptyMap())
+
+    fun setPublished(names: Map<String, String>) {
+        if (names.isNotEmpty()) published = names.mapKeys { normalize(it.key) }
+    }
+
     fun load(context: Context) {
         if (loaded) return
         loaded = true
@@ -279,8 +292,11 @@ object ArabicNames {
             .split(" ").filter { it.isNotBlank() }.joinToString(" ")
     }
 
-    fun team(name: String, enabled: Boolean = true): String =
-        if (!enabled || name.isBlank()) name else teams[normalize(name)] ?: name
+    fun team(name: String, enabled: Boolean = true): String {
+        if (!enabled || name.isBlank()) return name
+        val key = normalize(name)
+        return teams[key] ?: published[key] ?: name
+    }
 
     /**
      * مفتاح البطولة: حروف صغيرة بلا شرطات ولا نقاط. لا نحذف منه «FC» كما في
