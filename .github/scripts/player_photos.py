@@ -274,6 +274,123 @@ wd_pacer = Pacer(0.4, 6.0)
 SPARQL = "https://query.wikidata.org/sparql"
 
 
+# أخطاء الخادم التي تعني «الاستعلام أطول من حدّه»: يُقسَم ويعاد
+SPARQL_TOO_BIG = (500, 502, 503, 504)
+
+
+def sparql_rows(query, status_out=None):
+    """صفوف استعلام ويكيداتا، بانتظار ما تطلبه Retry-After. None: لم يُجب،
+    وحالته الأخيرة في status_out[0] إن أُعطي."""
+    url = SPARQL + "?" + urllib.parse.urlencode({"query": query, "format": "json"})
+    for _ in range(3):
+        status, headers, data = fetch(url, timeout=180)
+        if status_out is not None:
+            status_out[:] = [status]
+        if status == 200:
+            try:
+                return json.loads(data)["results"]["bindings"]
+            except (ValueError, KeyError, TypeError):
+                return None
+        log(f"  ✗ ويكيداتا الجماعية {status}")
+        if status != 429:
+            return None
+        try:
+            pause = int((headers or {}).get("Retry-After", "60"))
+        except ValueError:
+            pause = 60
+        time.sleep(min(max(pause, 10), 120))
+    return None
+
+
+FOLD = str.maketrans({"ø": "o", "ł": "l", "đ": "d", "ß": "ss", "æ": "ae", "œ": "oe", "ı": "i", "ð": "d", "þ": "th"})
+
+
+def fold(text):
+    """كلمات الاسم بلا علامات: «Gustavo Sá» ← ("gustavo", "sa")."""
+    text = unicodedata.normalize("NFKD", (text or "").lower().translate(FOLD))
+    text = "".join(c for c in text if not unicodedata.combining(c))
+    return tuple(re.findall(r"[a-z0-9]+", text))
+
+
+def wikidata_people():
+    """لاعبو كرة القدم في ويكيداتا بصورة وتاريخ ميلاد، بتاريخ الميلاد:
+    {"2004-11-11": [(أسماؤه، رابط الصورة، الاسم العربي)]}. أكثر اللاعبين بلا
+    رقم ESPN هناك، فيطابَق لاعب ESPN باسمه وتاريخ ميلاده معاً. استعلام لكل
+    أربع سنوات ميلاد، ويُقسَم إلى سنة سنة إن لم يُجب."""
+    items = {}
+    down = []
+
+    def take(start, end):
+        if down:
+            return
+        query = ('SELECT ?p ?dob ?image ?en ?mul ?ar WHERE { '
+                 '?p wdt:P106 wd:Q937857 ; wdt:P18 ?image ; wdt:P569 ?dob . '
+                 f'FILTER(?dob >= "{start}-01-01T00:00:00Z"^^xsd:dateTime && ?dob < "{end}-01-01T00:00:00Z"^^xsd:dateTime) '
+                 'OPTIONAL { ?p rdfs:label ?en FILTER(LANG(?en) = "en") } '
+                 'OPTIONAL { ?p rdfs:label ?mul FILTER(LANG(?mul) = "mul") } '
+                 'OPTIONAL { ?p rdfs:label ?ar FILTER(LANG(?ar) = "ar") } }')
+        status = [0]
+        rows = sparql_rows(query, status)
+        if rows is None:
+            # لا يُجيب أصلاً (انقطاع أو رفض أو حدّ طلبات): لا مزيد من الطلبات هذه الجولة
+            if status[0] not in SPARQL_TOO_BIG:
+                down.append(status[0])
+                return
+            if end - start > 1:
+                middle = (start + end) // 2
+                take(start, middle)
+                take(middle, end)
+            return
+        for row in rows:
+            value = lambda key: (row.get(key) or {}).get("value", "")
+            item = items.setdefault(value("p"), {"dob": set(), "names": set(), "image": "", "ar": ""})
+            if value("dob")[:10]:
+                item["dob"].add(value("dob")[:10])
+            for key in ("en", "mul"):
+                if fold(value(key)):
+                    item["names"].add(fold(value(key)))
+            if value("image") and not item["image"]:
+                item["image"] = commons_thumb(urllib.parse.unquote(value("image").rsplit("/", 1)[-1]))
+            if value("ar") and not item["ar"]:
+                item["ar"] = value("ar").strip()
+
+    last = datetime.date.today().year - 14
+    for start in range(1972, last, 4):
+        take(start, min(start + 4, last))
+    people = {}
+    for item in items.values():
+        if item["names"] and item["image"]:
+            for day in item["dob"]:
+                people.setdefault(day, []).append((item["names"], item["image"], item["ar"]))
+    return people
+
+
+def match_person(athlete, people):
+    """صورة اللاعب واسمه العربي من ويكيداتا إن طابقه اسمه وتاريخ ميلاده:
+    الاسم كما هو، أو اسم العائلة وحده إذا لم يشاركه فيه أحد ممن وُلدوا يومه.
+    ويوم قبله أو بعده (فرق التوقيت) بالاسم كاملاً فقط. None: لا تطابق مؤكَّد."""
+    dob = athlete.get("dob") or ""
+    if len(dob) != 10 or not people:
+        return None
+    names = {fold(athlete["name"]), fold(athlete.get("full", ""))} - {()}
+    last = fold(athlete.get("last", ""))
+    try:
+        day = datetime.date.fromisoformat(dob)
+    except ValueError:
+        return None
+    for shift in (0, -1, 1):
+        candidates = people.get((day + datetime.timedelta(days=shift)).isoformat()) or []
+        exact = {(c[1], c[2]) for c in candidates if c[0] & names}
+        if len(exact) == 1:
+            return next(iter(exact))
+        if shift == 0 and last and not exact:
+            same = {(c[1], c[2]) for c in candidates
+                    if any(set(last) <= set(name) for name in c[0])}
+            if len(same) == 1:
+                return next(iter(same))
+    return None
+
+
 def wikidata_bulk():
     """كل لاعب في ويكيداتا له رقم ESPN (P3681، الرقم نفسه في ESPN): صورته (P18)
     واسمه العربي، بطلب واحد. يغني عن عشرات آلاف عمليات البحث بالاسم (وكانت
@@ -282,27 +399,7 @@ def wikidata_bulk():
     query = ('SELECT ?espn ?image ?ar WHERE { ?p wdt:P3681 ?espn . '
              'OPTIONAL { ?p wdt:P18 ?image } '
              'OPTIONAL { ?p rdfs:label ?ar FILTER(LANG(?ar) = "ar") } }')
-    url = SPARQL + "?" + urllib.parse.urlencode({"query": query, "format": "json"})
-    body = None
-    for _ in range(3):
-        status, headers, data = fetch(url, timeout=180)
-        if status == 200:
-            body = data
-            break
-        log(f"  ✗ ويكيداتا الجماعية {status}")
-        if status != 429:
-            break
-        try:
-            pause = int((headers or {}).get("Retry-After", "60"))
-        except ValueError:
-            pause = 60
-        time.sleep(min(max(pause, 10), 120))
-    if not body:
-        return {}
-    try:
-        rows = json.loads(body)["results"]["bindings"]
-    except (ValueError, KeyError, TypeError):
-        return {}
+    rows = sparql_rows(query) or []
     found = {}
     for row in rows:
         espn = (row.get("espn") or {}).get("value", "").strip().split("/")[0]
@@ -528,6 +625,9 @@ def roster(slug, team_id, team_name, big):
             "pos": ((athlete.get("position") or {}).get("name") or "").strip(),
             "team": team_name,
             "born": (athlete.get("dateOfBirth") or "")[:4],
+            "dob": (athlete.get("dateOfBirth") or "")[:10],
+            "full": athlete.get("fullName") or "",
+            "last": athlete.get("lastName") or "",
             "big": big,
         })
     return athletes
@@ -625,6 +725,16 @@ def collect(base, out):
     bulk = wikidata_bulk()
     log(f"ويكيداتا بطلب واحد: {len(bulk)} لاعباً لهم رقم ESPN، بصورة "
         f"{sum(1 for v in bulk.values() if v[0])} وباسم عربي {sum(1 for v in bulk.values() if v[1])}")
+    people = wikidata_people()
+    log(f"ويكيداتا بالاسم وتاريخ الميلاد: {sum(len(v) for v in people.values())} لاعباً بصورة")
+    for _, athletes in fetched:
+        for athlete in athletes:
+            if athlete["id"] in bulk and bulk[athlete["id"]][0]:
+                continue
+            person = match_person(athlete, people)
+            if person:
+                old = bulk.get(athlete["id"]) or ["", ""]
+                bulk[athlete["id"]] = [person[0], old[1] or person[1]]
     named = pictured = 0
     for _, athletes in fetched:
         for athlete in athletes:
@@ -664,8 +774,23 @@ def collect(base, out):
                                                    [photo, athlete["nat"], "", athlete["pos"], stamp], hit[1])
                 quick += 1
         save(out, players)
-    remaining = [a for a in fresh if not (a["id"] in players and players[a["id"]][4] == stamp)]
-    log(f"  المرور السريع: بصورة {quick} من {len(fresh)} جديداً، وبقي للبحث بالاسم {len(remaining)}")
+    # البحث بالاسم بطيء (حدود الطلبات): لفرق الدوريات الكبرى ومباريات الأيام
+    # القريبة. والبقية تُسجَّل لـ TheSportsDB وتُطابَق في كل جولة مع ويكيداتا
+    # من جديد، فلا يعاد فحص عشرات الآلاف كل جولة
+    remaining, parked = [], 0
+    for athlete in fresh:
+        if athlete["id"] in players and players[athlete["id"]][4] == stamp:
+            continue
+        if not athlete.get("espn_checked") or athlete["big"] or athlete["near"]:
+            remaining.append(athlete)
+            continue
+        players[athlete["id"]] = with_name(players.get(athlete["id"]),
+                                           ["", athlete["nat"], "", athlete["pos"], stamp, "db"],
+                                           (bulk.get(athlete["id"]) or ["", ""])[1])
+        parked += 1
+    save(out, players)
+    log(f"  المرور السريع: بصورة {quick} من {len(fresh)} جديداً | للبحث بالاسم {len(remaining)} "
+        f"| لـ TheSportsDB والجولات القادمة {parked}")
 
     # ٤) TheSportsDB في خيط مستقل طوال الجولة، بتمهّله هو (طلب كل ١٢ ثانية)،
     # يأخذ من ينتظرونه بالأولوية ثم من لا تجد له ويكيبيديا صورة أولاً بأول
