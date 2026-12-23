@@ -67,6 +67,11 @@ struct MatchDetailView: View {
         .background(MS.bg.ignoresSafeArea())
         .toolbar(.hidden, for: .navigationBar)
         .task(id: reloadToken) { await keepLoading() }
+        // التشكيلة تُجهَّز بمجرد معرفتها: ملفا الفريقين وصور كل اللاعبين، قبل فتح قسمها
+        .task(id: lineupKey) {
+            guard let detail, !lineupKey.isEmpty else { return }
+            await PlayerPhotos.shared.prefetch([detail.home, detail.away].compactMap { $0 })
+        }
     }
 
     // MARK: - الرأس
@@ -287,6 +292,12 @@ struct MatchDetailView: View {
     private var homeScore: Int? { detail?.homeScore ?? match.homeScore }
     private var awayScore: Int? { detail?.awayScore ?? match.awayScore }
     private var progressText: String? { detail?.clock ?? match.progress }
+
+    private var lineupKey: String {
+        [detail?.home, detail?.away].compactMap { $0 }
+            .map { "\($0.teamID):\($0.starters.count):\($0.subs.count)" }
+            .joined(separator: "|")
+    }
 
     @ViewBuilder
     private var sections: some View {

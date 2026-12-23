@@ -2,7 +2,7 @@ import Foundation
 import Observation
 
 /// مقطع قصير من قناة يوتيوب عربية رسمية: هدف أو لقاء تلفزيوني.
-struct Clip: Identifiable, Hashable {
+struct Clip: Identifiable, Hashable, Codable {
     let id: String
     let title: String
     var channel: String
@@ -91,7 +91,7 @@ enum ClipSources {
         guard let url = URL(string: "https://www.youtube.com/oembed?format=json&url=https://www.youtube.com/watch?v=\(id)")
         else { return true }
         var request = URLRequest(url: url)
-        request.timeoutInterval = 6
+        request.timeoutInterval = 3
         guard let (_, response) = try? await URLSession.shared.data(for: request),
               let status = (response as? HTTPURLResponse)?.statusCode
         else { return true }
@@ -163,6 +163,34 @@ final class YouTubeFeedParser: NSObject, XMLParserDelegate {
     }
 }
 
+/// يردّ مرة واحدة: إما نتيجة العمل أو البديل عند انتهاء المهلة.
+private final class Once: @unchecked Sendable {
+    private let lock = NSLock()
+    private var done = false
+    func take() -> Bool {
+        lock.lock(); defer { lock.unlock() }
+        if done { return false }
+        done = true
+        return true
+    }
+}
+
+/// ينتظر العمل مدة محددة، وإلا يرجع البديل ويترك العمل يكمل في الخلفية:
+/// خلاصة واحدة بطيئة كانت تؤخّر تبويب المقاطع كله حتى تنتهي.
+func withinTime<T>(_ seconds: Double, _ fallback: T, _ work: @escaping () async -> T) async -> T {
+    let once = Once()
+    return await withCheckedContinuation { (continuation: CheckedContinuation<T, Never>) in
+        Task {
+            let value = await work()
+            if once.take() { continuation.resume(returning: value) }
+        }
+        Task {
+            try? await Task.sleep(nanoseconds: UInt64(seconds * 1_000_000_000))
+            if once.take() { continuation.resume(returning: fallback) }
+        }
+    }
+}
+
 @MainActor
 @Observable
 final class ClipsStore {
@@ -188,29 +216,56 @@ final class ClipsStore {
         isLoading = true
         failed = false
 
+        // آخر قائمة جُلبت تظهر فوراً، والجديدة تُجلب خلفها
+        var fromSaved = false
+        if clips.isEmpty, let saved = Self.readSaved(), !saved.isEmpty {
+            clips = saved
+            currentID = saved.first?.id
+            fromSaved = true
+        }
+
         var collected: [Clip] = []
         await withTaskGroup(of: [Clip].self) { group in
             for source in ClipSources.channels {
                 group.addTask {
                     let urls = [ClipSources.uploadsURL(source.id)]
                         + (source.shorts ? [ClipSources.shortsURL(source.id)] : [])
+                    // خلاصات القناة معاً، وكل واحدة ننتظرها ٥ ثوانٍ على الأكثر
+                    let lists = await withTaskGroup(of: [Clip].self) { feeds in
+                        for case let url? in urls {
+                            feeds.addTask {
+                                await withinTime(5, [Clip]()) {
+                                    guard let data = try? await HTTPClient.shared.data(from: url, maxAge: 600) else { return [] }
+                                    return YouTubeFeedParser.parse(data)
+                                }
+                            }
+                        }
+                        var all: [Clip] = []
+                        for await list in feeds { all += list }
+                        return all
+                    }
                     var found: [Clip] = []
                     var ids = Set<String>()
-                    for case let url? in urls {
-                        guard let data = try? await HTTPClient.shared.data(from: url, maxAge: 600) else { continue }
-                        for clip in YouTubeFeedParser.parse(data) {
-                            guard ids.insert(clip.id).inserted else { continue }
-                            var named = clip
-                            named.channel = source.name
-                            found.append(named)
-                        }
+                    for clip in lists {
+                        guard ids.insert(clip.id).inserted else { continue }
+                        var named = clip
+                        named.channel = source.name
+                        found.append(named)
                     }
                     guard source.checkEmbed else { return found }
-                    var playable: [Clip] = []
-                    for clip in found {
-                        if await ClipSources.embeddable(clip.id) { playable.append(clip) }
+                    // كل المقاطع تُسأل عنها معاً لا واحداً بعد الآخر، ٣ ثوانٍ على الأكثر
+                    let blocked = await withTaskGroup(of: String?.self) { checks in
+                        for clip in found {
+                            checks.addTask {
+                                let playable = await withinTime(3, true) { await ClipSources.embeddable(clip.id) }
+                                return playable ? nil : clip.id
+                            }
+                        }
+                        var ids = Set<String>()
+                        for await id in checks { if let id { ids.insert(id) } }
+                        return ids
                     }
-                    return playable
+                    return found.filter { !blocked.contains($0.id) }
                 }
             }
             for await list in group { collected += list }
@@ -223,12 +278,32 @@ final class ClipsStore {
             .sorted { ($0.published ?? .distantPast) > ($1.published ?? .distantPast) }
 
         if !result.isEmpty {
-            clips = result
-            currentID = result.first?.id
+            // القائمة المحفوظة لا تُبدَّل تحت من بدأ يتنقّل فيها: الجديدة للفتح القادم
+            if !fromSaved || currentID == clips.first?.id {
+                clips = result
+                currentID = result.first?.id
+            }
             loadedAt = Date()
+            Self.save(result)
         } else if clips.isEmpty {
             failed = true
         }
         isLoading = false
+    }
+
+    private static let savedFile = FileManager.default.urls(for: .cachesDirectory, in: .userDomainMask).first?
+        .appendingPathComponent("clips-list.json")
+
+    private static func readSaved() -> [Clip]? {
+        guard let file = savedFile,
+              let modified = (try? FileManager.default.attributesOfItem(atPath: file.path))?[.modificationDate] as? Date,
+              Date().timeIntervalSince(modified) < 2 * 86_400,
+              let data = try? Data(contentsOf: file) else { return nil }
+        return try? JSONDecoder().decode([Clip].self, from: data)
+    }
+
+    private static func save(_ list: [Clip]) {
+        guard let file = savedFile, let data = try? JSONEncoder().encode(Array(list.prefix(200))) else { return }
+        try? data.write(to: file, options: .atomic)
     }
 }

@@ -81,11 +81,11 @@ actor PlayerPhotos {
         if raw.isEmpty {
             photo = nil
         } else if raw == "e" {
-            photo = URL(string: "\(Self.espnHeadshot)\(player.id).png")
+            photo = URL(string: Self.small("\(Self.espnHeadshot)\(player.id).png"))
         } else if raw.hasPrefix("~") {
             photo = URL(string: Self.small(Self.dbPrefix + String(raw.dropFirst())))
         } else {
-            photo = URL(string: raw)
+            photo = URL(string: Self.small(raw))
         }
         let detailed = at(2).isEmpty ? nil : Self.positionLabel(at(2))
         let general = at(3).isEmpty ? nil : Self.positionLabel(at(3))
@@ -97,12 +97,27 @@ actor PlayerPhotos {
         return (info, raw.isEmpty && ["db", "dw"].contains(at(5)))
     }
 
-    /// ملف فريقه، وإن لم يُنشر بعد فالملف الكامل القديم.
+    /// ملف فريقه. الملف الكامل القديم (أكثر من ١٠ م.ب) لم يعد احتياطاً: كان
+    /// يُنزَّل كله كلما تعثّر ملف الفريق الصغير، فتتأخر صور التشكيلة كلها.
     private func players(teamID: String?) async -> [String: [String]]? {
-        if let teamID, let number = Int(teamID) {
-            if let shard = await table(String(format: "players-%02d.json", number % Self.shards)) { return shard }
+        guard let teamID, let number = Int(teamID) else { return nil }
+        return await table(String(format: "players-%02d.json", number % Self.shards))
+    }
+
+    /// يجهّز التشكيلة قبل فتحها: ملفا الفريقين، ثم صور كل لاعبيهما في ذاكرة
+    /// الصور، فيظهر قسم التشكيلة وأحداث المباراة بصورها فوراً.
+    func prefetch(_ lineups: [TeamLineup]) async {
+        var urls: [URL] = []
+        for lineup in lineups {
+            for player in lineup.starters + lineup.subs {
+                var photo = cache[player.id]?.photo
+                if photo == nil { photo = await fromShared(player, teamID: lineup.teamID)?.info.photo }
+                if let photo { urls.append(photo) }
+            }
         }
-        return await table("players.json")
+        await withTaskGroup(of: Void.self) { group in
+            for url in urls { group.addTask { _ = await ImageLoader.load(url) } }
+        }
     }
 
     private func table(_ name: String) async -> [String: [String]]? {
@@ -117,24 +132,11 @@ actor PlayerPhotos {
         return result
     }
 
-    /// المدربون والملاعب والقنوات من نسخة الملف المحفوظة على الجهاز.
-    private static func loadSections() -> [String: Any] {
-        guard let file = FileManager.default.urls(for: .cachesDirectory, in: .userDomainMask).first?
-                .appendingPathComponent("players.json"),
-              let data = try? Data(contentsOf: file),
-              var root = try? JSONSerialization.jsonObject(with: data) as? [String: Any] else { return [:] }
-        root["players"] = nil
-        return root
-    }
-
     private func section(_ key: String) async -> [String: Any]? {
         if extra == nil, Date().timeIntervalSince(extraFailedAt) >= 120 {
             if let data = await Self.published("teams-extra.json"),
                let root = try? JSONSerialization.jsonObject(with: data) as? [String: Any] {
                 extra = root
-            } else if await table("players.json") != nil {
-                // ملفات الفرق لم تُنشر بعد: من الملف الكامل القديم
-                extra = Self.loadSections()
             } else {
                 extraFailedAt = Date()
             }
@@ -157,7 +159,7 @@ actor PlayerPhotos {
         guard !name.isEmpty else { return nil }
         let photo = Self.cell(row, 2), nationality = Self.cell(row, 3)
         return CoachInfo(name: name,
-                         photo: photo.isEmpty ? nil : URL(string: photo),
+                         photo: photo.isEmpty ? nil : URL(string: Self.small(photo)),
                          flag: nationality.isEmpty ? nil : Self.flag(nationality))
     }
 
@@ -263,7 +265,7 @@ actor PlayerPhotos {
         async let found = Self.sportsDB(name: player.name)
         let (espnOK, db) = await (hasEspn, found)
         // ثالثاً صورة صفحته في ويكيبيديا، وفيها كثير من لاعبي الدوريات العربية
-        var photo = espnOK ? espn : db?.photo
+        var photo = espnOK ? espn.flatMap { URL(string: Self.small($0.absoluteString)) } : db?.photo
         // ولو كان في الملف: البحث من الجهاز يجد صفحات لم يصلها الملف بعد
         if photo == nil { photo = await Self.wikipedia(name: player.name) }
         release()
@@ -301,7 +303,7 @@ actor PlayerPhotos {
         lookups = saved
         for (id, row) in saved where cache[id] == nil {
             func at(_ i: Int) -> String? { i < row.count && !row[i].isEmpty ? row[i] : nil }
-            cache[id] = PlayerInfo(photo: at(0).flatMap(URL.init(string:)), flag: at(1), position: at(2))
+            cache[id] = PlayerInfo(photo: at(0).map(Self.small).flatMap(URL.init(string:)), flag: at(1), position: at(2))
         }
     }
 
@@ -387,7 +389,27 @@ actor PlayerPhotos {
     /// ونعيد حتى ثلاث مرات: التشكيلة تطلب أربعين لاعباً دفعة واحدة.
     /// صور TheSportsDB أصلية بأحجام كبيرة (قد تتجاوز ٥٠٠ كيلوبايت للاعب)، والمصدر
     /// يقدّم نسخة بعرض ٢٥٠ نقطة بإضافة ‎/small‎ — تكفي الدائرة الصغيرة وتصل أسرع.
+    ///
+    /// وكذلك صورة ESPN الكاملة (٦٠٠×٤٣٦، ٢٣٠–٣٠٠ ك.ب) يرسلها خادمها مصغّرة
+    /// (~٢٠ ك.ب)، وأصل صورة ويكيميديا (قد يكون ميغابايتات) يرسل خادمها نسخة بعرض ٢٥٠.
     static func small(_ url: String) -> String {
+        if url.hasPrefix(espnHeadshot) {
+            let path = url.dropFirst("https://a.espncdn.com".count)
+            return "https://a.espncdn.com/combiner/i?img=\(path)&w=200&h=145&scale=crop"
+        }
+        let commons = "https://upload.wikimedia.org/wikipedia/commons/"
+        if url.hasPrefix(commons) {
+            let rest = url.dropFirst(commons.count).split(separator: "?", maxSplits: 1)[0]
+            let parts = rest.split(separator: "/", omittingEmptySubsequences: false)
+            let hex = CharacterSet(charactersIn: "0123456789abcdef")
+            if parts.count == 3, parts[0].count == 1, parts[1].count == 2,
+               parts[1].hasPrefix(parts[0]),
+               (parts[0] + parts[1]).unicodeScalars.allSatisfy({ hex.contains($0) }),
+               let ext = parts[2].split(separator: ".").last?.lowercased(),
+               ["jpg", "jpeg", "png", "webp"].contains(ext) {
+                return "\(commons)thumb/\(parts[0])/\(parts[1])/\(parts[2])/250px-\(parts[2])"
+            }
+        }
         guard url.contains("thesportsdb.com/images/"),
               !url.hasSuffix("/small"), !url.hasSuffix("/tiny"), !url.hasSuffix("/medium") else { return url }
         return url + "/small"

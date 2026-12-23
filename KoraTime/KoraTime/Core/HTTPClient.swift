@@ -46,6 +46,8 @@ struct HTTPClient {
         configuration.timeoutIntervalForRequest = 20
         configuration.timeoutIntervalForResource = 40
         configuration.waitsForConnectivity = false
+        // التشكيلة ٣٠–٤٠ صورة أغلبها من خادم واحد: الافتراضي ٦ في وقت واحد
+        configuration.httpMaximumConnectionsPerHost = 12
         configuration.requestCachePolicy = .useProtocolCachePolicy
         configuration.urlCache = URLCache(
             memoryCapacity: 24 * 1024 * 1024,

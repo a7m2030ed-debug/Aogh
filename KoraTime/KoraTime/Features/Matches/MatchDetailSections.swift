@@ -663,40 +663,62 @@ struct LineupSectionView: View {
             VStack(spacing: 12) {
                 TeamToggle(home: match.homeTitle(arabic: arabic),
                            away: match.awayTitle(arabic: arabic),
-                           selected: current) { side = $0 }
+                           selected: current) { pick in withAnimation(.easeOut(duration: 0.22)) { side = pick } }
 
-                if let lineup = current == 0 ? home : away {
-                    let color = TeamColor.from(lineup.color, fallback: .accent)
-                    if lineup.isPredicted {
-                        Text(L.s("match_lineup_predicted"))
-                            .font(.system(size: 12))
-                            .foregroundStyle(MS.gold)
-                            .multilineTextAlignment(.center)
-                            .frame(maxWidth: .infinity)
-                            .padding(10)
-                            .background(RoundedRectangle(cornerRadius: 12, style: .continuous).fill(MS.gold.opacity(0.10)))
-                    }
-                    TeamPitch(lineup: lineup, color: color, names: names)
-                    if let from = lineup.predictedFrom {
-                        Text(L.s("match_lineup_from",
-                                 ArabicNames.team(from.opponent, enabled: arabic),
-                                 from.date.map { shortDate.string(from: $0) } ?? "–"))
-                            .font(.system(size: 11))
-                            .foregroundStyle(MS.textSecondary)
-                            .multilineTextAlignment(.center)
-                            .frame(maxWidth: .infinity)
-                    }
-                    CoachCard(teamID: lineup.teamID, arabic: arabic)
-                    if !lineup.subs.isEmpty {
-                        BenchCard(lineup: lineup, color: color, minutes: subMinutes, names: names)
-                    }
-                } else {
-                    MatchNotice(text: L.s("match_lineup_missing_team"))
+                // كما في 365: سحب التشكيلة أفقياً ينقل لتشكيلة الفريق الآخر، وتنزلق إليها
+                VStack(spacing: 12) {
+                    teamBlock(current == 0 ? home : away)
                 }
+                .id(current)
+                .transition(.push(from: current == 0 ? .leading : .trailing))
+                .contentShape(Rectangle())
+                .simultaneousGesture(
+                    DragGesture(minimumDistance: 24)
+                        .onEnded { drag in
+                            let dx = drag.translation.width, dy = drag.translation.height
+                            guard abs(dx) > 56, abs(dx) > abs(dy) * 1.5 else { return }
+                            let other = current == 0 ? 1 : 0
+                            guard (other == 0 ? home : away) != nil else { return }
+                            withAnimation(.easeOut(duration: 0.22)) { side = other }
+                        }
+                )
             }
+            .clipped()
             .task(id: "\(detail.homeID ?? "")-\(detail.awayID ?? "")-\(arabic)") {
                 names = arabic ? await PlayerPhotos.shared.arabicNames(teamIDs: [detail.homeID, detail.awayID]) : [:]
             }
+        }
+    }
+
+    @ViewBuilder
+    private func teamBlock(_ lineup: TeamLineup?) -> some View {
+        if let lineup {
+            let color = TeamColor.from(lineup.color, fallback: .accent)
+            if lineup.isPredicted {
+                Text(L.s("match_lineup_predicted"))
+                    .font(.system(size: 12))
+                    .foregroundStyle(MS.gold)
+                    .multilineTextAlignment(.center)
+                    .frame(maxWidth: .infinity)
+                    .padding(10)
+                    .background(RoundedRectangle(cornerRadius: 12, style: .continuous).fill(MS.gold.opacity(0.10)))
+            }
+            TeamPitch(lineup: lineup, color: color, names: names)
+            if let from = lineup.predictedFrom {
+                Text(L.s("match_lineup_from",
+                         ArabicNames.team(from.opponent, enabled: arabic),
+                         from.date.map { shortDate.string(from: $0) } ?? "–"))
+                    .font(.system(size: 11))
+                    .foregroundStyle(MS.textSecondary)
+                    .multilineTextAlignment(.center)
+                    .frame(maxWidth: .infinity)
+            }
+            CoachCard(teamID: lineup.teamID, arabic: arabic)
+            if !lineup.subs.isEmpty {
+                BenchCard(lineup: lineup, color: color, minutes: subMinutes, names: names)
+            }
+        } else {
+            MatchNotice(text: L.s("match_lineup_missing_team"))
         }
     }
 

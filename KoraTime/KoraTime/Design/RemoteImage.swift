@@ -41,10 +41,12 @@ enum ImageLoader {
         if ImageCache.shared.hasFailed(url) { return nil }
         do {
             let data = try await HTTPClient.shared.data(from: url, maxAge: 60 * 60 * 24 * 7)
-            guard let image = UIImage(data: data) else {
+            guard let raw = UIImage(data: data) else {
                 ImageCache.shared.markFailed(url)
                 return nil
             }
+            // فكّ الصورة هنا خارج الخيط الرئيسي، لا عند أول رسم لها أثناء التمرير
+            let image = await raw.byPreparingForDisplay() ?? raw
             ImageCache.shared.insert(image, for: url)
             return image
         } catch {
@@ -64,7 +66,7 @@ struct RemoteImage<Placeholder: View>: View {
 
     var body: some View {
         Group {
-            if let image = image {
+            if let image = image ?? url.flatMap(ImageCache.shared.image(for:)) {
                 Image(uiImage: image)
                     .resizable()
                     .aspectRatio(contentMode: contentMode)
@@ -74,6 +76,11 @@ struct RemoteImage<Placeholder: View>: View {
             }
         }
         .task(id: url) {
+            // ما في الذاكرة يظهر فوراً بلا انتظار ولا تلاشٍ
+            if let url, let cached = ImageCache.shared.image(for: url) {
+                image = cached
+                return
+            }
             image = nil
             guard let url = url else { return }
             let loaded = await ImageLoader.load(url)
