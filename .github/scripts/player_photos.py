@@ -972,12 +972,16 @@ def collect(base, out):
     players = snapshot
 
     # الأسماء العربية لمن ليس له اسم عربي حقيقي، وللفرق والمدربين
-    if len(words) > 1000:
+    # قاموس جولة أجابت فيها ويكيداتا عن بعض السنوات فقط أصغر من المعتاد:
+    # لا تُستبدل به أسماء رُكّبت بقاموس أكمل
+    best = EXTRA.get("wordcount") or 0
+    if len(words) > 1000 and len(words) >= best * 0.8:
+        EXTRA["wordcount"] = max(best, len(words))
         clubs = wikidata_clubs(club_words)
         log(f"الأندية في ويكيداتا بأسماء عربية: {len(clubs)} | كلمات الأندية: {len(club_words)}")
         name_everyone(players, fetched, all_teams, clubs, words, club_words)
     else:
-        log("قاموس الكلمات لم يُبنَ هذه الجولة (ويكيداتا لم تُجب): الأسماء المركّبة كما هي")
+        log(f"قاموس الكلمات هذه الجولة {len(words)} كلمة (الأكمل {best}): الأسماء المركّبة كما هي")
 
     # الفريق يُعدّ مُراجَعاً إذا فُحص كل جدده في هذه الجولة؛ وإلا يعود في القادمة
     for team_id, ids in team_fresh.items():

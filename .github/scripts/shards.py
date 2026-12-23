@@ -56,7 +56,7 @@ def build(path, out):
                       file, ensure_ascii=False, separators=(",", ":"))
         os.replace(name + ".tmp", name)
         sizes.append(os.path.getsize(name))
-    extra = {k: v for k, v in doc.items() if k not in ("players", "squads", "rosters", "arnames", "teamnames")}
+    extra = {k: v for k, v in doc.items() if k not in ("players", "squads", "rosters", "arnames", "teamnames", "wordcount")}
     teams = doc.get("teamnames") or {}
     if teams:
         with open(os.path.join(out, "team-names.json"), "w") as file:
