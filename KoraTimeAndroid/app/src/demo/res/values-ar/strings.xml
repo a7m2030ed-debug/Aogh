@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">كورة تايم - عرض</string>
+    <string name="demo_checking">جارٍ التحقق من نسخة العرض…</string>
+    <string name="demo_offline_title">يلزم اتصال بالإنترنت</string>
+    <string name="demo_offline_message">نسخة العرض تتحقق من صلاحيتها عبر الإنترنت. اتصل بالإنترنت ثم أعد المحاولة.</string>
+    <string name="demo_retry">إعادة المحاولة</string>
+    <string name="demo_ended_title">انتهت فترة العرض</string>
+    <string name="demo_ended_message">شكراً لتجربتك كورة تايم. لإكمال الشراء تواصل مع البائع.</string>
+    <string name="demo_close">إغلاق</string>
+    <string name="demo_left">عرض: باقٍ %1$s</string>
+</resources>

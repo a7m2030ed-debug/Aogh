@@ -45,6 +45,15 @@ android {
             signingConfig = signingConfigs.getByName("debug")
             proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"), "proguard-rules.pro")
         }
+        // نسخة العرض للمشتري: التطبيق نفسه مع عدّاد وقفل عن بُعد (src/demo).
+        // معرّف مستقل فتُثبَّت بجانب الأساسية ولا تكتب فوقها، ولا تُبنى إلا
+        // بإجراء android-demo.yml
+        create("demo") {
+            initWith(getByName("release"))
+            applicationIdSuffix = ".demo"
+            versionNameSuffix = "-demo"
+            matchingFallbacks += listOf("release")
+        }
     }
 
     // فحص lint في بناء release قد يوقف النسخة لتحذير لا يمسّ عملها

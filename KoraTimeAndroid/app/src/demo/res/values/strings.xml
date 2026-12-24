@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">Kora Time Demo</string>
+    <string name="demo_checking">Checking the demo…</string>
+    <string name="demo_offline_title">Internet needed</string>
+    <string name="demo_offline_message">This demo checks its validity online. Connect to the internet and try again.</string>
+    <string name="demo_retry">Try again</string>
+    <string name="demo_ended_title">The demo period has ended</string>
+    <string name="demo_ended_message">Thanks for trying Kora Time. To continue, contact the seller.</string>
+    <string name="demo_close">Close</string>
+    <string name="demo_left">Demo: %1$s left</string>
+</resources>
