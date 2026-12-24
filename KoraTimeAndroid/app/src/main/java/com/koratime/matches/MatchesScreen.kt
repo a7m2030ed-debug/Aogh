@@ -44,6 +44,7 @@ import androidx.compose.material3.rememberDatePickerState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.produceState
@@ -334,6 +335,12 @@ private fun MyScores(model: MatchesViewModel, arabicNames: Boolean, onOpenMatch:
     LaunchedEffect(todayIndex) {
         if (!touched && todayIndex > 0) state.scrollToItem(todayIndex)
     }
+    // أعلى القائمة بعد أن سحبها المستخدم: نحمّل أياماً سابقة فتظهر فوقه
+    // (القائمة تثبت على ما يراه، فيسحب للأعلى ليصلها)، ونكرّر ما دامت فارغة
+    val atTop by remember { derivedStateOf { state.firstVisibleItemIndex == 0 } }
+    LaunchedEffect(atTop, touched, model.pastLoading, model.feedLoading, feed.size) {
+        if (atTop && touched && !model.pastLoading && !model.feedLoading) model.loadMorePast()
+    }
 
     // زرّ «البطولات المفضلة» مرة واحدة قبل أول بطاقات بطولة من اليوم فصاعداً
     val today = KTDate.startOfDay(Date())
@@ -350,6 +357,7 @@ private fun MyScores(model: MatchesViewModel, arabicNames: Boolean, onOpenMatch:
     }
     val scope = rememberCoroutineScope()
 
+    Box(Modifier.fillMaxSize()) {
     LazyColumn(
         state = state,
         contentPadding = PaddingValues(bottom = 16.dp),
@@ -380,6 +388,14 @@ private fun MyScores(model: MatchesViewModel, arabicNames: Boolean, onOpenMatch:
             leagueCards(block.sections, "d$dayKey", arabicNames, onOpenMatch)
         }
         item(key = "attribution") { Attribution(model.attribution) }
+    }
+    if (model.pastLoading) {
+        CircularProgressIndicator(
+            color = MS.accent,
+            strokeWidth = 2.dp,
+            modifier = Modifier.align(Alignment.TopCenter).padding(top = 44.dp).size(22.dp)
+        )
+    }
     }
 }
 

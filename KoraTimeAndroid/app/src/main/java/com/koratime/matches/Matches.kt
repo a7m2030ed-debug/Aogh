@@ -107,6 +107,9 @@ data class MatchSection(
  * التطبيق وإعداد التعريب — ومطابقة العربية وحدها كانت تُسقط الترتيب
  * كلّه عند التبديل إلى الإنجليزية.
  */
+/** أقصى عدد أيام سابقة تُحمَّل في «نتائجي» بالسحب للأعلى. */
+private const val MAX_PAST_DAYS = 30
+
 object CompetitionPriority {
     private val ranked = listOf(
         "دوري روشن السعودي" to "Saudi Pro League",
@@ -314,6 +317,12 @@ class MatchesViewModel(private val settings: Settings) : ViewModel() {
     var feedLoading by mutableStateOf(false)
         private set
     private var feedJob: Job? = null
+    /** كم يوماً قبل اليوم في «نتائجي»: يبدأ بأمس ويزيد كلما وصل المستخدم لأعلى القائمة. */
+    private var pastDays by mutableIntStateOf(1)
+    var pastLoading by mutableStateOf(false)
+        private set
+    val canLoadPast: Boolean get() = pastDays < MAX_PAST_DAYS
+    private var pastJob: Job? = null
 
     private val cache = HashMap<String, List<Match>>()
     private var loadJob: Job? = null
@@ -514,12 +523,47 @@ class MatchesViewModel(private val settings: Settings) : ViewModel() {
         }
     }
 
-    /** أيام «نتائجي»: من أمس إلى أسبوع قادم. */
+    /** أيام «نتائجي»: من أول يوم سابق محمَّل إلى أسبوع قادم. */
     private val feedDays: List<Date>
         get() {
             val today = KTDate.startOfDay(Date())
-            return (-1..7).map { KTDate.adding(it, today) }
+            return (-pastDays..7).map { KTDate.adding(it, today) }
         }
+
+    /**
+     * ثلاثة أيام سابقة أخرى لـ«نتائجي»، الأقرب أولاً، حين يصل المستخدم لأعلى
+     * القائمة — كما في 365. حتى شهر للخلف.
+     */
+    fun loadMorePast() {
+        if (pastLoading || !canLoadPast || feedJob?.isActive == true) return
+        val today = KTDate.startOfDay(Date())
+        val from = pastDays + 1
+        val to = minOf(pastDays + 3, MAX_PAST_DAYS)
+        pastJob?.cancel()
+        pastLoading = true
+        pastJob = viewModelScope.launch {
+            try {
+                for (offset in from..to) {
+                    val day = KTDate.adding(-offset, today)
+                    val key = KTDate.apiDay.format(day)
+                    if (!cache.containsKey(key)) {
+                        try {
+                            cache[key] = fetch(day)
+                        } catch (error: CancellationException) {
+                            throw error
+                        } catch (_: Exception) {
+                            // يوم تعذّر لا يوقف البقية
+                        }
+                    }
+                    pastDays = offset
+                    feedVersion++
+                }
+            } finally {
+                pastLoading = false
+                feedVersion++
+            }
+        }
+    }
 
     /**
      * «نتائجي» قائمة واحدة متصلة بالأيام: كل يوم فيه مباريات للمستخدم يظهر
@@ -553,9 +597,11 @@ class MatchesViewModel(private val settings: Settings) : ViewModel() {
         feedJob = viewModelScope.launch {
             feedLoading = true
             try {
+                val yesterday = KTDate.adding(-1, today)
                 for (day in order) {
                     val key = KTDate.apiDay.format(day)
-                    if (!force && cache.containsKey(key)) continue
+                    // الأيام الأقدم من أمس انتهت مبارياتها: لا تُعاد مع التحديث
+                    if (cache.containsKey(key) && (!force || day.before(yesterday))) continue
                     try {
                         cache[key] = fetch(day)
                         feedVersion++
