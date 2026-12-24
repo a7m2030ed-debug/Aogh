@@ -164,9 +164,14 @@ sleep 20; shot 1-youtube-a
 sleep 5;  shot 2-youtube-b
 adb shell input swipe 540 1600 540 600 200
 sleep 15; shot 3-youtube-next
+adb shell input swipe 540 1600 540 600 200; sleep 8; shot 3b-youtube-third
+adb shell input swipe 540 1600 540 600 200; sleep 8; shot 3c-youtube-fourth
 adb logcat -d -v time -s KTClips:D chromium:I AndroidRuntime:E > "$OUT/logcat-youtube.txt" || true
 adb logcat -d -v time -s KTPerf:I > "$OUT/perf-clips.txt" || true
-echo "::group::قياس المقاطع (KTPerf)"; sed 's/.*KTPerf[^:]*: //' "$OUT/perf-clips.txt" | grep -E "clips|clip " | head -40; echo "::endgroup::"
+echo "::group::قياس المقاطع (KTPerf)"
+sed 's/.*KTPerf[^:]*: //' "$OUT/perf-clips.txt" | grep -E "clips (saved|net|late)|clip " | head -40
+echo "خلاصات وصلت: $(grep -c 'clips feed' "$OUT/perf-clips.txt"); فارغة: $(grep -c 'clips feed 0 ' "$OUT/perf-clips.txt")"
+echo "::endgroup::"
 adb shell am force-stop "$PKG"
 
 # ٢) فيديو MP4 عادي في نفس المشغّل: هل تُرسم الصورة وتتحرّك داخل التطبيق؟

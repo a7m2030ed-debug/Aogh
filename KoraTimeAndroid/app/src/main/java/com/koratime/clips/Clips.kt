@@ -3,6 +3,7 @@ package com.koratime.clips
 import com.koratime.core.Perf
 import com.koratime.core.ktJson
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Deferred
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancel
 import kotlinx.coroutines.withTimeoutOrNull
@@ -77,16 +78,44 @@ object ClipSources {
         ClipSource("UCJUCcJUeh0Cz2xyKwkw5Q1w", "بي إن سبورت", checkEmbed = true),
         ClipSource("UCj-2hfXdYPPNcLqcBeW3y8g", "رياضة ثمانية"),
         ClipSource("UCqXAWrjSgLb0EPa_icPt-pw", "الدوري السعودي"),
-        ClipSource("UCLo2xigvxv9ksxp78AyCBTw", "الرياضية السعودية", shorts = false),
+        ClipSource("UCLo2xigvxv9ksxp78AyCBTw", "الرياضية السعودية"),
         ClipSource("UCGiyusn7vizuy25UE3kAPRQ", "صدى الملاعب"),
         ClipSource("UCdWP6ebWm71hPoCjh81wVeg", "MBC SPORTS"),
-        ClipSource("UCF8Fpc7bPHC8Jrflci-mUiQ", "أبوظبي الرياضية", shorts = false),
-        ClipSource("UC3mQCPDzpRstR58t9nfQ_Ew", "دوري المحترفين الإماراتي", shorts = false),
-        ClipSource("UCmJr9VRnC8Q1TCIrf2G8bcg", "دبي الرياضية", shorts = false),
+        ClipSource("UCF8Fpc7bPHC8Jrflci-mUiQ", "أبوظبي الرياضية"),
+        ClipSource("UC3mQCPDzpRstR58t9nfQ_Ew", "دوري المحترفين الإماراتي"),
+        ClipSource("UCmJr9VRnC8Q1TCIrf2G8bcg", "دبي الرياضية"),
         ClipSource("UChM_8YeNCava2-OSbgbpe_w", "الهلال"),
         ClipSource("UCHEQtltsiDd3p8ga-5nC-ow", "النصر"),
         ClipSource("UCivJETAP4VD7rXRgjdpVwNw", "الاتحاد"),
-        ClipSource("UCg4uM3Tqu9y-VDQKev3g-7Q", "الأهلي")
+        ClipSource("UCg4uM3Tqu9y-VDQKev3g-7Q", "الأهلي"),
+        // قنوات وصحافة رياضية رسمية
+        ClipSource("UCS_yHXNb5w5S74KQL_TK8Yw", "قنوات الكأس"),
+        ClipSource("UCo2TvjBHS1BtyIkeGGTMe6w", "أون سبورت"),
+        ClipSource("UCRN5ho3UGhUi7ZCBe2G2f2w", "الرياضية المغربية"),
+        ClipSource("UCPouLo2m3nmjg_GWLOgDTgQ", "العربية رياضة"),
+        ClipSource("UC55yDKHTJcYllsWMSlYMWrg", "دوري نجوم قطر"),
+        ClipSource("UCBaJlP0HW93vPXjC_d90EhA", "منتخب مصر"),
+        // أندية روشن
+        ClipSource("UC20Eyvj-SA7CtR4li0nxAcw", "الشباب"),
+        ClipSource("UC23pbkGY3zkouF1_sMywE2g", "الاتفاق"),
+        ClipSource("UCLdeZ4bHa8fuQz0qCN-W1kw", "القادسية"),
+        ClipSource("UCHtdbuvf7zgaJT89GQpGkYQ", "الفتح"),
+        ClipSource("UCZSnypUwEFZ6aCr2K44U1_w", "الخليج"),
+        ClipSource("UCun0mVLKedyCVN24SdTfdxA", "الوحدة"),
+        ClipSource("UCISV2XMN8GMzCoZSrfWGElw", "الرياض"),
+        ClipSource("UCGPXsf3HAz-D5Vk-JUpR6rQ", "الفيحاء"),
+        ClipSource("UCiVIPTOdvT9CIPqW6e_LMig", "الأخدود"),
+        ClipSource("UCx3V46LEB0htmQmYfyoV-JQ", "الخلود", checkEmbed = true),
+        ClipSource("UCDoqZZGa5aS7dvwFaDg_lHA", "الحزم"),
+        // أندية عربية
+        ClipSource("UCA86pBGxVPZGrTeTecOtjew", "الأهلي المصري"),
+        ClipSource("UCeFU0ebL1MK2KlBFniRs6Iw", "الزمالك"),
+        ClipSource("UCf65dQ8syRzRPpALKZQUcOQ", "الوداد"),
+        ClipSource("UCMXCjXEhmDFI5CPLeVnQ9AA", "السد"),
+        ClipSource("UCZWGUzlrUO3PqemgZdZditg", "الدحيل"),
+        ClipSource("UC-li4w8ZGokTK4i8Fg7pYCg", "العين"),
+        ClipSource("UCqxTYZEk2oa6Zgw_E8XntUw", "شباب الأهلي"),
+        ClipSource("UCyVDlFLqep8maud-QHYKW0Q", "الشارقة")
     )
 
     fun uploadsUrl(channelId: String) = "https://www.youtube.com/feeds/videos.xml?channel_id=$channelId"
@@ -124,9 +153,22 @@ object ClipSources {
     /** أطول مقطع يُعرض: ٤ دقائق. خلاصات يوتيوب لا تذكر الطول، فالمشغّل يعرفه عند البدء. */
     const val MAX_SECONDS = 240
 
-    fun isWanted(title: String): Boolean =
-        arabic.containsMatchIn(title) && !unwanted.containsMatchIn(title) &&
-            (goal.containsMatchIn(title) || talk.containsMatchIn(title))
+    /** رياضات غير كرة القدم في قنوات تبثّ أكثر من رياضة. */
+    private val otherSports = Regex(
+        "كرة السلة|الكرة الطائرة|كرة الطائرة|كرة اليد|التنس|كرة المضرب|ملاكمة|UFC|فورمولا|F1|سباقات|سباق السيارات|الهجن|" +
+            "سباق الخيل|جولف|غولف|البادل|سباحة|كاراتيه|تايكوندو|جودو|مصارعة|الرياضات الإلكترونية|eSports|بلايستيشن|البولينج|الدراجات",
+        RegexOption.IGNORE_CASE
+    )
+
+    /**
+     * المقاطع القصيرة (Shorts) تُقبل كلها ما دام عنوانها عربياً وعن الكرة وليست
+     * مما لا نريده — كانت تُشترط كلمة «هدف» أو «تصريح» فيضيع أغلبها. أما
+     * الفيديو العادي فقد يطول، فيبقى للأهداف واللقاءات فقط.
+     */
+    fun isWanted(title: String, short: Boolean = false): Boolean {
+        if (!arabic.containsMatchIn(title) || unwanted.containsMatchIn(title) || otherSports.containsMatchIn(title)) return false
+        return short || goal.containsMatchIn(title) || talk.containsMatchIn(title)
+    }
 }
 
 /**
@@ -146,7 +188,8 @@ object YouTubeFeed {
         timeZone = TimeZone.getTimeZone("UTC")
     }
 
-    fun parse(xml: String): List<Clip> {
+    /** [shorts]: الخلاصة قائمة Shorts، فكل ما فيها قصير طولي. */
+    fun parse(xml: String, shorts: Boolean = false): List<Clip> {
         val clips = mutableListOf<Clip>()
         val parser = Xml.newPullParser()
         parser.setFeature(XmlPullParser.FEATURE_PROCESS_NAMESPACES, false)
@@ -186,8 +229,9 @@ object YouTubeFeed {
                     "author" -> inAuthor = false
                     "entry" -> {
                         inEntry = false
-                        if (id.isNotEmpty() && ClipSources.isWanted(title)) {
-                            clips += Clip(id, title, channel, published, vertical = isShort)
+                        val short = isShort || shorts
+                        if (id.isNotEmpty() && ClipSources.isWanted(title, short)) {
+                            clips += Clip(id, title, channel, published, vertical = short)
                         }
                     }
                 }
@@ -262,8 +306,8 @@ class ClipsViewModel : ViewModel() {
     fun loadIfNeeded(context: Context) {
         if (savedFile == null) savedFile = File(context.cacheDir, "clips-list.json")
         if (longFile == null) longFile = File(context.cacheDir, "clips-long.txt")
-        // الخلاصات تتجدّد كل ساعة تقريباً عند يوتيوب
-        if (clips.isNotEmpty() && System.currentTimeMillis() - loadedAt < 60 * 60 * 1000L) return
+        // الجديد يظهر خلال ربع ساعة من نشره
+        if (clips.isNotEmpty() && System.currentTimeMillis() - loadedAt < 15 * 60 * 1000L) return
         reload()
     }
 
@@ -284,10 +328,14 @@ class ClipsViewModel : ViewModel() {
                     Perf.log("clips saved ${it.size} ${System.currentTimeMillis() - begin}ms")
                 }
             }
-            val fetched = withContext(Dispatchers.IO) { fetchAll() }.filterNot { it.id in longIds }
+            val round = ConcurrentHashMap<String, Deferred<List<Clip>>>()
+            val fetched = withContext(Dispatchers.IO) { fetchAll(round, FEED_WAIT) }.filterNot { it.id in longIds }
             Perf.log("clips net ${fetched.size} ${System.currentTimeMillis() - begin}ms")
             if (fetched.isNotEmpty()) {
-                if (fromSaved) {
+                if (fromSaved && page == 0) {
+                    // لم يسحب بعد: يبدأ بالأحدث لا بأول المحفوظ القديم
+                    clips = fetched
+                } else if (fromSaved) {
                     // المقطع الظاهر (وما قبله) يبقى مكانه ولا يُعاد تحميله؛ الجديد بعده
                     val kept = clips.take(page + 1)
                     val keptIds = kept.mapTo(HashSet()) { it.id }
@@ -302,6 +350,20 @@ class ClipsViewModel : ViewModel() {
                 errorMessage = AppText.get(R.string.clips_error)
             }
             isLoading = false
+
+            // الخلاصات البطيئة تكمل في الخلفية: ما وصل منها يُضاف بعد المقطع الظاهر بترتيب الأحدث
+            val late = withContext(Dispatchers.IO) { fetchAll(round, LATE_WAIT) }.filterNot { it.id in longIds }
+            val known = clips.mapTo(HashSet()) { it.id }
+            val added = late.filterNot { it.id in known }
+            if (added.isNotEmpty()) {
+                errorMessage = null
+                loadedAt = System.currentTimeMillis()
+                val head = clips.take(page + 1)
+                clips = head + (clips.drop(page + 1) + added).sortedByDescending { it.published?.time ?: 0L }
+                Perf.log("clips late +${added.size} ${System.currentTimeMillis() - begin}ms")
+                val all = clips
+                withContext(Dispatchers.IO) { save(all) }
+            }
         }
     }
 
@@ -323,7 +385,7 @@ class ClipsViewModel : ViewModel() {
 
     private fun save(list: List<Clip>) {
         runCatching {
-            val rows = JsonArray(list.take(200).map { clip ->
+            val rows = JsonArray(list.take(500).map { clip ->
                 JsonArray(listOf(clip.id, clip.title, clip.channel, clip.published?.time?.toString() ?: "",
                     if (clip.vertical) "1" else "0").map { JsonPrimitive(it) })
             })
@@ -343,18 +405,28 @@ class ClipsViewModel : ViewModel() {
         return withTimeoutOrNull(wait) { job.await() } ?: fallback
     }
 
-    private suspend fun fetchAll(): List<Clip> = coroutineScope {
+    /**
+     * [round]: طلبات هذه الجولة بعناوينها، فالانتظار الثاني الأطول ينتظر الطلب
+     * نفسه ولا يرسل غيره.
+     */
+    private suspend fun fetchAll(round: ConcurrentHashMap<String, Deferred<List<Clip>>>, wait: Long): List<Clip> = coroutineScope {
         val lists = ClipSources.channels.map { source ->
             async {
                 val feeds = buildList {
-                    add(ClipSources.uploadsUrl(source.id))
-                    if (source.shorts) add(ClipSources.shortsUrl(source.id))
+                    add(ClipSources.uploadsUrl(source.id) to false)
+                    if (source.shorts) add(ClipSources.shortsUrl(source.id) to true)
                 }
-                val found = feeds.map { url ->
+                val found = feeds.map { (url, shorts) ->
                     async {
-                        val begin = System.currentTimeMillis()
-                        limited(FEED_WAIT, emptyList()) { YouTubeFeed.parse(Http.text(url, maxAgeSeconds = 600)) }
-                            .also { Perf.log("clips feed ${it.size} ${System.currentTimeMillis() - begin}ms ${source.name}") }
+                        val job = round.getOrPut(url) {
+                            background.async {
+                                val begin = System.currentTimeMillis()
+                                runCatching { YouTubeFeed.parse(Http.text(url, maxAgeSeconds = 600), shorts) }
+                                    .getOrDefault(emptyList())
+                                    .also { Perf.log("clips feed ${it.size} ${System.currentTimeMillis() - begin}ms ${source.name}") }
+                            }
+                        }
+                        withTimeoutOrNull(wait) { job.await() } ?: emptyList()
                     }
                 }.awaitAll().flatten().distinctBy { it.id }.map { it.copy(channel = source.name) }
 
@@ -390,6 +462,7 @@ class ClipsViewModel : ViewModel() {
 
     private companion object {
         const val FEED_WAIT = 5_000L
+        const val LATE_WAIT = 25_000L
         const val EMBED_WAIT = 3_000L
     }
 }
