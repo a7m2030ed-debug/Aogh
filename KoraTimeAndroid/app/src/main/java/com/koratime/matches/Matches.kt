@@ -123,13 +123,17 @@ object CompetitionPriority {
         "الدوري الفرنسي" to "French Ligue 1",
         "الدوري الأوروبي" to "UEFA Europa League",
         "الدوري المصري الممتاز" to "Egyptian Premier League",
+        "الدوري المغربي" to "Moroccan Botola Pro",
         "دوري نجوم قطر" to "Qatar Stars League",
         "دوري أدنوك للمحترفين" to "UAE Pro League",
+        "الدوري التونسي" to "Tunisian Ligue Professionnelle 1",
         "دوري أبطال أفريقيا" to "CAF Champions League",
         "كأس العالم" to "World Cup",
         "كأس آسيا" to "AFC Asian Cup",
         "كأس أمم أفريقيا" to "Africa Cup of Nations"
     )
+
+    val size: Int get() = ranked.size
 
     fun rank(title: String): Int {
         val needle = title.lowercase(Locale.US)
@@ -140,6 +144,56 @@ object CompetitionPriority {
             if (title.contains(ar) || needle.contains(en.lowercase(Locale.US))) return position
         }
         return ranked.size + 10
+    }
+}
+
+/**
+ * وزن المباراة لاختيار «أبرز المباريات»: أهمية البطولة + وزن الفريقين +
+ * الديربي. كان الاختيار بالبطولة وحدها، فتتقدّم مباراة عادية في الدوري
+ * المصري على ديربي الرجاء والوداد. الأسماء تُقارن بعد تعريبها، فتلتقط
+ * تهجئات المصادر المختلفة.
+ */
+object MatchImportance {
+    /** أسماء تتكرر خارج السعودية (الهلال السوداني…): تُحسب في البطولات السعودية والآسيوية فقط. */
+    private val saudi = mapOf(
+        "الهلال" to 35, "النصر" to 35, "الاتحاد" to 35, "الأهلي" to 35,
+        "الشباب" to 15, "الاتفاق" to 15, "القادسية" to 15
+    )
+    private val saudiContext = listOf("السعودي", "روشن", "خادم الحرمين", "آسيا", "Saudi", "AFC", "King Cup")
+
+    private val clubs = mapOf(
+        "ريال مدريد" to 30, "برشلونة" to 30, "مانشستر سيتي" to 30, "ليفربول" to 30, "آرسنال" to 30,
+        "مانشستر يونايتد" to 30, "بايرن ميونخ" to 30, "باريس سان جيرمان" to 30, "إنتر ميلان" to 30,
+        "يوفنتوس" to 25, "ميلان" to 25, "تشيلسي" to 25,
+        "الأهلي المصري" to 25, "الزمالك" to 25, "الرجاء" to 25, "الوداد" to 25, "الترجي" to 25,
+        "السد" to 20, "العين" to 20,
+        "أتلتيكو مدريد" to 15, "توتنهام" to 15, "بوروسيا دورتموند" to 15, "نابولي" to 15,
+        "روما" to 15, "لاتسيو" to 10, "مارسيليا" to 15, "بيراميدز" to 15, "الدحيل" to 15, "شباب الأهلي" to 15
+    )
+
+    private val derbies = listOf(
+        "الهلال" to "النصر", "الاتحاد" to "الأهلي", "الهلال" to "الاتحاد",
+        "الأهلي المصري" to "الزمالك", "الرجاء" to "الوداد", "السد" to "الدحيل",
+        "ريال مدريد" to "برشلونة", "ريال مدريد" to "أتلتيكو مدريد",
+        "مانشستر يونايتد" to "مانشستر سيتي", "ليفربول" to "مانشستر يونايتد", "آرسنال" to "توتنهام",
+        "إنتر ميلان" to "ميلان", "يوفنتوس" to "إنتر ميلان", "روما" to "لاتسيو",
+        "بايرن ميونخ" to "بوروسيا دورتموند", "باريس سان جيرمان" to "مارسيليا"
+    ).map { setOf(it.first, it.second) }
+
+    fun score(match: Match): Int {
+        val title = match.competitionTitle(true)
+        val rank = CompetitionPriority.rank(title)
+        var score = (CompetitionPriority.size - rank).coerceAtLeast(0) * 2
+        val inSaudi = saudiContext.any { title.contains(it, ignoreCase = true) || match.competition.contains(it, ignoreCase = true) }
+        val home = ArabicNames.team(match.homeName, enabled = true)
+        val away = ArabicNames.team(match.awayName, enabled = true)
+        fun weight(name: String) = clubs[name] ?: (if (inSaudi) saudi[name] else null) ?: 0
+        score += weight(home) + weight(away)
+        val pair = setOf(home, away)
+        if (pair in derbies && (inSaudi || pair.none { it in saudi })) score += 60
+        // المنتهية والمؤجلة تتأخر، لكن ديربي انتهى يبقى أبرز من مباراة عادية قادمة
+        if (match.status != MatchStatus.LIVE && match.status != MatchStatus.SCHEDULED) score -= 40
+        return score
     }
 }
 
@@ -441,15 +495,12 @@ class MatchesViewModel(private val settings: Settings) : ViewModel() {
         mine.firstOrNull { it.isLive }?.let { return it }
         soonest(mine)?.let { return it }
         mine.firstOrNull()?.let { return it }
-        // الأقسام مرتّبة بالأهمية: الجارية في أهمها، ثم أقرب مباراة فيه،
-        // ثم جارية في غيره، ثم أقرب مباراة في أول قسم فيه مباريات قادمة
-        val ranked = sectionsOf(all)
-        val top = ranked.firstOrNull() ?: return null
-        top.matches.firstOrNull { it.isLive }?.let { return it }
-        soonest(top.matches)?.let { return it }
-        ranked.firstNotNullOfOrNull { section -> section.matches.firstOrNull { it.isLive } }?.let { return it }
-        ranked.firstNotNullOfOrNull { section -> soonest(section.matches) }?.let { return it }
-        return top.matches.firstOrNull()
+        // الأعلى وزناً (البطولة والفريقان والديربي)، وعند التساوي الجارية ثم الأقرب موعداً
+        return all.maxWithOrNull(
+            compareBy<Match> { MatchImportance.score(it) }
+                .thenBy { it.isLive }
+                .thenBy { -(it.kickoff?.time ?: Long.MAX_VALUE / 2) }
+        )
     }
 
     /** مباريات المستخدم من قائمة يوم: بطولاته المختارة وفرقه المفضّلة. */
