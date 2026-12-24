@@ -149,13 +149,26 @@ adb shell am start -W -n "$ACT" --es KTStartTab MATCHES --ez KTSkipIntro true \
 sleep 18; shot 0-matches-mine
 adb shell input swipe 540 1900 540 900 300; sleep 2; shot 0-matches-mine-scrolled
 adb shell input swipe 900 1300 150 1300 250; sleep 3; shot 0-matches-mine-swipe-yesterday
-# السحب للأعلى في «نتائجي» يحمّل أياماً سابقة فوق أمس
-for n in 1 2 3; do adb shell input swipe 540 700 540 1900 300; sleep 6; done
+# السحب للأعلى في «نتائجي» يحمّل أياماً سابقة فوق أمس — بسرعة، ثانية بين كل سحبة
+for n in 1 2 3 4 5; do adb shell input swipe 540 700 540 1900 200; sleep 1; done
 shot 0-matches-mine-past
-adb shell input swipe 540 700 540 1900 300; sleep 2; shot 0-matches-mine-past-more
+adb shell input swipe 540 700 540 1900 200; sleep 1; shot 0-matches-mine-past-more
 tap_text "اختر تاريخاً|Pick a date" "860 140"; sleep 2; shot 0-matches-calendar
 adb shell input keyevent KEYCODE_BACK; sleep 1
+sleep 3
+adb logcat -d -v time -s KTPerf:I | sed 's/.*KTPerf[^:]*: //' | grep -E "^matches" | tee "$OUT/perf-matches.txt" || true
+adb shell run-as "$PKG" ls files/matches-past | tee "$OUT/past-files.txt" || true
 adb shell am force-stop "$PKG"
+# بلا إنترنت: «نتائجي» من المحفوظ، والأيام السابقة من ملفاتها على الجهاز
+adb shell cmd connectivity airplane-mode enable || true
+sleep 3
+adb shell am start -W -n "$ACT" --es KTStartTab MATCHES --ez KTSkipIntro true
+sleep 3; shot 0-matches-offline
+for n in 1 2 3 4; do adb shell input swipe 540 700 540 1900 200; sleep 1; done
+shot 0-matches-offline-past
+adb shell am force-stop "$PKG"
+adb shell cmd connectivity airplane-mode disable || true
+sleep 8
 
 # ١) يوتيوب كما هو، بلا مصغّرة تغطّي المشغّل: يُظهر ما يعرضه يوتيوب فعلاً
 adb logcat -c

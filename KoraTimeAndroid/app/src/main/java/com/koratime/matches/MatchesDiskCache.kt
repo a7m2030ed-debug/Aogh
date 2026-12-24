@@ -21,10 +21,51 @@ import java.util.Date
 object MatchesDiskCache {
     private const val VERSION = 1
     private var file: File? = null
+    /** الأيام السابقة: ملف لكل يوم، يُقرأ حين يحتاجه المستخدم فقط. نتائجها نهائية. */
+    private var pastDir: File? = null
+    /** أقدم يوم سابق يبقى على الجهاز. */
+    private const val PAST_KEEP_DAYS = 120
 
     fun init(context: Context) {
         if (file == null) file = File(context.applicationContext.filesDir, "matches-days.json")
+        if (pastDir == null) pastDir = File(context.applicationContext.filesDir, "matches-past")
     }
+
+    /** يوم سابق محفوظ، أو null إن لم يُحفظ. خارج الخيط الرئيسي. */
+    fun readDay(key: String): List<Match>? = try {
+        val text = pastDir?.let { File(it, "$key.json") }?.takeIf { it.exists() }?.readText()
+        if (text.isNullOrBlank()) null
+        else {
+            val root = ktJson.parseToJsonElement(text).jsonObject
+            if (root["v"]?.jsonPrimitive?.intOrNull != VERSION) null
+            else root["m"]?.jsonArray?.mapNotNull { runCatching { decode(it.jsonObject) }.getOrNull() }
+        }
+    } catch (error: Exception) {
+        null
+    }
+
+    /** يحفظ يوماً سابقاً انتهت مبارياته، ويحذف ما تجاوز [PAST_KEEP_DAYS]. خارج الخيط الرئيسي. */
+    fun writeDay(key: String, list: List<Match>, oldestKey: String) {
+        val dir = pastDir ?: return
+        try {
+            if (!dir.exists()) dir.mkdirs()
+            val root = buildJsonObject {
+                put("v", VERSION)
+                put("m", buildJsonArray { list.forEach { add(encode(it)) } })
+            }
+            val target = File(dir, "$key.json")
+            val temp = File(dir, "$key.json.tmp")
+            temp.writeText(root.toString())
+            if (!temp.renameTo(target)) {
+                target.writeText(root.toString())
+                temp.delete()
+            }
+            dir.listFiles()?.forEach { if (it.name.take(10) < oldestKey) it.delete() }
+        } catch (_: Exception) {
+        }
+    }
+
+    val pastKeepDays: Int get() = PAST_KEEP_DAYS
 
     /** الأيام المحفوظة بمفاتيحها (yyyy-MM-dd). يُنادى خارج الخيط الرئيسي. */
     fun read(): Map<String, List<Match>> = try {

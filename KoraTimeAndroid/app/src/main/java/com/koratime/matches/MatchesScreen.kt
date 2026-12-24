@@ -337,9 +337,10 @@ private fun MyScores(model: MatchesViewModel, arabicNames: Boolean, onOpenMatch:
     }
     // أعلى القائمة بعد أن سحبها المستخدم: نحمّل أياماً سابقة فتظهر فوقه
     // (القائمة تثبت على ما يراه، فيسحب للأعلى ليصلها)، ونكرّر ما دامت فارغة
-    val atTop by remember { derivedStateOf { state.firstVisibleItemIndex == 0 } }
-    LaunchedEffect(atTop, touched, model.pastLoading, model.feedLoading, feed.size) {
-        if (atTop && touched && !model.pastLoading && !model.feedLoading) model.loadMorePast()
+    // قرب الأعلى لا عنده: الأيام تُضاف قبل أن يصل المستخدم فلا ينتظر
+    val atTop by remember { derivedStateOf { state.firstVisibleItemIndex <= 3 } }
+    LaunchedEffect(atTop, touched, model.pastLoading, feed.size) {
+        if (atTop && touched && !model.pastLoading) model.loadMorePast()
     }
 
     // زرّ «البطولات المفضلة» مرة واحدة قبل أول بطاقات بطولة من اليوم فصاعداً
