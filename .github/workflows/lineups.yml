@@ -1,0 +1,43 @@
+name: التشكيلات الرسمية قبل المباريات
+
+# مباريات لا يحملها ESPN (السوبر، يلو، مصر، الإمارات، قطر): تشكيلتها الرسمية من
+# API-Football بمفتاح المستودع (سرّ APIFOOTBALL_KEY)، تُنشر في lineups.json على
+# وسم data ويقرؤها التطبيق. كل تشغيل يعمل قرابة ساعة ويسأل كل خمس دقائق قبل
+# المباريات القريبة فقط. الجدولة لا تعمل إلا من الفرع الافتراضي للمستودع، فنسخة
+# هذا الملف هناك هي التي تعمل كل ساعة، وتأخذ السكربت من فرع التطبيق.
+on:
+  schedule:
+    - cron: "4 * * * *"
+  workflow_dispatch:
+  push:
+    branches: [claude/kora-time-ios-app-q9dalt]
+    paths:
+      - .github/scripts/lineups.py
+      - .github/workflows/lineups.yml
+
+concurrency:
+  group: lineups
+  cancel-in-progress: false
+
+jobs:
+  lineups:
+    name: تشكيلات المباريات القريبة
+    runs-on: ubuntu-latest
+    timeout-minutes: 62
+    permissions:
+      contents: write
+    env:
+      APIFOOTBALL_KEY: ${{ secrets.APIFOOTBALL_KEY }}
+      GH_TOKEN: ${{ github.token }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: claude/kora-time-ios-app-q9dalt
+          sparse-checkout: .github/scripts
+      - name: الحالة السابقة
+        run: |
+          gh release download data -p lineups.json -O lineups.json -R "$GITHUB_REPOSITORY" 2>/dev/null || echo '{}' > lineups.json
+          python3 -c "import json; json.load(open('lineups.json'))" || echo '{}' > lineups.json
+      - name: متابعة التشكيلات
+        # عند الدفع: جولة قصيرة للتجربة؛ المجدول يعمل قرابة ساعة
+        run: python3 .github/scripts/lineups.py lineups.json ${{ github.event_name == 'push' && '6' || '55' }}
