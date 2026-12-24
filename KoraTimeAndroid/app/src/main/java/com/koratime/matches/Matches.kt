@@ -20,9 +20,11 @@ import com.koratime.core.ktJson
 import java.util.Date
 import java.util.Locale
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.jsonArray
@@ -331,6 +333,46 @@ class MatchesViewModel(private val settings: Settings) : ViewModel() {
     private var pastJob: Job? = null
 
     private val cache = HashMap<String, List<Match>>()
+    /** أيام جاءت من الحفظ على الجهاز: تُعرض فوراً لكنها تُجلب من جديد. */
+    private val stale = HashSet<String>()
+    private var saveJob: Job? = null
+
+    init {
+        // آخر ما حُفظ يظهر فور فتح التطبيق، ثم يُستبدل بالجديد من الشبكة
+        viewModelScope.launch {
+            val saved = withContext(Dispatchers.IO) { MatchesDiskCache.read() }
+            var added = false
+            for ((key, list) in saved) {
+                if (!cache.containsKey(key)) {
+                    cache[key] = list
+                    stale += key
+                    added = true
+                }
+            }
+            if (added) feedVersion++
+        }
+    }
+
+    /** اليوم محمَّل من الشبكة (لا من الحفظ القديم). */
+    private fun fresh(key: String): Boolean = cache.containsKey(key) && key !in stale
+
+    private fun put(key: String, list: List<Match>) {
+        cache[key] = list
+        stale -= key
+        scheduleSave()
+    }
+
+    /** يحفظ أمس إلى أسبوع قادم بعد ثانيتين من آخر تحديث (لا مع كل طلب). */
+    private fun scheduleSave() {
+        saveJob?.cancel()
+        saveJob = viewModelScope.launch {
+            delay(2_000)
+            val today = KTDate.startOfDay(Date())
+            val keep = (-1..7).map { KTDate.apiDay.format(KTDate.adding(it, today)) }.toSet()
+            val snapshot = cache.filterKeys { it in keep && it !in stale }
+            if (snapshot.isNotEmpty()) withContext(Dispatchers.IO) { MatchesDiskCache.write(snapshot) }
+        }
+    }
     private var loadJob: Job? = null
     private var loadToken = 0
     private var refreshJob: Job? = null
@@ -352,7 +394,10 @@ class MatchesViewModel(private val settings: Settings) : ViewModel() {
         }
 
     private val dayMatches: List<Match>
-        get() = withExtras(selectedDay, cache[KTDate.apiDay.format(selectedDay)].orEmpty())
+        get() {
+            @Suppress("UNUSED_VARIABLE") val version = feedVersion // يعيد القراءة حين يصل يوم أو يُستعاد المحفوظ
+            return withExtras(selectedDay, cache[KTDate.apiDay.format(selectedDay)].orEmpty())
+        }
 
     /**
      * مباريات يوم من المصدر الأساسي، ومعها ما وصل من البطولات التي لا يغطيها
@@ -552,9 +597,9 @@ class MatchesViewModel(private val settings: Settings) : ViewModel() {
                 for (offset in from..to) {
                     val day = KTDate.adding(-offset, today)
                     val key = KTDate.apiDay.format(day)
-                    if (!cache.containsKey(key)) {
+                    if (!fresh(key)) {
                         try {
-                            cache[key] = fetch(day)
+                            put(key, fetch(day))
                         } catch (error: CancellationException) {
                             throw error
                         } catch (_: Exception) {
@@ -611,9 +656,9 @@ class MatchesViewModel(private val settings: Settings) : ViewModel() {
                 for (day in order) {
                     val key = KTDate.apiDay.format(day)
                     // الأيام الأقدم من أمس انتهت مبارياتها: لا تُعاد مع التحديث
-                    if (cache.containsKey(key) && (!force || day.before(yesterday))) continue
+                    if (fresh(key) && (!force || day.before(yesterday))) continue
                     try {
-                        cache[key] = fetch(day)
+                        put(key, fetch(day))
                         feedVersion++
                     } catch (error: CancellationException) {
                         throw error
@@ -636,13 +681,13 @@ class MatchesViewModel(private val settings: Settings) : ViewModel() {
     }
 
     fun loadIfNeeded() {
-        if (!cache.containsKey(KTDate.apiDay.format(selectedDay))) load()
+        if (!fresh(KTDate.apiDay.format(selectedDay))) load()
     }
 
     fun load(force: Boolean = false) {
         val day = selectedDay
         val key = KTDate.apiDay.format(day)
-        if (!force && cache.containsKey(key)) return
+        if (!force && fresh(key)) return
 
         loadJob?.cancel()
         ExtraMatches.refresh(viewModelScope)
@@ -655,7 +700,7 @@ class MatchesViewModel(private val settings: Settings) : ViewModel() {
         loadJob = viewModelScope.launch {
             try {
                 val result = fetch(day)
-                cache[key] = result
+                put(key, result)
                 lastUpdated = Date()
                 errorMessage = null
                 feedVersion++
@@ -750,7 +795,7 @@ class MatchesViewModel(private val settings: Settings) : ViewModel() {
         val today = KTDate.startOfDay(Date())
         viewModelScope.launch {
             try {
-                cache[KTDate.apiDay.format(today)] = fetch(today)
+                put(KTDate.apiDay.format(today), fetch(today))
                 feedVersion++
             } catch (error: CancellationException) {
                 throw error
@@ -766,6 +811,7 @@ class MatchesViewModel(private val settings: Settings) : ViewModel() {
 
     fun invalidate() {
         cache.clear()
+        stale.clear()
         showAllLeagues = settings.matchLeagues.isEmpty() && settings.favoriteTeams.isEmpty()
         load(force = true)
         loadFeed(force = true)

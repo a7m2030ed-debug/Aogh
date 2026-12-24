@@ -134,6 +134,11 @@ adb shell dumpsys gfxinfo "$PKG" reset >/dev/null 2>&1 || true
 adb shell input swipe 540 1900 540 900 300; sleep 2; shot 0-matches-scrolled
 adb shell input swipe 540 900 540 1900 300; sleep 2
 adb shell dumpsys gfxinfo "$PKG" | grep -E "Total frames|Janky frames|50th|90th|95th|99th" | tee "$OUT/frames-baseline-list.txt" || true
+# فتح من جديد: المباريات المحفوظة على الجهاز تظهر فوراً قبل أن يردّ النت
+adb shell am force-stop "$PKG"
+adb shell am start -n "$ACT" --es KTStartTab MATCHES --ez KTSkipIntro true
+sleep 2; shot 0-matches-instant
+sleep 6
 # السحب الأفقي بين الأيام: في العربية سحب الإصبع لليسار = أمس، ولليمين = الغد
 adb shell input swipe 900 1300 150 1300 250; sleep 4; shot 0-matches-swipe-yesterday
 adb shell input swipe 150 1300 900 1300 250; sleep 2
