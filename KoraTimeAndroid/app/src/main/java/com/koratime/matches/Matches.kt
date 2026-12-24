@@ -107,8 +107,12 @@ data class MatchSection(
  * التطبيق وإعداد التعريب — ومطابقة العربية وحدها كانت تُسقط الترتيب
  * كلّه عند التبديل إلى الإنجليزية.
  */
-/** أقصى عدد أيام سابقة تُحمَّل في «نتائجي» بالسحب للأعلى. */
-private const val MAX_PAST_DAYS = 30
+/**
+ * «نتائجي» ترجع للخلف بلا حدّ ما دام المستخدم يسحب للأعلى، وتقف عند بداية
+ * الموسم: ٤٥ يوماً متتالية بلا مباريات له. والسقف سنة احتياطاً.
+ */
+private const val MAX_PAST_DAYS = 365
+private const val SEASON_GAP_DAYS = 45
 
 object CompetitionPriority {
     private val ranked = listOf(
@@ -321,7 +325,9 @@ class MatchesViewModel(private val settings: Settings) : ViewModel() {
     private var pastDays by mutableIntStateOf(1)
     var pastLoading by mutableStateOf(false)
         private set
-    val canLoadPast: Boolean get() = pastDays < MAX_PAST_DAYS
+    /** أيام متتالية بلا مباريات للمستخدم في أقدم ما حُمِّل. */
+    private var emptyPastStreak = 0
+    val canLoadPast: Boolean get() = pastDays < MAX_PAST_DAYS && emptyPastStreak < SEASON_GAP_DAYS
     private var pastJob: Job? = null
 
     private val cache = HashMap<String, List<Match>>()
@@ -532,7 +538,7 @@ class MatchesViewModel(private val settings: Settings) : ViewModel() {
 
     /**
      * ثلاثة أيام سابقة أخرى لـ«نتائجي»، الأقرب أولاً، حين يصل المستخدم لأعلى
-     * القائمة — كما في 365. حتى شهر للخلف.
+     * القائمة — كما في 365.
      */
     fun loadMorePast() {
         if (pastLoading || !canLoadPast || feedJob?.isActive == true) return
@@ -556,7 +562,11 @@ class MatchesViewModel(private val settings: Settings) : ViewModel() {
                         }
                     }
                     pastDays = offset
+                    val dayMatches = cache[key]?.let { withExtras(day, it) }.orEmpty()
+                    // «المباشرة» تُخفي المنتهية، فلا تُحسب أيامها فارغة
+                    if (!liveOnly) emptyPastStreak = if (mineOf(dayMatches).isEmpty()) emptyPastStreak + 1 else 0
                     feedVersion++
+                    if (!canLoadPast) break
                 }
             } finally {
                 pastLoading = false
