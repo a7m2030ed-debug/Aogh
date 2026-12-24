@@ -590,9 +590,10 @@ class MatchesViewModel(private val settings: Settings) : ViewModel() {
         }
         // يوم فارغ قد يكون حدّ الخطة أو عطباً في الوسيط، لا يوماً بلا
         // مباريات — فنسأل ESPN ثم المصدر القديم قبل إظهار شاشة خالية.
+        var espnAnswered = false
         val espn = if (primary.isEmpty()) {
             try {
-                EspnProvider().matches(day)
+                EspnProvider().matches(day).also { espnAnswered = true }
             } catch (error: CancellationException) {
                 throw error
             } catch (error: Exception) {
@@ -601,8 +602,17 @@ class MatchesViewModel(private val settings: Settings) : ViewModel() {
         } else {
             emptyList()
         }
-        return primary.ifEmpty { espn }
-            .ifEmpty { SportsDbProvider(settings.sportsDbKey).matches(day) }
+        if (primary.isNotEmpty()) return primary
+        if (espn.isNotEmpty()) return espn
+        // ESPN ردّ بيوم بلا مباريات (يوم عيد الميلاد مثلاً): المصدر القديم محاولة
+        // إضافية فقط، وحدّ طلباته لا يصير «تعذّر جلب المباريات» بدل «لا مباريات»
+        return try {
+            SportsDbProvider(settings.sportsDbKey).matches(day)
+        } catch (error: CancellationException) {
+            throw error
+        } catch (error: Exception) {
+            if (espnAnswered) emptyList() else throw error
+        }
     }
 
 
