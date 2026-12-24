@@ -35,6 +35,9 @@ class EspnProvider {
     val attribution: String get() = AppText.get(R.string.attribution_espn)
 
     private companion object {
+        /** آخر ما حُلِّل: النص نفسه (بالهوية لا بالمقارنة) ونتيجته. */
+        val parsedBodies = java.util.concurrent.ConcurrentLinkedDeque<Pair<String, List<Match>>>()
+
         const val BASE = "https://site.api.espn.com/apis/site/v2/sports/soccer/scorepanel?dates="
 
         val EASTERN: TimeZone = TimeZone.getTimeZone("America/New_York")
@@ -67,12 +70,26 @@ class EspnProvider {
         val seen = HashSet<String>()
         // جدول يوم مزدحم مئات الكيلوبايتات: يُحلَّل بعيداً عن الخيط الرئيسي
         return withContext(Dispatchers.Default) {
-            bodies.flatMap { parse(it) }
+            bodies.flatMap { parsedOnce(it) }
                 .filter { match ->
                     val kickoff = match.kickoff ?: return@filter false
                     !kickoff.before(start) && kickoff.before(end) && seen.add(match.id)
                 }
         }
+    }
+
+    /**
+     * يومنا المحلّي يقع على يومين من أيام ESPN، فكل ملف يحتاجه يومان متجاوران:
+     * كان يُحلَّل مرتين. الملف نفسه (من ذاكرة Http) يُحلَّل مرة واحدة.
+     */
+    private fun parsedOnce(body: String): List<Match> {
+        parsedBodies.firstOrNull { it.first === body }?.let { return it.second }
+        val result = parse(body)
+        synchronized(parsedBodies) {
+            parsedBodies.addFirst(body to result)
+            while (parsedBodies.size > 24) parsedBodies.removeLast()
+        }
+        return result
     }
 
     /** أيام ESPN (بتوقيت نيويورك) التي يقع عليها يومنا المحلّي. */
