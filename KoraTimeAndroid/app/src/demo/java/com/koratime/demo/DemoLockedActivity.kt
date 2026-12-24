@@ -1,10 +1,12 @@
 package com.koratime.demo
 
+import android.content.Context
 import android.content.Intent
+import android.content.res.Configuration
 import android.os.Bundle
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.setContent
-import androidx.appcompat.app.AppCompatActivity
+import androidx.activity.ComponentActivity
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -32,13 +34,14 @@ import com.koratime.MainActivity
 import com.koratime.R
 import com.koratime.core.LangManager
 import com.koratime.core.Settings
+import java.util.Locale
 import kotlin.concurrent.thread
 
 /**
  * شاشة نسخة العرض حين لا يُسمح بالدخول: تحقق أول مرة، أو لا إنترنت، أو انتهت
  * المدة. لا زرّ يتجاوزها؛ إن مدّد البائع العرض من ملف التحكم تفتح التطبيق.
  */
-class DemoLockedActivity : AppCompatActivity() {
+class DemoLockedActivity : ComponentActivity() {
     companion object {
         /** طلب الفتح الأصلي (التبويب وغيره) يُمرَّر للتطبيق حين يُسمح بالدخول. */
         const val NEXT_EXTRAS = "kt_demo_next"
@@ -47,9 +50,15 @@ class DemoLockedActivity : AppCompatActivity() {
     private var status by mutableStateOf(DemoState.status())
     private var checking by mutableStateOf(false)
 
+    // لغة التطبيق (العربية افتراضياً) تُفرض على هذه الشاشة مباشرة: قد تفتح قبل
+    // الشاشة الرئيسية التي تضبط لغة التطبيق، فتظهر بلغة الجهاز
+    override fun attachBaseContext(newBase: Context) {
+        val code = LangManager.current(Settings(newBase)).code
+        val config = Configuration(newBase.resources.configuration).apply { setLocale(Locale(code)) }
+        super.attachBaseContext(newBase.createConfigurationContext(config))
+    }
+
     override fun onCreate(savedInstanceState: Bundle?) {
-        // لغة التطبيق (العربية افتراضياً) قبل بناء الشاشة، كما في الشاشة الرئيسية
-        LangManager.apply(Settings(applicationContext))
         super.onCreate(savedInstanceState)
         setContent {
             BackHandler { finishAffinity() }
