@@ -76,6 +76,20 @@ import java.util.Date
 import java.util.Locale
 import java.util.TimeZone
 import kotlinx.coroutines.delay
+import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.slideInHorizontally
+import androidx.compose.animation.togetherWith
+import androidx.compose.foundation.gestures.detectHorizontalDragGestures
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalLayoutDirection
+import androidx.compose.ui.unit.LayoutDirection
+import kotlinx.coroutines.launch
 
 /**
  * جدول المباريات: «نتائجي» قائمة متصلة بالأيام فيها مباريات فرق المستخدم
@@ -325,7 +339,27 @@ private fun MyScores(model: MatchesViewModel, arabicNames: Boolean, onOpenMatch:
     val today = KTDate.startOfDay(Date())
     val pillDay = feed.firstOrNull { it.sections.isNotEmpty() && !it.day.before(today) }?.day
 
-    LazyColumn(state = state, contentPadding = PaddingValues(bottom = 16.dp)) {
+    // السحب أفقياً يقفز لبداية اليوم السابق أو التالي في القائمة
+    val starts = remember(feed, pillDay) {
+        var index = 0
+        feed.map { block ->
+            index.also {
+                index += 2 + (if (block.featured != null) 1 else 0) + (if (block.day == pillDay) 1 else 0) + block.sections.size * 2
+            }
+        }
+    }
+    val scope = rememberCoroutineScope()
+
+    LazyColumn(
+        state = state,
+        contentPadding = PaddingValues(bottom = 16.dp),
+        modifier = Modifier.daySwipe { step ->
+            touched = true
+            val current = starts.indexOfLast { it <= state.firstVisibleItemIndex }.coerceAtLeast(0)
+            val target = (current + step).coerceIn(0, starts.lastIndex)
+            if (target != current) scope.launch { state.animateScrollToItem(starts[target]) }
+        }
+    ) {
         feed.forEach { block ->
             val dayKey = block.day.time
             stickyHeader(key = "bar-$dayKey") {
@@ -424,6 +458,22 @@ private fun AllScores(model: MatchesViewModel, arabicNames: Boolean, onOpenMatch
     DateStrip(days = model.days, selected = model.selectedDay, onSelect = { model.select(it) })
     Box(Modifier.fillMaxWidth().height(1.dp).background(MS.hairline))
 
+    // السحب أفقياً ينقل لليوم السابق أو التالي كما في 365، واليوم الجديد ينزلق من جهته
+    val rtl = LocalLayoutDirection.current == LayoutDirection.Rtl
+    AnimatedContent(
+        targetState = model.selectedDay,
+        transitionSpec = {
+            val forward = targetState.after(initialState)
+            (slideInHorizontally(tween(220)) { width -> (if (forward != rtl) width else -width) / 3 } + fadeIn(tween(220))) togetherWith
+                fadeOut(tween(90))
+        },
+        modifier = Modifier.fillMaxSize().daySwipe { step -> model.select(KTDate.adding(step, model.selectedDay)) },
+        label = "day"
+    ) { _ -> AllScoresDay(model, arabicNames, onOpenMatch) }
+}
+
+@Composable
+private fun AllScoresDay(model: MatchesViewModel, arabicNames: Boolean, onOpenMatch: (Match) -> Unit) {
     val sections = model.sections
     val hidden = model.hiddenCount
     when {
@@ -677,6 +727,15 @@ private fun DateStrip(days: List<Date>, selected: Date, onSelect: (Date) -> Unit
         if (index > 2) state.scrollToItem(index - 2)
     }
 
+    // اليوم المختار بالسحب يبقى ظاهراً في الشريط
+    LaunchedEffect(selected.time) {
+        val index = days.indexOfFirst { KTDate.isSameDay(it, selected) }
+        val visible = state.layoutInfo.visibleItemsInfo.map { it.index }
+        if (index >= 0 && visible.isNotEmpty() && (index <= visible.first() || index >= visible.last())) {
+            state.animateScrollToItem((index - 2).coerceAtLeast(0))
+        }
+    }
+
     LazyRow(
         state = state,
         contentPadding = PaddingValues(horizontal = 8.dp),
@@ -859,5 +918,28 @@ fun TeamBadge(name: String, url: String?, size: Int = 34) {
             color = MS.textSecondary,
             maxLines = 1
         )
+    }
+}
+
+/**
+ * سحب أفقي يتجاوز ٧٢dp: [onDay] بـ +1 لليوم التالي و-1 للسابق. في العربية
+ * الأمس يمين الشريط، فسحب الإصبع لليسار يُظهره؛ وفي الإنجليزية العكس.
+ * السحب العمودي يبقى للقائمة، والأفقي داخل شريط مُمرَّر يبقى له.
+ */
+@Composable
+private fun Modifier.daySwipe(onDay: (Int) -> Unit): Modifier {
+    val rtl = LocalLayoutDirection.current == LayoutDirection.Rtl
+    val threshold = with(LocalDensity.current) { 72.dp.toPx() }
+    val latest by rememberUpdatedState(onDay)
+    return pointerInput(rtl, threshold) {
+        var drag = 0f
+        detectHorizontalDragGestures(
+            onDragStart = { drag = 0f },
+            onDragEnd = { if (kotlin.math.abs(drag) > threshold) latest(if ((drag < 0) != rtl) 1 else -1) },
+            onDragCancel = { drag = 0f }
+        ) { change, amount ->
+            drag += amount
+            change.consume()
+        }
     }
 }
