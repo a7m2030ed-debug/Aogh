@@ -30,6 +30,8 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.koratime.MainActivity
 import com.koratime.R
+import com.koratime.core.LangManager
+import com.koratime.core.Settings
 import kotlin.concurrent.thread
 
 /**
@@ -46,6 +48,8 @@ class DemoLockedActivity : AppCompatActivity() {
     private var checking by mutableStateOf(false)
 
     override fun onCreate(savedInstanceState: Bundle?) {
+        // لغة التطبيق (العربية افتراضياً) قبل بناء الشاشة، كما في الشاشة الرئيسية
+        LangManager.apply(Settings(applicationContext))
         super.onCreate(savedInstanceState)
         setContent {
             BackHandler { finishAffinity() }

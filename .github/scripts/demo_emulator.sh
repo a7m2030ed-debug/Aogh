@@ -11,7 +11,7 @@ shot() { adb exec-out screencap -p > "$OUT/$1.png"; echo "لقطة $1"; }
 resumed() { adb shell dumpsys activity activities | grep -m1 -E "mResumedActivity|topResumedActivity" | tee -a "$OUT/activities.txt"; }
 
 adb install -r KoraTime-Demo.apk
-curl -s -D - -o /dev/null "https://raw.githubusercontent.com/a7m2030ed-debug/Aogh/refs/heads/claude/kora-time-ios-app-q9dalt/demo/control.json" | grep -i "^date" || true
+curl -s -D - "https://raw.githubusercontent.com/a7m2030ed-debug/Aogh/refs/heads/claude/kora-time-ios-app-q9dalt/demo/control.json" | grep -iE "^date|until" || true
 adb logcat -c
 
 echo "== أول فتح بالإنترنت" | tee -a "$OUT/activities.txt"

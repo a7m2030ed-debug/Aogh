@@ -150,4 +150,5 @@ jobs:
             gh release create "$TAG" --prerelease --title "فحص نسخة العرض" \
               --notes "لقطات نسخة العرض من آخر بناء."
           fi
+          find demo-check -type f -empty -delete
           gh release upload "$TAG" demo-check/* --clobber
