@@ -11,6 +11,8 @@ import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.Semaphore
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.sync.withPermit
+import kotlinx.coroutines.async
+import kotlinx.coroutines.awaitAll
 import kotlinx.coroutines.withContext
 import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonObject
@@ -164,9 +166,22 @@ object PlayerPhotos {
      * يجهّز التشكيلة قبل فتحها: ملفا الفريقين، ثم صور كل لاعبيهما في ذاكرة
      * الصور، فيظهر قسم التشكيلة وأحداث المباراة بصورها فوراً.
      */
+    /**
+     * ملفا لاعبي الفريقين معاً لا واحداً بعد الآخر، بمجرد معرفة الفريقين: كانا
+     * يُطلبان حين تُعلن التشكيلة، الثاني بعد الأول، فتتأخر الصور ثواني.
+     */
+    suspend fun warmTeams(teamIds: List<String?>) {
+        kotlinx.coroutines.coroutineScope {
+            teamIds.mapNotNull { it?.toLongOrNull() }.map { it % SHARDS }.distinct().map { shard ->
+                async { published(String.format(Locale.US, "players-%02d.json", shard)) }
+            }.awaitAll()
+        }
+    }
+
     suspend fun prefetch(context: Context, detail: MatchDetail) {
         val begin = System.currentTimeMillis()
         val sides = listOfNotNull(detail.home, detail.away)
+        warmTeams(sides.map { it.teamId } + listOf(detail.homeId, detail.awayId))
         val loader = coil.Coil.imageLoader(context)
         var count = 0
         for (lineup in sides) {
@@ -294,16 +309,27 @@ object PlayerPhotos {
      * الأسماء العربية للاعبي الفريقين من ملفيهما: {رقم اللاعب: اسمه}، لأحداث
      * المباراة. ما ليس فيها يبقى بالاسم الذي أرسله المصدر.
      */
+    /** أسماء لاعبي ملف واحد بالعربية، تُبنى مرة لكل ملف وخارج الخيط الرئيسي (آلاف الصفوف). */
+    private val shardNames = ConcurrentHashMap<String, Map<String, String>>()
+
     suspend fun arabicNames(teamIds: List<String?>): Map<String, String> {
         val names = HashMap<String, String>()
+        warmTeams(teamIds)
         for (teamId in teamIds) {
             val number = teamId?.toLongOrNull() ?: continue
-            val table = published(String.format(Locale.US, "players-%02d.json", number % SHARDS))
-                ?.get("players") as? JsonObject ?: continue
-            for ((id, row) in table) {
-                val name = withoutNote(((row as? JsonArray)?.getOrNull(6) as? JsonPrimitive)?.content.orEmpty())
-                if (name.isNotEmpty()) names[id] = name
-            }
+            val file = String.format(Locale.US, "players-%02d.json", number % SHARDS)
+            val built = shardNames[file] ?: run {
+                val table = published(file)?.get("players") as? JsonObject ?: return@run null
+                withContext(Dispatchers.Default) {
+                    val out = HashMap<String, String>()
+                    for ((id, row) in table) {
+                        val name = withoutNote(((row as? JsonArray)?.getOrNull(6) as? JsonPrimitive)?.content.orEmpty())
+                        if (name.isNotEmpty()) out[id] = name
+                    }
+                    out
+                }.also { shardNames[file] = it }
+            } ?: continue
+            names.putAll(built)
         }
         return names
     }

@@ -73,7 +73,12 @@ data class ClipSource(
      * قناة رسمية لدوري كبير أو نادٍ منه بغير العربية: مقاطعها القصيرة كلها عنه،
      * تُقبل بلا شرط العنوان العربي وتأتي بعد العربية في اليوم نفسه.
      */
-    val foreign: Boolean = false
+    val foreign: Boolean = false,
+    /**
+     * قناة من بلد فيه أندية بأسماء أندية روشن (الأهلي المصري، النصر والوحدة
+     * الإماراتيان): اسم النادي وحده لا يكفي، يلزم ذكر الدوري أو المنتخب.
+     */
+    val strict: Boolean = false
 )
 
 /**
@@ -114,8 +119,8 @@ object ClipSources {
         ClipSource("UCDoqZZGa5aS7dvwFaDg_lHA", "الحزم", saudi = true),
         ClipSource("UCT6TU59IfL2Er2-dEkZlNaQ", "ضمك", saudi = true),
         // مواقع وقنوات عربية أخرى: يُقبل منها السعودي والكبرى والنجوم فقط (بالعنوان)
-        ClipSource("UC7N7DXktAhFpRpYb3B6Hnxg", "يلا كورة"),
-        ClipSource("UCF8Fpc7bPHC8Jrflci-mUiQ", "أبوظبي الرياضية"),
+        ClipSource("UC7N7DXktAhFpRpYb3B6Hnxg", "يلا كورة", strict = true),
+        ClipSource("UCF8Fpc7bPHC8Jrflci-mUiQ", "أبوظبي الرياضية", strict = true),
         // القنوات الرسمية للدوريات الكبرى وأنديتها: مقاطعها القصيرة بعد العربية
         ClipSource("UCG5qGWdu8nIRZqJ_GgDwQ-w", "Premier League", foreign = true),
         ClipSource("UCTv-XvfzLX3i4IGWAm4sbmA", "LALIGA", foreign = true),
@@ -210,7 +215,7 @@ object ClipSources {
         val star = stars.containsMatchIn(title)
         // «الأهلي» مع «المصري» أو «الزمالك» ليس الأهلي السعودي
         if (otherLeagues.containsMatchIn(title)) return if (star) 1 else null
-        if (saudiClubs.containsMatchIn(title)) return 0
+        if (!source.strict && saudiClubs.containsMatchIn(title)) return 0
         if (star) return 1
         return if (source.broad) 0 else null
     }

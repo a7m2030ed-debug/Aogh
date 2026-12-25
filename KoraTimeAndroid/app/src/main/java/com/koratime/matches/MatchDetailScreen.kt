@@ -101,6 +101,7 @@ import java.util.Date
 import java.util.Locale
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.first
 
 /**
  * صفحة المباراة: النتيجة في الأعلى، ثم أربعة أقسام — التشكيلة على ملعب، وأحداث
@@ -121,6 +122,11 @@ fun MatchDetailScreen(match: Match, arabicNames: Boolean, onBack: () -> Unit) {
     var lineupSide by rememberSaveable(match.id) { mutableIntStateOf(-1) }
 
     val context = LocalContext.current
+    val lifecycle = androidx.lifecycle.compose.LocalLifecycleOwner.current.lifecycle
+    // التحديث الدوري ينتظر رجوع التطبيق للواجهة: كان يستمر في الخلفية
+    suspend fun waitVisible() {
+        lifecycle.currentStateFlow.first { it.isAtLeast(androidx.lifecycle.Lifecycle.State.STARTED) }
+    }
     LaunchedEffect(eventId, attempt) {
         // مباراة من مصدر آخر: نفسها في ESPN إن وُجدت، وإلا صفحة تُجمع من عدة مصادر
         val espn = eventId ?: MatchDetailLoader.espnTwin(match)
@@ -139,6 +145,7 @@ fun MatchDetailScreen(match: Match, arabicNames: Boolean, onBack: () -> Unit) {
                     if (detail == null) failed = true
                 }
                 delay(if (live) 60_000 else 120_000)
+                waitVisible()
                 continue
             }
             try {
@@ -163,6 +170,7 @@ fun MatchDetailScreen(match: Match, arabicNames: Boolean, onBack: () -> Unit) {
             // أثناء المباراة كل نصف دقيقة، وقبلها كل دقيقتين لأن التشكيلة قد تُعلن
             val nowLive = (detail?.status ?: match.status) == MatchStatus.LIVE
             delay(if (nowLive) 30_000 else 120_000)
+            waitVisible()
         }
     }
 
@@ -172,6 +180,12 @@ fun MatchDetailScreen(match: Match, arabicNames: Boolean, onBack: () -> Unit) {
         val current = detail ?: return@LaunchedEffect
         if (lineupKey.isNullOrEmpty()) return@LaunchedEffect
         PlayerPhotos.prefetch(context.applicationContext, current)
+    }
+    // ملفا لاعبي الفريقين يُجهَّزان من أول ظهور للصفحة، قبل التشكيلة
+    val teamsKey = detail?.let { "${it.homeId}|${it.awayId}" }
+    LaunchedEffect(teamsKey) {
+        val current = detail ?: return@LaunchedEffect
+        PlayerPhotos.warmTeams(listOf(current.homeId, current.awayId))
     }
     LaunchedEffect(section) { Perf.log("section $section") }
 
@@ -648,7 +662,11 @@ private fun TopPlayerCell(top: TopPlayer?, teamId: String?, line: Int, arabicNam
 private fun TopPlayerContent(top: TopPlayer, teamId: String?, line: Int, arabicNames: Boolean, mirrored: Boolean) {
     run {
         val player = top.player
-        val info by produceState(PlayerPhotos.cached(player), player.id) { value = PlayerPhotos.info(player, teamId) }
+        // من ملف الفريق فوراً إن وُجد، ثم البحث البطيء لمن لا صورة له
+        val info by produceState(PlayerPhotos.cached(player), player.id) {
+            if (value == null) PlayerPhotos.ready(player, teamId)?.let { value = it }
+            value = PlayerPhotos.info(player, teamId)
+        }
         var failed by remember(info?.photo) { mutableStateOf(false) }
         val name = info?.arabicName?.takeIf { arabicNames }?.let(PlayerPhotos::shortArabic) ?: player.shortName
         val goals = stringResource(R.string.match_top_goals, top.goals ?: 0)
