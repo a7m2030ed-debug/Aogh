@@ -56,7 +56,7 @@ object SplashSound {
                 } catch (_: Exception) {
                 }
                 if (step == steps) release(current)
-            }, step * 50L)
+            }, step * 150L)
         }
     }
 

@@ -144,7 +144,8 @@ class MainActivity : AppCompatActivity() {
                     LaunchedEffect(Unit) {
                         // هتاف الجماهير مع الصورة، إلا إن أطفأه المستخدم
                         if (showSplash && settings.splashSound) SplashSound.start(context.applicationContext)
-                        delay(3_000)
+                        // كانت ٣ ثوانٍ ثابتة فتبدو المباريات بطيئة؛ المحفوظ يظهر خلالها
+                        delay(1_200)
                         showSplash = false
                     }
                     // يخفت الهتاف مع اختفاء الشاشة، بانتهاء الوقت أو بلمسة
