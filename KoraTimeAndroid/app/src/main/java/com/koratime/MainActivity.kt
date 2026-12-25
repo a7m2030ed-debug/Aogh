@@ -89,6 +89,9 @@ import com.koratime.ui.UpdateBanner
 import com.koratime.ui.UpdateRequiredScreen
 import com.koratime.ui.openUrl
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.withTimeoutOrNull
+import androidx.compose.runtime.snapshotFlow
 
 // AppCompatActivity لا ComponentActivity: زرّ البثّ إلى الشاشات يعرض
 // قائمة الأجهزة عبر FragmentManager، وسمة AppCompat شرط لتنسيقه.
@@ -261,6 +264,11 @@ private fun RootScreen(
         // مشغّل يوتيوب يُجهَّز معها: صفحته ومكتبته فقط، بلا أي مقطع ولا صوت،
         // فلا ينتظر أول مقطع تحميل المشغّل نفسه عند فتح التبويب
         clips.players(activityContext)
+        // والمقطع الأول يُجهَّز فيه بعد وصول القائمة (المحفوظة أو الجديدة)
+        withTimeoutOrNull(20_000) {
+            snapshotFlow { clips.clips.firstOrNull()?.id }.first { it != null }
+        }
+        clips.prepareFirst()
     }
 
     // تفضيلات جديدة تعني ترتيب مباريات مختلفاً وخلاصات أخبار مختلفة

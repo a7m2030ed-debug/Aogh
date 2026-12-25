@@ -38,6 +38,8 @@ import com.koratime.core.Http
 import com.koratime.core.LiveData
 import com.koratime.core.Settings
 import com.koratime.core.ktJson
+import com.koratime.core.Perf
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
@@ -347,6 +349,9 @@ class ChannelsViewModel(
     // صامتة تبدو تعليقاً. محاولتان تكفيان، وإعادة المحاولة عندنا تكمل.
     private val loadErrorPolicy = DefaultLoadErrorHandlingPolicy(2)
 
+    /** وقت طلب القناة، لقياس ظهور أول صورة. */
+    private var tuneStartedAt = 0L
+
     private val playerListener = object : Player.Listener {
         override fun onPlaybackStateChanged(state: Int) {
             isBuffering = state == Player.STATE_BUFFERING
@@ -383,6 +388,12 @@ class ChannelsViewModel(
 
         override fun onIsPlayingChanged(playing: Boolean) {
             isPlaying = playing
+        }
+
+        override fun onRenderedFirstFrame() {
+            if (tuneStartedAt == 0L) return
+            Perf.log("channel first frame ${SystemClock.elapsedRealtime() - tuneStartedAt}ms")
+            tuneStartedAt = 0L
         }
 
         override fun onVideoSizeChanged(videoSize: VideoSize) {
@@ -653,6 +664,7 @@ class ChannelsViewModel(
         }
 
         isBuffering = true
+        tuneStartedAt = SystemClock.elapsedRealtime()
         resetLiveTuning(newChannel = true)
         httpFactory.setUserAgent(channel.userAgent ?: DEFAULT_USER_AGENT)
         httpFactory.setDefaultRequestProperties(channel.headers)
@@ -681,6 +693,7 @@ class ChannelsViewModel(
         currentId = channel.id
         settings.lastChannelId = channel.id
         isBuffering = true
+        tuneStartedAt = SystemClock.elapsedRealtime()
         resetLiveTuning(newChannel = true)
         httpFactory.setUserAgent(channel.userAgent ?: DEFAULT_USER_AGENT)
         httpFactory.setDefaultRequestProperties(channel.headers)
@@ -890,6 +903,48 @@ class ChannelsViewModel(
             loadErrors = errors
             isLoading = false
             preload()
+            warmUp()
+        }
+    }
+
+    /**
+     * يفتح اتصالاً مسبقاً بخادم كل قناة (اسم النطاق والاتصال الآمن) ويُبقيه
+     * في مجمّع الاتصالات المشترك، فتبدأ القناة عند اختيارها بلا هذه الخطوات —
+     * كانت تأخذ جزءاً كبيراً من ثانية ونصف قبل أول صورة. طلب واحد صغير
+     * (القائمة الرئيسية للقناة) لكل خادم، بعد تهيئة قناة البداية.
+     */
+    private fun warmUp() {
+        val hosts = channels.filter { !it.isDemo && !it.geoRestricted }
+            .distinctBy { runCatching { java.net.URI(it.url).host }.getOrNull() }
+            .take(12)
+        if (hosts.isEmpty()) return
+        viewModelScope.launch(Dispatchers.IO) {
+            delay(1_500)
+            val started = SystemClock.elapsedRealtime()
+            var ok = 0
+            hosts.forEach { channel ->
+                if (channel.id == currentId) return@forEach
+                try {
+                    val conn = java.net.URL(channel.url).openConnection() as java.net.HttpURLConnection
+                    conn.connectTimeout = 4_000
+                    conn.readTimeout = 4_000
+                    conn.setRequestProperty("User-Agent", channel.userAgent ?: DEFAULT_USER_AGENT)
+                    channel.headers.forEach { (k, v) -> conn.setRequestProperty(k, v) }
+                    // يُقرأ كاملاً ويُغلق كي يعود الاتصال للمجمّع بدل أن يُهدم
+                    conn.inputStream.use { input ->
+                        val buf = ByteArray(8_192)
+                        var total = 0
+                        while (total < 65_536) {
+                            val read = input.read(buf)
+                            if (read < 0) break
+                            total += read
+                        }
+                    }
+                    ok++
+                } catch (_: Exception) {
+                }
+            }
+            Perf.log("channels warm $ok/${hosts.size} hosts ${SystemClock.elapsedRealtime() - started}ms")
         }
     }
 

@@ -122,6 +122,11 @@ for TAB in MATCHES CHANNELS NEWS SETTINGS; do
     adb logcat -d -v time > "$OUT/logcat-tab-$TAB.txt" || true
   fi
   adb logcat -d -v time -s AndroidRuntime:E >> "$OUT/logcat-tab-$TAB.txt" || true
+  if [ "$TAB" = CHANNELS ]; then
+    echo "::group::بدء القنوات (KTPerf)"
+    grep -E "KTPerf.*(channel first frame|channels warm)" "$OUT/logcat-tab-$TAB.txt" | sed 's/.*KTPerf[^:]*: //' || true
+    echo "::endgroup::"
+  fi
   adb shell am force-stop "$PKG"
 done
 
@@ -191,7 +196,7 @@ adb shell input swipe 540 1600 540 600 200; sleep 8; shot 3c-youtube-fourth
 adb logcat -d -v time -s KTClips:D chromium:I AndroidRuntime:E > "$OUT/logcat-youtube.txt" || true
 adb logcat -d -v time -s KTPerf:I > "$OUT/perf-clips.txt" || true
 echo "::group::قياس المقاطع (KTPerf)"
-sed 's/.*KTPerf[^:]*: //' "$OUT/perf-clips.txt" | grep -E "clips (saved|net|late|tiers|refresh)|clip " | head -60
+sed 's/.*KTPerf[^:]*: //' "$OUT/perf-clips.txt" | grep -E "clips (saved|net|late|tiers|refresh)|clip |prepare" | head -60
 echo "خلاصات وصلت: $(grep -c 'clips feed' "$OUT/perf-clips.txt"); فارغة: $(grep -c 'clips feed 0 ' "$OUT/perf-clips.txt")"
 echo "::endgroup::"
 adb shell am force-stop "$PKG"

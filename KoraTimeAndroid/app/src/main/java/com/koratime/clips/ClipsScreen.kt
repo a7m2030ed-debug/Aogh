@@ -203,7 +203,7 @@ private fun ClipsFeed(model: ClipsViewModel, clips: List<Clip>, players: List<Cl
         val id = next?.id ?: return@LaunchedEffect
         if (ClipsDebug.testVideo != null || playingFor == null || playingFor != current?.id) return@LaunchedEffect
         if (model.youtubeOnly[id] == true || model.stalled[id] == true) return@LaunchedEffect
-        delay(1200)
+        delay(500)
         players[1 - model.active].prepare(id)
     }
 

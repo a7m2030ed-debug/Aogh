@@ -361,6 +361,19 @@ class ClipsViewModel : ViewModel() {
             ?: ClipPlayerView(MutableContextWrapper(context)).also { players[index] = it }
     }
 
+    /**
+     * أول مقطع يُجهَّز صامتاً موقوفاً في المشغّل الظاهر قبل فتح التبويب،
+     * فيبدأ فور الضغط بدل أن ينتظر تحميله من يوتيوب.
+     */
+    fun prepareFirst() {
+        val id = clips.firstOrNull()?.id ?: return
+        if (youtubeOnly[id] == true || stalled[id] == true) return
+        // فُتح التبويب وبدأ مقطعٌ قبلها: لا نمسّ المشغّل الظاهر
+        val player = players[active] ?: return
+        if (player.currentVideo != null) return
+        player.prepare(id)
+    }
+
     override fun onCleared() {
         background.cancel()
         players.forEach { it?.release() }
