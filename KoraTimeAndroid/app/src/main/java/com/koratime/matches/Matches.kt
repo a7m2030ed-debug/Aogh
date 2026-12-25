@@ -195,6 +195,18 @@ object MatchImportance {
         "بايرن ميونخ" to "بوروسيا دورتموند", "باريس سان جيرمان" to "مارسيليا"
     ).map { setOf(it.first, it.second) }
 
+    /**
+     * تستحق «أبرز المباريات»: في بطولة من قائمة الأهمية، أو فيها نادٍ كبير.
+     * غيرها لا يظهر ولو كان وحده في اليوم: ظهر الدوري التايلندي لأن مباريات
+     * اليوم المهمة انتهت فنقص وزنها تحته.
+     */
+    fun isNotable(match: Match): Boolean {
+        if (CompetitionPriority.rank(match.competitionTitle(true)) < CompetitionPriority.size) return true
+        val home = ArabicNames.team(match.homeName, enabled = true)
+        val away = ArabicNames.team(match.awayName, enabled = true)
+        return home in clubs || away in clubs
+    }
+
     fun score(match: Match): Int {
         val title = match.competitionTitle(true)
         val rank = CompetitionPriority.rank(title)
@@ -606,8 +618,9 @@ class MatchesViewModel(private val settings: Settings) : ViewModel() {
         mine.firstOrNull { it.isLive }?.let { return it }
         soonest(mine)?.let { return it }
         mine.firstOrNull()?.let { return it }
-        // الأعلى وزناً (البطولة والفريقان والديربي)، وعند التساوي الجارية ثم الأقرب موعداً
-        return all.maxWithOrNull(
+        // الأعلى وزناً (البطولة والفريقان والديربي)، وعند التساوي الجارية ثم الأقرب موعداً.
+        // يوم بلا مباراة بارزة لا بطاقة فيه.
+        return all.filter { MatchImportance.isNotable(it) }.maxWithOrNull(
             compareBy<Match> { MatchImportance.score(it) }
                 .thenBy { it.isLive }
                 .thenBy { -(it.kickoff?.time ?: Long.MAX_VALUE / 2) }

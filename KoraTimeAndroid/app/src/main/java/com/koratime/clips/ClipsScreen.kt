@@ -36,9 +36,11 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.PlayArrow
 import androidx.compose.material.icons.filled.Refresh
 import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.Text
+import androidx.compose.material3.pulltorefresh.PullToRefreshBox
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.DisposableEffect
@@ -70,6 +72,7 @@ import androidx.compose.ui.viewinterop.AndroidView
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.compose.LocalLifecycleOwner
+import androidx.lifecycle.repeatOnLifecycle
 import kotlinx.coroutines.delay
 import coil.compose.AsyncImage
 import com.koratime.R
@@ -112,6 +115,7 @@ fun ClipsScreen(model: ClipsViewModel) {
     }
 }
 
+@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 private fun ClipsFeed(model: ClipsViewModel, clips: List<Clip>, players: List<ClipPlayerView>) {
     val context = LocalContext.current
@@ -121,6 +125,8 @@ private fun ClipsFeed(model: ClipsViewModel, clips: List<Clip>, players: List<Cl
     LaunchedEffect(pager.settledPage) { model.page = pager.settledPage }
     // قائمة جديدة بعد التحديث تبدأ من أحدث مقطع
     LaunchedEffect(clips) { if (model.page == 0 && pager.currentPage != 0) pager.scrollToPage(0) }
+    // سحب للأسفل على أول مقطع جاب جديداً: يبدأ من أحدثه
+    LaunchedEffect(model.toTop) { if (model.toTop > 0) pager.scrollToPage(0) }
 
     val current = clips.getOrNull(pager.settledPage)
     val scrolling = pager.isScrollInProgress
@@ -232,6 +238,16 @@ private fun ClipsFeed(model: ClipsViewModel, clips: List<Clip>, players: List<Cl
         else if (canPlay) activePlayer().play()
     }
 
+    // ما دام التبويب ظاهراً: الجديد يُضاف بعد المقطع الحالي كل دقيقتين بلا مقاطعة
+    LaunchedEffect(lifecycle) {
+        lifecycle.repeatOnLifecycle(Lifecycle.State.STARTED) {
+            while (true) {
+                delay(ClipsViewModel.AUTO_REFRESH_MS)
+                model.refreshNew(manual = false)
+            }
+        }
+    }
+
     // المشغّل يتوقف إذا خرج المستخدم من التطبيق ويكمل إذا رجع
     DisposableEffect(lifecycle) {
         val observer = LifecycleEventObserver { _, event ->
@@ -247,6 +263,12 @@ private fun ClipsFeed(model: ClipsViewModel, clips: List<Clip>, players: List<Cl
 
     val showVideo = current != null && !youtubeOnly && !stalled && !scrolling
 
+    // السحب للأسفل على أول مقطع يجلب الجديد (كما في تيك توك)
+    PullToRefreshBox(
+        isRefreshing = model.refreshing,
+        onRefresh = { model.refreshNew(manual = true) },
+        modifier = Modifier.fillMaxSize()
+    ) {
     Box(modifier = Modifier.fillMaxSize().background(Color.Black)) {
         // المشغّل الوحيد تحت القائمة لا فوقها: الصفحة المستقرّة تصير شفّافة
         // حين تبدأ الصورة فيظهر من خلالها، واللمس كله يبقى للقائمة — فوقها
@@ -354,11 +376,12 @@ private fun ClipsFeed(model: ClipsViewModel, clips: List<Clip>, players: List<Cl
         }
 
         IconButton(
-            onClick = { model.reload() },
+            onClick = { model.refreshNew(manual = true) },
             modifier = Modifier.align(Alignment.TopStart).padding(6.dp)
         ) {
             Icon(Icons.Filled.Refresh, contentDescription = stringResource(R.string.refresh), tint = Color.White)
         }
+    }
     }
 }
 

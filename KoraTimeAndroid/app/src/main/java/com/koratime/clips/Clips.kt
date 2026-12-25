@@ -46,7 +46,9 @@ data class Clip(
     val channel: String,
     val published: Date?,
     /** مقطع قصير طولي (Shorts)؛ غيره فيديو عرضي يتوسّط الشاشة. */
-    val vertical: Boolean
+    val vertical: Boolean,
+    /** ٠ الدوري السعودي والخمسة الكبرى، ١ لقطات النجوم خارجها. */
+    val tier: Int = 0
 ) {
     val thumbnail: String get() = "https://i.ytimg.com/vi/$id/hqdefault.jpg"
     val watchUrl: String
@@ -62,7 +64,11 @@ data class ClipSource(
     val id: String,
     val name: String,
     val shorts: Boolean = true,
-    val checkEmbed: Boolean = false
+    val checkEmbed: Boolean = false,
+    /** قناة الدوري السعودي أو أحد أنديته: كل مقاطعها عن الدوري. */
+    val saudi: Boolean = false,
+    /** ناقل الدوريات الكبرى (بي إن): يُقبل ما لم يذكر دورياً أو بلداً آخر. */
+    val broad: Boolean = false
 )
 
 /**
@@ -75,48 +81,122 @@ data class ClipSource(
  */
 object ClipSources {
     val channels = listOf(
-        ClipSource("UCJUCcJUeh0Cz2xyKwkw5Q1w", "بي إن سبورت", checkEmbed = true),
+        // قنوات تنقل الدوريات الكبرى والسعودي: يُقبل منها ما يخصّها فقط (بالعنوان)
+        ClipSource("UCJUCcJUeh0Cz2xyKwkw5Q1w", "بي إن سبورت", checkEmbed = true, broad = true),
         ClipSource("UCj-2hfXdYPPNcLqcBeW3y8g", "رياضة ثمانية"),
-        ClipSource("UCqXAWrjSgLb0EPa_icPt-pw", "الدوري السعودي"),
         ClipSource("UCLo2xigvxv9ksxp78AyCBTw", "الرياضية السعودية"),
         ClipSource("UCGiyusn7vizuy25UE3kAPRQ", "صدى الملاعب"),
         ClipSource("UCdWP6ebWm71hPoCjh81wVeg", "MBC SPORTS"),
-        ClipSource("UCF8Fpc7bPHC8Jrflci-mUiQ", "أبوظبي الرياضية"),
-        ClipSource("UC3mQCPDzpRstR58t9nfQ_Ew", "دوري المحترفين الإماراتي"),
-        ClipSource("UCmJr9VRnC8Q1TCIrf2G8bcg", "دبي الرياضية"),
-        ClipSource("UChM_8YeNCava2-OSbgbpe_w", "الهلال"),
-        ClipSource("UCHEQtltsiDd3p8ga-5nC-ow", "النصر"),
-        ClipSource("UCivJETAP4VD7rXRgjdpVwNw", "الاتحاد"),
-        ClipSource("UCg4uM3Tqu9y-VDQKev3g-7Q", "الأهلي"),
-        // قنوات وصحافة رياضية رسمية
-        ClipSource("UCS_yHXNb5w5S74KQL_TK8Yw", "قنوات الكأس"),
-        ClipSource("UCo2TvjBHS1BtyIkeGGTMe6w", "أون سبورت"),
-        ClipSource("UCRN5ho3UGhUi7ZCBe2G2f2w", "الرياضية المغربية"),
         ClipSource("UCPouLo2m3nmjg_GWLOgDTgQ", "العربية رياضة"),
-        ClipSource("UC55yDKHTJcYllsWMSlYMWrg", "دوري نجوم قطر"),
-        ClipSource("UCBaJlP0HW93vPXjC_d90EhA", "منتخب مصر"),
-        // أندية روشن
-        ClipSource("UC20Eyvj-SA7CtR4li0nxAcw", "الشباب"),
-        ClipSource("UC23pbkGY3zkouF1_sMywE2g", "الاتفاق"),
-        ClipSource("UCLdeZ4bHa8fuQz0qCN-W1kw", "القادسية"),
-        ClipSource("UCHtdbuvf7zgaJT89GQpGkYQ", "الفتح"),
-        ClipSource("UCZSnypUwEFZ6aCr2K44U1_w", "الخليج"),
-        ClipSource("UCun0mVLKedyCVN24SdTfdxA", "الوحدة"),
-        ClipSource("UCISV2XMN8GMzCoZSrfWGElw", "الرياض"),
-        ClipSource("UCGPXsf3HAz-D5Vk-JUpR6rQ", "الفيحاء"),
-        ClipSource("UCiVIPTOdvT9CIPqW6e_LMig", "الأخدود"),
-        ClipSource("UCx3V46LEB0htmQmYfyoV-JQ", "الخلود", checkEmbed = true),
-        ClipSource("UCDoqZZGa5aS7dvwFaDg_lHA", "الحزم"),
-        // أندية عربية
-        ClipSource("UCA86pBGxVPZGrTeTecOtjew", "الأهلي المصري"),
-        ClipSource("UCeFU0ebL1MK2KlBFniRs6Iw", "الزمالك"),
-        ClipSource("UCf65dQ8syRzRPpALKZQUcOQ", "الوداد"),
-        ClipSource("UCMXCjXEhmDFI5CPLeVnQ9AA", "السد"),
-        ClipSource("UCZWGUzlrUO3PqemgZdZditg", "الدحيل"),
-        ClipSource("UC-li4w8ZGokTK4i8Fg7pYCg", "العين"),
-        ClipSource("UCqxTYZEk2oa6Zgw_E8XntUw", "شباب الأهلي"),
-        ClipSource("UCyVDlFLqep8maud-QHYKW0Q", "الشارقة")
+        ClipSource("UCa-b46hreM_Qb21-bOjU6FA", "الشرق رياضة"),
+        ClipSource("UCS_yHXNb5w5S74KQL_TK8Yw", "قنوات الكأس"),
+        // الدوري السعودي وأنديته: كل ما تنشره عن الدوري
+        ClipSource("UCqXAWrjSgLb0EPa_icPt-pw", "الدوري السعودي", saudi = true),
+        ClipSource("UChM_8YeNCava2-OSbgbpe_w", "الهلال", saudi = true),
+        ClipSource("UCHEQtltsiDd3p8ga-5nC-ow", "النصر", saudi = true),
+        ClipSource("UCivJETAP4VD7rXRgjdpVwNw", "الاتحاد", saudi = true),
+        ClipSource("UCg4uM3Tqu9y-VDQKev3g-7Q", "الأهلي", saudi = true),
+        ClipSource("UC20Eyvj-SA7CtR4li0nxAcw", "الشباب", saudi = true),
+        ClipSource("UC23pbkGY3zkouF1_sMywE2g", "الاتفاق", saudi = true),
+        ClipSource("UCLdeZ4bHa8fuQz0qCN-W1kw", "القادسية", saudi = true),
+        ClipSource("UCHtdbuvf7zgaJT89GQpGkYQ", "الفتح", saudi = true),
+        ClipSource("UCZSnypUwEFZ6aCr2K44U1_w", "الخليج", saudi = true),
+        ClipSource("UCun0mVLKedyCVN24SdTfdxA", "الوحدة", saudi = true),
+        ClipSource("UCISV2XMN8GMzCoZSrfWGElw", "الرياض", saudi = true),
+        ClipSource("UCGPXsf3HAz-D5Vk-JUpR6rQ", "الفيحاء", saudi = true),
+        ClipSource("UCiVIPTOdvT9CIPqW6e_LMig", "الأخدود", saudi = true),
+        ClipSource("UCx3V46LEB0htmQmYfyoV-JQ", "الخلود", checkEmbed = true, saudi = true),
+        ClipSource("UCDoqZZGa5aS7dvwFaDg_lHA", "الحزم", saudi = true)
     )
+
+    private val byName: Map<String, ClipSource> by lazy { channels.associateBy { it.name } }
+    fun source(name: String): ClipSource? = byName[name]
+
+    /** كلمة كاملة (تقبل «و/ب/ل/ال» قبلها): «ليل» لا تلتقط «ليلة»، و«ماني» لا تلتقط «ألماني». */
+    private fun words(vararg list: String) =
+        "(?<!\\p{L})(?:[وبل]|ال|لل)?(?:" + list.joinToString("|") + ")(?!\\p{L})"
+
+    /** «ال» تسقط ألفها بعد اللام: «للهلال» لا تحوي «الهلال». */
+    private fun al(vararg list: String) = "(?:ال|لل)(?:" + list.joinToString("|") + ")"
+
+    private fun topic(vararg parts: String) = Regex(parts.joinToString("|"), RegexOption.IGNORE_CASE)
+
+    /** الدوري السعودي ومسابقاته ومنتخبه: لا تلتبس بغيرها. */
+    private val saudiStrong = topic(
+        "روشن", "دوري السعودي", "دوري المحترفين السعودي", "سوبر السعودي", "كأس الملك", "كأس خادم الحرمين",
+        "منتخب السعودي", "منتخبنا", "أخضر السعودي", "#الأخضر", "سالم الدوسري", "Saudi Pro League", "Roshn", "\\bRSL\\b"
+    )
+
+    /** أندية روشن التي تتكرر أسماؤها خارج السعودية (الأهلي المصري، الهلال السوداني…). */
+    private val saudiClubs = topic(
+        al("هلال", "نصر", "اتحاد", "أهلي", "اهلي", "اتفاق", "قادسية", "أخدود", "فيحاء", "خلود", "زعيم"), "ضمك"
+    )
+
+    /** الدوريات الخمسة الكبرى وأنديتها ولاعبوها ومدربوها والمسابقات الأوروبية. */
+    private val bigFive = topic(
+        "دوري الإنجليزي", "دوري الانجليزي", al("بريميرليغ", "بريميرليج", "بريمرليغ"), "بريميرليغ", "دوري الإسباني", "دوري الاسباني",
+        al("ليغا", "ليجا"), "لاليغا", "لاليجا", "دوري الإيطالي", "دوري الايطالي", al("كالتشيو"), "دوري الألماني", "دوري الالماني",
+        al("بوندسليغا", "بوندسليجا"), "بوندسليغا", "دوري الفرنسي", "ليغ 1", "ليغ1", "أبطال أوروبا", "ابطال اوروبا", "دوري الأوروبي",
+        al("كلاسيكو"), "ديربي مدريد", "ديربي مانشستر", "كأس الاتحاد الإنجليزي", "كأس ملك إسبانيا", "سوبر الإسباني",
+        // الأندية
+        "ريال مدريد", al("ريال"), "برشلونة", al("بارسا", "برسا"), "أتلتيكو", "اتلتيكو", "مانشستر", "مان سيتي", al("سيتي", "يونايتد"),
+        "ليفربول", "آرسنال", "أرسنال", "ارسنال", "تشيلسي", "توتنهام", "نيوكاسل", "أستون فيلا", "استون فيلا", "وست هام", "برايتون",
+        "يوفنتوس", al("يوفي", "إنتر", "انتر"), "إنتر ميلان", "انتر ميلان", "ميلان", "نابولي", "لاتسيو", "أتالانتا", "فيورنتينا",
+        "بايرن", "دورتموند", "ليفركوزن", "لايبزيغ", "باريس سان جيرمان", "سان جيرمان", "مارسيليا", "موناكو", "إشبيلية", "اشبيلية",
+        "فياريال", "سوسيداد", "بيتيس", "بلباو", "فالنسيا", "جيرونا", words("روما", "ليل", "ليون", "باريس"),
+        // لاعبون ومدربون: عناوين المقاطع القصيرة تذكر اللاعب وحده كثيراً
+        "نيكو ويليامز", "أولمو", "غافي", "فيرمين", "أراوخو", "كوبارسي", "فالفيردي", "تشواميني", "كامافينغا", "رودريغو", "أرنولد",
+        "غولر", "هويسن", "فودين", "غريليش", "دوكو", "مرموش", "ديكلان رايس", "مارتينيلي", "جيوكيريس", "غيوكيريس", "هافيرتز",
+        "إيزاك", "إيكيتيكي", "سوبوسلاي", "ماك أليستر", "برونو فيرنانديز", "كونيا", "مبيومو", "شيشكو", "إنزو فيرنانديز", "كايسيدو",
+        "كفاراتسخيليا", "فيتينيا", "باركولا", "دوناروما", "ثورام", "تشالهانوغلو", "باريلا", "لياو", "بوليسيتش", "فلاهوفيتش",
+        "يلدز", "ماكتوميناي", "لوكاكو", "كيميتش", "أوليسيه", "نوير", "غيراسي", "لويس دياز", "مبابي", "هالاند", "فينيسيوس",
+        "يامال", "بيلينغهام", "بيلينجهام", "هاري كين", words("كين"), "رافينيا", "ليفاندوفسكي", "مودريتش", "دي بروين",
+        "أوديغارد", "ساكا", "بالمر", "فيرتز", "موسيالا", "حكيمي", "ديمبيلي", "غريزمان", "لاوتارو", "بيدري", "رودري",
+        "فان دايك", "كورتوا", "غوارديولا", "جوارديولا", "أرتيتا", "سلوت", "فليك", "تشابي ألونسو", "إنريكي", "كونتي",
+        "أليغري", "سيميوني", "كومباني", "ماريسكا", "أموريم", "أنشيلوتي",
+        "Premier League", "LaLiga", "La Liga", "Serie A", "Bundesliga", "Ligue 1", "Champions League", "\\bUCL\\b",
+        "Real Madrid", "Barcelona", "Man City", "Liverpool", "Arsenal", "Chelsea", "Bayern", "\\bPSG\\b", "Juventus", "\\bInter\\b", "Milan",
+        "Mbapp", "Haaland", "Vinicius", "Yamal", "Bellingham", "Lewandowski", "De Bruyne"
+    )
+
+    /** نجوم يُتابَعون أينما لعبوا: ميسي في أمريكا، صلاح مع منتخبه… */
+    private val stars = topic(
+        "ميسي", "رونالدو", "كريستيانو", "نيمار", "بنزيما", "محرز", words("صلاح", "ماني"), "مبابي", "هالاند", "يامال",
+        "فينيسيوس", "مرموش", "حكيمي", "Messi", "Ronaldo", "CR7", "Neymar", "Salah", "Benzema"
+    )
+
+    /** دوريات وبلدان أخرى: تُسقط المقطع ما لم يكن عن الدوري السعودي أو الكبرى أو نجم. */
+    private val otherLeagues = topic(
+        "مصري", words("مصر"), "زمالك", "بيراميدز", al("إسماعيلي", "اسماعيلي"), "سكندري", "مغربي", al("مغرب"), al("وداد", "رجاء", "ترجي"),
+        "بطولة الاحترافية", "تونسي", "تونس", "جزائري", "جزائر", "قطري", words("قطر"), "دوري نجوم", "إماراتي", "اماراتي", "أدنوك",
+        "عراقي", words("العراق"), "كويتي", words("الكويت"), "عماني", words("عمان"), "بحريني", words("البحرين"), "أردني",
+        words("الأردن"), "سوداني", "ليبي", "سوري", "لبناني", "يمني", "تايلندي", "ياباني", "كوري", "صيني", "هندي", "أسترالي",
+        "برازيلي", "أرجنتيني", "تركي", "برتغالي", "هولندي", "بلجيكي", "اسكتلندي", "أمريكي", "مكسيكي"
+    )
+
+    /**
+     * موضوع المقطع: ٠ الدوري السعودي أو الخمسة الكبرى، ١ لقطة نجم من خارجها،
+     * null لا يُعرض. قنوات الدوري السعودي وأنديته كل ما فيها سعودي.
+     */
+    fun tier(title: String, source: ClipSource): Int? {
+        if (source.saudi) return 0
+        if (bigFive.containsMatchIn(title) || saudiStrong.containsMatchIn(title)) return 0
+        val star = stars.containsMatchIn(title)
+        // «الأهلي» مع «المصري» أو «الزمالك» ليس الأهلي السعودي
+        if (otherLeagues.containsMatchIn(title)) return if (star) 1 else null
+        if (saudiClubs.containsMatchIn(title)) return 0
+        if (star) return 1
+        return if (source.broad) 0 else null
+    }
+
+    /**
+     * الترتيب: الأحدث أولاً بالأيام؛ وفي اليوم نفسه السعودي والخمسة الكبرى
+     * قبل لقطات النجوم، ثم الأحدث.
+     */
+    fun order(now: Long = System.currentTimeMillis()): Comparator<Clip> =
+        compareBy<Clip> { ((now - (it.published?.time ?: 0L)) / 86_400_000L).coerceAtLeast(0) }
+            .thenBy { it.tier }
+            .thenByDescending { it.published?.time ?: 0L }
 
     fun uploadsUrl(channelId: String) = "https://www.youtube.com/feeds/videos.xml?channel_id=$channelId"
 
@@ -311,6 +391,51 @@ class ClipsViewModel : ViewModel() {
         reload()
     }
 
+    /** سحب المستخدم للتحديث جارٍ. */
+    var refreshing by mutableStateOf(false)
+        private set
+    /** يزيد حين يضيف السحب جديداً، فتعود القائمة لأوّلها. */
+    var toTop by mutableIntStateOf(0)
+        private set
+
+    /**
+     * ما نُشر بعد آخر جلب يُضاف دون إعادة القائمة: بالسحب على أول مقطع يتصدّر
+     * الجديد، وفي التحديث التلقائي يُوضع بعد المقطع الظاهر فلا يقطعه.
+     * الخلاصة تُطلب من جديد إن مرّت دقيقة على آخر طلب لها.
+     */
+    fun refreshNew(manual: Boolean) {
+        if (isLoading || refreshing) return
+        if (clips.isEmpty()) {
+            reload()
+            return
+        }
+        if (manual) refreshing = true
+        viewModelScope.launch {
+            try {
+                val round = ConcurrentHashMap<String, Deferred<List<Clip>>>()
+                val fetched = withContext(Dispatchers.IO) {
+                    fetchAll(round, if (manual) FEED_WAIT else LATE_WAIT, maxAge = if (manual) 60 else 100)
+                }.filterNot { it.id in longIds }
+                val known = clips.mapTo(HashSet()) { it.id }
+                val added = fetched.filterNot { it.id in known }
+                if (added.isNotEmpty()) {
+                    clips = if (manual && page == 0) {
+                        (added + clips).sortedWith(ClipSources.order())
+                    } else {
+                        clips.take(page + 1) + (clips.drop(page + 1) + added).sortedWith(ClipSources.order())
+                    }
+                    if (manual && page == 0) toTop++
+                    val all = clips
+                    withContext(Dispatchers.IO) { save(all) }
+                }
+                loadedAt = System.currentTimeMillis()
+                Perf.log("clips refresh +${added.size} manual=$manual")
+            } finally {
+                refreshing = false
+            }
+        }
+    }
+
     fun reload() {
         if (isLoading) return
         isLoading = true
@@ -331,6 +456,8 @@ class ClipsViewModel : ViewModel() {
             val round = ConcurrentHashMap<String, Deferred<List<Clip>>>()
             val fetched = withContext(Dispatchers.IO) { fetchAll(round, FEED_WAIT) }.filterNot { it.id in longIds }
             Perf.log("clips net ${fetched.size} ${System.currentTimeMillis() - begin}ms")
+            Perf.log("clips tiers ${fetched.count { it.tier == 0 }}/${fetched.count { it.tier == 1 }}")
+            fetched.take(15).forEach { Perf.log("clip ${it.tier} ${it.channel} | ${it.title.take(70)}") }
             if (fetched.isNotEmpty()) {
                 if (fromSaved && page == 0) {
                     // لم يسحب بعد: يبدأ بالأحدث لا بأول المحفوظ القديم
@@ -359,7 +486,7 @@ class ClipsViewModel : ViewModel() {
                 errorMessage = null
                 loadedAt = System.currentTimeMillis()
                 val head = clips.take(page + 1)
-                clips = head + (clips.drop(page + 1) + added).sortedByDescending { it.published?.time ?: 0L }
+                clips = head + (clips.drop(page + 1) + added).sortedWith(ClipSources.order())
                 Perf.log("clips late +${added.size} ${System.currentTimeMillis() - begin}ms")
                 val all = clips
                 withContext(Dispatchers.IO) { save(all) }
@@ -370,15 +497,18 @@ class ClipsViewModel : ViewModel() {
     private fun readSaved(): List<Clip>? = runCatching {
         val file = savedFile?.takeIf { it.exists() && System.currentTimeMillis() - it.lastModified() < 2 * 86_400_000L }
             ?: return null
-        (ktJson.parseToJsonElement(file.readText()) as JsonArray).map { item ->
+        (ktJson.parseToJsonElement(file.readText()) as JsonArray).mapNotNull { item ->
             val row = item as JsonArray
             fun text(i: Int) = (row[i] as JsonPrimitive).content
+            val source = ClipSources.source(text(2)) ?: return@mapNotNull null
+            val tier = ClipSources.tier(text(1), source) ?: return@mapNotNull null
             Clip(
                 id = text(0),
                 title = text(1),
                 channel = text(2),
                 published = text(3).toLongOrNull()?.let(::Date),
-                vertical = text(4) == "1"
+                vertical = text(4) == "1",
+                tier = tier
             )
         }
     }.getOrNull()
@@ -409,7 +539,11 @@ class ClipsViewModel : ViewModel() {
      * [round]: طلبات هذه الجولة بعناوينها، فالانتظار الثاني الأطول ينتظر الطلب
      * نفسه ولا يرسل غيره.
      */
-    private suspend fun fetchAll(round: ConcurrentHashMap<String, Deferred<List<Clip>>>, wait: Long): List<Clip> = coroutineScope {
+    private suspend fun fetchAll(
+        round: ConcurrentHashMap<String, Deferred<List<Clip>>>,
+        wait: Long,
+        maxAge: Long = 600
+    ): List<Clip> = coroutineScope {
         val lists = ClipSources.channels.map { source ->
             async {
                 val feeds = buildList {
@@ -421,14 +555,16 @@ class ClipsViewModel : ViewModel() {
                         val job = round.getOrPut(url) {
                             background.async {
                                 val begin = System.currentTimeMillis()
-                                runCatching { YouTubeFeed.parse(Http.text(url, maxAgeSeconds = 600), shorts) }
+                                runCatching { YouTubeFeed.parse(Http.text(url, maxAgeSeconds = maxAge), shorts) }
                                     .getOrDefault(emptyList())
                                     .also { Perf.log("clips feed ${it.size} ${System.currentTimeMillis() - begin}ms ${source.name}") }
                             }
                         }
                         withTimeoutOrNull(wait) { job.await() } ?: emptyList()
                     }
-                }.awaitAll().flatten().distinctBy { it.id }.map { it.copy(channel = source.name) }
+                }.awaitAll().flatten().distinctBy { it.id }.mapNotNull { clip ->
+                    ClipSources.tier(clip.title, source)?.let { clip.copy(channel = source.name, tier = it) }
+                }
 
                 if (!source.checkEmbed) found
                 else found.map { clip -> async { clip.takeIf { limited(EMBED_WAIT, true) { embeddable(it.id) } } } }
@@ -437,7 +573,7 @@ class ClipsViewModel : ViewModel() {
         }.awaitAll()
 
         // الأحدث أولاً: اليوم، ثم أمس، ثم قبل أمس، وبعدها الأقدم.
-        lists.flatten().distinctBy { it.id }.sortedByDescending { it.published?.time ?: 0L }
+        lists.flatten().distinctBy { it.id }.sortedWith(ClipSources.order())
     }
 
     /**
@@ -460,9 +596,11 @@ class ClipsViewModel : ViewModel() {
 
     private val embedCache = ConcurrentHashMap<String, Boolean>()
 
-    private companion object {
-        const val FEED_WAIT = 5_000L
-        const val LATE_WAIT = 25_000L
-        const val EMBED_WAIT = 3_000L
+    companion object {
+        /** تحديث تلقائي ما دام التبويب ظاهراً. */
+        const val AUTO_REFRESH_MS = 120_000L
+        private const val FEED_WAIT = 5_000L
+        private const val LATE_WAIT = 25_000L
+        private const val EMBED_WAIT = 3_000L
     }
 }
