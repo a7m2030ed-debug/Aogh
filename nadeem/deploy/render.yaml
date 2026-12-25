@@ -1,0 +1,33 @@
+# Render: New → Blueprint → اختر المستودع، واكتب المسار nadeem/deploy/render.yaml
+# القرص الدائم ضروري: بدونه تضيع الحسابات والمحادثات مع كل نشر.
+services:
+  - type: web
+    name: nadeem
+    runtime: node
+    plan: starter
+    region: frankfurt
+    rootDir: nadeem
+    buildCommand: npm ci --omit=dev
+    startCommand: npm start
+    healthCheckPath: /healthz
+    envVars:
+      - key: NODE_VERSION
+        value: "22"
+      - key: DATA_DIR
+        value: /var/data
+      - key: TRUST_PROXY
+        value: "1"
+      - key: ANTHROPIC_API_KEY
+        sync: false          # تكتبه في اللوحة، لا في الملف
+      - key: SETUP_CODE
+        generateValue: true  # تجده في تبويب Environment
+      - key: MODEL
+        value: claude-opus-5-6
+      - key: USER_LIMIT_USD
+        value: "5"
+      - key: TOTAL_LIMIT_USD
+        value: "30"
+    disk:
+      name: nadeem-data
+      mountPath: /var/data
+      sizeGB: 1

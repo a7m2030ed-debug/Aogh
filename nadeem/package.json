@@ -1,0 +1,23 @@
+{
+  "name": "nadeem",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "description": "نديم — تطبيق محادثة ذكي بحسابات ودعوات، يعمل بنموذج Claude",
+  "main": "server.js",
+  "scripts": {
+    "start": "node --env-file-if-exists=.env --disable-warning=ExperimentalWarning server.js",
+    "test": "node --disable-warning=ExperimentalWarning --test test/*.test.js"
+  },
+  "engines": {
+    "node": ">=22.13"
+  },
+  "dependencies": {
+    "@anthropic-ai/sdk": "^1.25.0",
+    "@fontsource-variable/readex-pro": "^5.3.1",
+    "@fontsource/ibm-plex-sans-arabic": "^5.3.1",
+    "@highlightjs/cdn-assets": "^11.13.0",
+    "dompurify": "^3.5.2",
+    "marked": "^18.4.4"
+  }
+}

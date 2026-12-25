@@ -1,0 +1,17 @@
+# البناء من مجلد nadeem:  docker build -f deploy/Dockerfile -t nadeem .
+FROM node:22-alpine
+RUN apk add --no-cache tini
+WORKDIR /app
+COPY package.json package-lock.json ./
+RUN npm ci --omit=dev
+COPY server.js ./
+COPY lib ./lib
+COPY public ./public
+RUN mkdir -p /data && chown node:node /data
+USER node
+ENV NODE_ENV=production PORT=3000 DATA_DIR=/data
+VOLUME ["/data"]
+EXPOSE 3000
+HEALTHCHECK --interval=30s --timeout=5s --start-period=10s CMD wget -qO- http://127.0.0.1:3000/healthz >/dev/null || exit 1
+ENTRYPOINT ["/sbin/tini", "--"]
+CMD ["node", "--disable-warning=ExperimentalWarning", "server.js"]
