@@ -44,6 +44,8 @@ import kotlinx.coroutines.Job
 import kotlinx.coroutines.async
 import kotlinx.coroutines.awaitAll
 import kotlinx.coroutines.withTimeoutOrNull
+import kotlinx.coroutines.withContext
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlinx.serialization.Serializable
@@ -849,78 +851,106 @@ class ChannelsViewModel(
      * المرفقة شبكة الأمان: بلا شبكة أو بمصدر معطوب يرى ما بُني مع التطبيق
      * لا شاشة فارغة.
      */
-    private suspend fun catalogChannels(): List<Channel> {
-        val bundled = ktJson.decodeFromString<List<Channel>>(
+    private fun bundledCatalog(): List<Channel> =
+        ktJson.decodeFromString<List<Channel>>(
             context.assets.open("channels.json").bufferedReader().use { it.readText() }
         )
-        return try {
-            val body = Http.text(LiveData.CHANNELS, maxAgeSeconds = LiveData.MAX_AGE_SECONDS)
-            val remote = ktJson.decodeFromString<List<Channel>>(body)
-            // قائمة منشورة فارغة أو شبه فارغة تعني عطباً في المصدر لا حذفاً
-            // مقصوداً، فلا نُفرّغ شاشة المستخدم بناءً عليها.
-            if (remote.size >= maxOf(3, bundled.size / 3)) remote else bundled
-        } catch (error: Exception) {
-            bundled
-        }
+
+    /** آخر قائمة وصلت من الشبكة، محفوظة على الجهاز. */
+    private val catalogFile by lazy { java.io.File(context.filesDir, "channels-catalog.json") }
+
+    private fun savedCatalog(): List<Channel>? = try {
+        if (catalogFile.exists()) ktJson.decodeFromString<List<Channel>>(catalogFile.readText()) else null
+    } catch (_: Exception) {
+        null
+    }
+
+    /** القائمة المنشورة، أو null إن تعذّرت أو بدت معطوبة. */
+    private suspend fun remoteCatalog(bundledSize: Int): List<Channel>? = try {
+        val body = Http.text(LiveData.CHANNELS, maxAgeSeconds = LiveData.MAX_AGE_SECONDS)
+        val remote = ktJson.decodeFromString<List<Channel>>(body)
+        // قائمة منشورة فارغة أو شبه فارغة تعني عطباً في المصدر لا حذفاً
+        // مقصوداً، فلا نُفرّغ شاشة المستخدم بناءً عليها.
+        if (remote.size >= maxOf(3, bundledSize / 3)) {
+            withContext(Dispatchers.IO) {
+                runCatching {
+                    val temp = java.io.File(catalogFile.path + ".tmp")
+                    temp.writeText(body)
+                    temp.renameTo(catalogFile)
+                }
+            }
+            remote
+        } else null
+    } catch (error: CancellationException) {
+        throw error
+    } catch (_: Exception) {
+        null
     }
 
     fun reload() {
         loaded = true
         isLoading = true
         viewModelScope.launch {
-            val collected = mutableListOf<Channel>()
-            val errors = mutableListOf<String>()
+            // المحفوظة على الجهاز (أو المرفقة بالتطبيق) تظهر فوراً وتبدأ قناة
+            // البداية بها؛ كانت القائمة تُنتظر من الشبكة في كل فتح للتطبيق.
+            val bundled = withContext(Dispatchers.IO) { runCatching { bundledCatalog() }.getOrDefault(emptyList()) }
+            val local = withContext(Dispatchers.IO) { savedCatalog() } ?: bundled
+            publish(local, emptyList())
+            val remote = remoteCatalog(bundled.size)
+            if (remote != null && remote != local) publish(remote, emptyList())
+            else if (remote == null && local.isEmpty()) publish(emptyList(), listOf(AppText.get(R.string.channels_read_failed, "")))
+            warmUp()
+        }
+    }
 
-            try {
-                val catalog = catalogChannels()
-                // القنوات الرياضية وحدها؛ التجريبية تبقى لمن فعّلها لأنها تفيد في
-                // اختبار التشغيل والنقل للتلفزيون.
-                collected += catalog.filter {
-                    if (it.isDemo) settings.showDemoChannels else it.kind == ChannelKind.SPORTS
-                }
-            } catch (error: Exception) {
-                errors += AppText.get(R.string.channels_read_failed, error.message.orEmpty())
+    private suspend fun publish(catalog: List<Channel>, catalogErrors: List<String>) {
+        val collected = mutableListOf<Channel>()
+        val errors = catalogErrors.toMutableList()
+        // القنوات الرياضية وحدها؛ التجريبية تبقى لمن فعّلها لأنها تفيد في
+        // اختبار التشغيل والنقل للتلفزيون.
+        collected += catalog.filter {
+            if (it.isDemo) settings.showDemoChannels else it.kind == ChannelKind.SPORTS
+        }
+
+        for (raw in settings.playlists) {
+            val entry = PlaylistEntry.decode(raw)
+            val single = Channel(
+                name = entry.name ?: AppText.get(R.string.default_channel_name),
+                group = AppText.get(R.string.my_channels),
+                url = entry.url
+            )
+            if (PlaylistEntry.isDirectVideo(entry.url)) {
+                collected += single
+                continue
             }
-
-            for (raw in settings.playlists) {
-                val entry = PlaylistEntry.decode(raw)
-                val single = Channel(
-                    name = entry.name ?: AppText.get(R.string.default_channel_name),
-                    group = AppText.get(R.string.my_channels),
-                    url = entry.url
-                )
-                if (PlaylistEntry.isDirectVideo(entry.url)) {
+            try {
+                val body = Http.text(entry.url, maxAgeSeconds = 1800)
+                if (PlaylistEntry.isStream(body)) {
                     collected += single
                     continue
                 }
-                try {
-                    val body = Http.text(entry.url, maxAgeSeconds = 1800)
-                    if (PlaylistEntry.isStream(body)) {
-                        collected += single
-                        continue
-                    }
-                    val parsed = parsePlaylist(body, entry.url)
-                    if (parsed.isEmpty()) {
-                        errors += AppText.get(R.string.playlist_no_channels, entry.label)
-                    } else {
-                        collected += parsed
-                    }
-                } catch (error: Exception) {
-                    errors += AppText.get(R.string.playlist_error, entry.label, error.message.orEmpty())
+                val parsed = parsePlaylist(body, entry.url)
+                if (parsed.isEmpty()) {
+                    errors += AppText.get(R.string.playlist_no_channels, entry.label)
+                } else {
+                    collected += parsed
                 }
+            } catch (error: CancellationException) {
+                throw error
+            } catch (error: Exception) {
+                errors += AppText.get(R.string.playlist_error, entry.label, error.message.orEmpty())
             }
-
-            ChannelsDebug.testStream?.let { url ->
-                val test = Channel(name = "اختبار البث", group = "اختبار", url = url)
-                collected.add(0, test)
-                settings.lastChannelId = test.id
-            }
-            channels = collected.distinctBy { it.id }.filter { it.isPlayable }
-            loadErrors = errors
-            isLoading = false
-            preload()
-            warmUp()
         }
+
+        ChannelsDebug.testStream?.let { url ->
+            val test = Channel(name = "اختبار البث", group = "اختبار", url = url)
+            collected.add(0, test)
+            settings.lastChannelId = test.id
+        }
+        channels = collected.distinctBy { it.id }.filter { it.isPlayable }
+        loadErrors = errors
+        isLoading = false
+        preload()
     }
 
     /**
