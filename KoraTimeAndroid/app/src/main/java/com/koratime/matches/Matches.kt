@@ -791,7 +791,11 @@ class MatchesViewModel(private val settings: Settings) : ViewModel() {
                 Perf.log("matches feed ${System.currentTimeMillis() - begin}ms")
             }
             // أيام الأسبوع الماضي تُجهَّز الآن، فالسحب للأعلى يجدها
-            if (!showAllLeagues && hasMine) prefetchPast()
+            if (!showAllLeagues && hasMine) {
+                prefetchPast()
+                // والأسبوع القادم الثاني، فالنزول لآخر القائمة يجده جاهزاً
+                prefetchFuture()
+            }
         }
     }
 

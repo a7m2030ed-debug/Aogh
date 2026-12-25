@@ -393,7 +393,7 @@ class ChannelsViewModel(
                 // بدأ المشغّل عند المسافة المطلوبة نفسها (طول المقطع معروف من قبل):
                 // القفز الآن يلغي المقطع الذي يُنزَّل ويطلب غيره فيتأخر أول ظهور.
                 // فرق أقل من مقطع سببه بداية المقطع لا بُعد عن المباشر.
-                val slack = if (known > 0) known + 1_500 else 1_500
+                val slack = if (known > 0) known + 1_500L else 1_500L
                 catchUpToLive(slackMs = slack, reason = "tune")
             }
         }
