@@ -5,14 +5,16 @@ import path from "node:path";
 import zlib from "node:zlib";
 import crypto from "node:crypto";
 import { cfg } from "./lib/config.js";
-import { one, all, run, tx, filePath, sweep, spent, spentAll, close } from "./lib/db.js";
+import { one, all, run, tx, filePath, sweep, spent, spentAll, day, close } from "./lib/db.js";
 import * as auth from "./lib/auth.js";
 import { hasKey } from "./lib/ai.js";
+import { hasMail } from "./lib/mail.js";
 import * as runs from "./lib/runs.js";
 
 const { Fail } = auth;
 const MB = 1024 * 1024;
 const FILE_MAX = 15 * MB, CHAT_FILES_MAX = 20 * MB, TEXT_MAX = 100_000, STORE_MAX = 500 * MB;
+const FREE = { text: 8000, chat: 60_000, tokens: 8000 }; // طول الرسالة، وطول المحادثة، وطول الرد
 
 /* رمز الإعداد الأول: يمنع غيرك من إنشاء حساب المالك قبلك */
 const setupCode = cfg.setupCode || crypto.randomBytes(4).toString("hex");
@@ -45,7 +47,7 @@ async function readJson(req) {
 }
 const cookie = (req) => /(?:^|;\s*)nadeem=([\w-]+)/.exec(req.headers.cookie || "")?.[1];
 const isHttps = (req) => (cfg.trustProxy && String(req.headers["x-forwarded-proto"]).split(",")[0] === "https") || !!req.socket.encrypted;
-const ipOf = (req) => (cfg.trustProxy && String(req.headers["x-forwarded-for"] || "").split(",").pop().trim()) || req.socket.remoteAddress;
+const ipOf = (req) => (cfg.trustProxy && cfg.ipHeader && req.headers[cfg.ipHeader]) || (cfg.trustProxy && String(req.headers["x-forwarded-for"] || "").split(",").pop().trim()) || req.socket.remoteAddress;
 function setCookie(req, res, value) {
   res.setHeader("set-cookie",
     `nadeem=${value}; Path=/; HttpOnly; SameSite=Lax; Max-Age=${value ? 60 * 86400 : 0}${isHttps(req) ? "; Secure" : ""}`);
@@ -82,10 +84,14 @@ const statics = new Map([
     f.isDirectory() ? walk(path.join(dir, f.name), base + f.name + "/") : statics.set(base + f.name, path.join(dir, f.name));
 })(path.join(cfg.root, "public"), "/");
 statics.set("/", statics.get("/index.html"));
+statics.set("/privacy", statics.get("/privacy.html"));
+const esc = (t) => t.replace(/[&<>"]/g, (c) => `&#${c.charCodeAt(0)};`);
 
 const loaded = new Map();
 for (const [url, file] of statics) {
-  const raw = fs.readFileSync(file), type = TYPES[path.extname(file)] || "application/octet-stream";
+  let raw = fs.readFileSync(file);
+  if (file.endsWith("privacy.html")) raw = Buffer.from(raw.toString("utf8").replaceAll("{{SUPPORT}}", esc(cfg.support || "صاحب التطبيق")));
+  const type = TYPES[path.extname(file)] || "application/octet-stream";
   loaded.set(url, {
     raw, type, etag: '"' + crypto.createHash("sha1").update(raw).digest("base64url") + '"',
     gz: /text|javascript|json|svg/.test(type) ? zlib.gzipSync(raw) : null,
@@ -107,7 +113,10 @@ function serveStatic(req, res, url) {
 /* ================= المحادثات ================= */
 const publicUser = (u) => ({
   id: u.id, name: u.name, username: u.username, role: u.role, about: u.about,
-  limit: u.limit_usd, spent: spent(u.id), ready: hasKey(),
+  ...(u.role === "free"
+    ? { free: true, email: u.email, daily: cfg.daily, left: Math.max(0, cfg.daily - auth.usedToday(u)), extras: cfg.freeExtras, support: cfg.support }
+    : { limit: u.limit_usd, spent: spent(u.id), extras: true }),
+  ready: hasKey(),
 });
 function chatOf(user, id) {
   const c = one("SELECT * FROM chats WHERE id = ? AND user_id = ?", id, user.id);
@@ -120,17 +129,30 @@ function mayRun(user, chatId) {
   if (runs.countOf(user.id) >= 2) throw new Fail(429, "two_running");
   if (spent(user.id) >= user.limit_usd) throw new Fail(402, "limit");
   if (spentAll() >= cfg.totalLimit) throw new Fail(402, "total_limit");
+  if (user.role === "free" && auth.usedToday(user) >= cfg.daily) throw new Fail(402, "daily");
 }
 const titleFrom = (t) => {
   const s = t.replace(/\s+/g, " ").trim();
   return s.length > 48 ? s.slice(0, 48).replace(/\s\S*$/, "") + "…" : s;
 };
 
+/* يبدأ الرد، ويطبق قيود المجاني: عدّاد اليوم وبلا إضافات */
+function reply(user, chatId, b) {
+  const free = user.role === "free", extras = !free || cfg.freeExtras;
+  if (free) auth.countToday(user, 1);
+  runs.start(chatId, user, {
+    search: extras && !!b.search, deep: extras && !!b.deep,
+    ...(free && { maxTokens: FREE.tokens, onLost: () => auth.countToday(user, -1) }),
+  });
+}
+
 function send(user, b) {
   const text = String(b.text || "").trim();
   const ids = Array.isArray(b.files) ? [...new Set(b.files.map(String))].slice(0, 8) : [];
   if (!text && !ids.length) throw new Fail(400, "empty_message");
-  if (text.length > TEXT_MAX) throw new Fail(413, "too_long");
+  const free = user.role === "free";
+  if (text.length > (free ? FREE.text : TEXT_MAX)) throw new Fail(413, "too_long");
+  if (free && ids.length && !cfg.freeExtras) throw new Fail(403, "extras");
   if (b.chatId) chatOf(user, String(b.chatId));
   mayRun(user, b.chatId);
   const chatId = b.chatId ? String(b.chatId) : auth.id();
@@ -151,11 +173,13 @@ function send(user, b) {
     });
     run("INSERT INTO messages (chat_id,role,text,files,created) VALUES (?,'user',?,?,?)", chatId, text, JSON.stringify(files), now);
     run("UPDATE chats SET updated = ? WHERE id = ?", now, chatId);
+    // كل رد يعيد إرسال المحادثة كاملة، فالطويلة تكلف أضعافًا
+    if (free && one("SELECT SUM(LENGTH(text)) n FROM messages WHERE chat_id = ?", chatId).n > FREE.chat) throw new Fail(413, "long_chat");
     // كل مرفقات المحادثة تُرسل مع كل رد، وللطلب الواحد سقف حجم
     const total = all("SELECT files FROM messages WHERE chat_id = ?", chatId).flatMap((m) => JSON.parse(m.files)).reduce((s, f) => s + f.size, 0);
     if (total > CHAT_FILES_MAX) throw new Fail(413, "chat_files");
   });
-  runs.start(chatId, user, { search: !!b.search, deep: !!b.deep });
+  reply(user, chatId, b);
   return { chatId };
 }
 
@@ -165,7 +189,7 @@ function regenerate(user, id, b) {
   const last = one("SELECT id FROM messages WHERE chat_id = ? AND role = 'user' ORDER BY id DESC LIMIT 1", id);
   if (!last) throw new Fail(400, "empty_message");
   run("DELETE FROM messages WHERE chat_id = ? AND id > ?", id, last.id);
-  runs.start(id, user, { search: !!b.search, deep: !!b.deep });
+  reply(user, id, b);
   return { chatId: id };
 }
 
@@ -177,7 +201,7 @@ function stream(req, res, user, id) {
     if (ev.type === "done" || ev.type === "error" || ev.type === "idle") res.end();
   };
   const off = runs.follow(id, put);
-  if (!off) return put({ type: "idle" });
+  if (!off) return put(runs.takeMissed(id) || { type: "idle" });
   const beat = setInterval(() => res.write(": .\n\n"), 15000);
   res.on("close", () => { clearInterval(beat); off(); });
 }
@@ -197,6 +221,7 @@ function sniff(buf) {
   throw new Fail(415, "file_type");
 }
 async function upload(req, user) {
+  if (user.role === "free" && !cfg.freeExtras) throw new Fail(403, "extras");
   const buf = await readBody(req, FILE_MAX);
   if (!buf.length) throw new Fail(400, "empty_file");
   const type = sniff(buf);
@@ -232,10 +257,17 @@ const limitOf = (v) => {
 };
 function adminView() {
   return {
-    members: all("SELECT * FROM users ORDER BY created").map((u) => ({
+    members: all("SELECT * FROM users WHERE role <> 'free' ORDER BY created").map((u) => ({
       id: u.id, name: u.name, username: u.username, role: u.role, disabled: !!u.disabled, limit: u.limit_usd, spent: spent(u.id),
     })),
     invites: all("SELECT hash, label, limit_usd AS 'limit', expires FROM invites WHERE user_id IS NULL AND expires > ? ORDER BY created DESC", Date.now()),
+    customers: cfg.open && {
+      total: one("SELECT COUNT(*) n FROM users WHERE role = 'free'").n,
+      fresh: one("SELECT COUNT(*) n FROM users WHERE role = 'free' AND created > ?", Date.now() - 7 * 864e5).n,
+      ...one("SELECT COUNT(*) active, COALESCE(SUM(n),0) messages FROM daily WHERE day = ? AND n > 0", day()),
+      daily: cfg.daily, mail: hasMail(),
+    },
+    reports: all("SELECT r.id, r.text, r.reason, r.created, u.email FROM reports r LEFT JOIN users u ON u.id = r.user_id ORDER BY r.id DESC LIMIT 50"),
     spent: spentAll(), total: cfg.totalLimit, model: cfg.model, defaultLimit: cfg.userLimit,
   };
 }
@@ -244,6 +276,15 @@ async function admin(req, res, me, method, parts) {
   if (me.role !== "owner") throw new Fail(403, "owner_only");
   const [what, id, act] = parts;
   if (method === "GET" && !what) return json(res, 200, adminView());
+  if (method === "GET" && what === "find") {
+    const like = "%" + String(id || "").trim().slice(0, 100).replace(/[\\%_]/g, "\\$&") + "%";
+    return json(res, 200, all(`SELECT * FROM users WHERE role = 'free' AND (email LIKE ? ESCAPE '\\' OR name LIKE ? ESCAPE '\\') ORDER BY created DESC LIMIT 20`, like, like)
+      .map((u) => ({ id: u.id, name: u.name, email: u.email, role: u.role, disabled: !!u.disabled, today: auth.usedToday(u), created: u.created })));
+  }
+  if (method === "DELETE" && what === "reports" && id) {
+    run("DELETE FROM reports WHERE id = ?", +id || 0);
+    return json(res, 200, { ok: true });
+  }
   if (what === "invites") {
     if (method === "POST") {
       const b = await readJson(req);
@@ -258,6 +299,7 @@ async function admin(req, res, me, method, parts) {
     const u = one("SELECT * FROM users WHERE id = ?", id);
     if (!u) throw new Fail(404, "no_user");
     if (method === "POST" && act === "reset") {
+      if (u.role === "free") throw new Fail(400, "no_user");
       run("DELETE FROM invites WHERE user_id = ?", id);
       return json(res, 200, { token: auth.invite({ label: u.name, userId: id }) });
     }
@@ -295,7 +337,7 @@ async function route(req, res) {
   }
   if (method !== "GET") sameSite(req);
   const [what, id, act, ...rest] = url.pathname.slice(5).split("/");
-  const at = `${method} ${what}${id ? "/:" : ""}${act ? "/" + act : ""}`;
+  const at = `${method} ${what}${id ? (what === "email" ? "/" + id : "/:") : ""}${act ? "/" + act : ""}`;
   const enter = (uid) => {
     setCookie(req, res, auth.openSession(uid));
     json(res, 200, publicUser(one("SELECT * FROM users WHERE id = ?", uid)));
@@ -309,6 +351,14 @@ async function route(req, res) {
       const b = await readJson(req);
       if (!auth.same(String(b.code || "").trim(), setupCode)) { auth.failed("setup"); throw new Fail(403, "setup_code"); }
       return enter(await auth.addUser(b, "owner", cfg.totalLimit, () => { if (!needsSetup()) throw new Fail(403, "setup_done"); }));
+    }
+    case "POST email/start": {
+      await auth.emailStart(await readJson(req), ipOf(req));
+      return json(res, 200, { ok: true });
+    }
+    case "POST email/verify": {
+      const uid = auth.emailVerify(await readJson(req), ipOf(req));
+      return uid ? enter(uid) : json(res, 200, { fresh: true });
     }
     case "POST login": return enter(await auth.login(await readJson(req), ipOf(req)));
     case "POST invite": {
@@ -330,10 +380,10 @@ async function route(req, res) {
   }
 
   const me = auth.userOf(cookie(req));
-  if (!me) return json(res, 401, { error: "login", setup: needsSetup() });
+  if (!me) return json(res, 401, { error: "login", setup: needsSetup(), ...(cfg.open && { open: true }) });
 
   /* بعد الدخول */
-  if (what === "admin") return admin(req, res, me, method, [id, act, ...rest].filter(Boolean));
+  if (what === "admin") return admin(req, res, me, method, [id, act, ...rest].filter(Boolean).map(decodeURIComponent));
   switch (at) {
     case "GET me": return json(res, 200, publicUser(me));
     case "PATCH me": {
@@ -342,6 +392,22 @@ async function route(req, res) {
       if (!name) throw new Fail(400, "name");
       run("UPDATE users SET name = ?, about = ? WHERE id = ?", name, String(b.about ?? me.about).trim().slice(0, 4000), me.id);
       return json(res, 200, publicUser(one("SELECT * FROM users WHERE id = ?", me.id)));
+    }
+    case "DELETE me":
+      if (me.role === "owner") throw new Fail(400, "owner_self");
+      await runs.stopUser(me.id);
+      run("DELETE FROM users WHERE id = ?", me.id);
+      sweep();
+      setCookie(req, res, "");
+      return json(res, 200, { ok: true });
+    case "POST report": {
+      const b = await readJson(req);
+      const m = one("SELECT m.text FROM messages m JOIN chats c ON c.id = m.chat_id WHERE m.id = ? AND m.role = 'assistant' AND c.user_id = ?", +b.message || 0, me.id);
+      if (!m) throw new Fail(404, "no_message");
+      auth.guard("report:" + me.id, 20);
+      auth.failed("report:" + me.id);
+      run("INSERT INTO reports (user_id,text,reason,created) VALUES (?,?,?,?)", me.id, m.text.slice(0, 5000), String(b.reason || "").trim().slice(0, 500), Date.now());
+      return json(res, 200, { ok: true });
     }
     case "POST password": {
       const b = await readJson(req);
@@ -414,6 +480,7 @@ setInterval(sweep, 36e5).unref();
 server.listen(cfg.port, cfg.host, () => {
   console.log(`نديم يعمل على المنفذ ${server.address().port} — النموذج ${cfg.model}`);
   if (needsSetup()) console.log(`رمز الإعداد الأول: ${setupCode}`);
+  if (cfg.open && !hasMail()) console.warn("تنبيه: التسجيل مفتوح لكن MAIL_USER و MAIL_PASS غير مضبوطين — لن تصل رموز الدخول.");
   if (!hasKey()) console.warn("تنبيه: لا يوجد ANTHROPIC_API_KEY — التطبيق يفتح لكنه لن يرد.");
 });
 

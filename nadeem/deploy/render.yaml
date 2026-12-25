@@ -22,11 +22,21 @@ services:
       - key: SETUP_CODE
         generateValue: true  # تجده في تبويب Environment
       - key: MODEL
-        value: claude-opus-5-6
+        value: claude-haiku-5-5   # الأرخص، مناسب لعملاء مجانيين
       - key: USER_LIMIT_USD
         value: "5"
       - key: TOTAL_LIMIT_USD
-        value: "30"
+        value: "100"           # سقف الشهر للجميع بالدولار، بعده يتوقف الرد
+      - key: OPEN_SIGNUP
+        value: "1"
+      - key: DAILY_MESSAGES
+        value: "20"
+      - key: MAIL_USER
+        sync: false          # إيميل Gmail مخصص للتطبيق، ويظهر للعملاء كإيميل الدعم
+      - key: MAIL_PASS
+        sync: false          # «كلمة مرور التطبيقات» من حساب Google، لا كلمة مرورك
+      - key: IP_HEADER
+        value: cf-connecting-ip
     disk:
       name: nadeem-data
       mountPath: /var/data

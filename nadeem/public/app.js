@@ -5,6 +5,11 @@ const $ = (s, r = document) => r.querySelector(s);
 const app = $("#app");
 // في تطبيق الأندرويد يحل NadeemLocal محل الخادم: نفس الطلبات، والبيانات على الجهاز (android/local.js)
 const L = window.NadeemLocal || null;
+// تطبيق العملاء: نفس الواجهة من الخادم داخل غلاف أندرويد يعطيها الصوت والنسخ
+const N = (!L && window.NadeemNative) || null;
+let heard = null;
+if (N) window.NadeemHost = { onSpeech: (t) => { heard?.(t); heard = null; } };
+const H = L || (N && { copy: async (t) => N.copy(t), mic: () => new Promise((ok) => { heard = ok; N.listen(); }) });
 
 function h(tag, props = {}, ...kids) {
   const e = document.createElement(tag);
@@ -23,7 +28,7 @@ const PATHS = {
   stop: "M7 7h10v10H7z", copy: "M9 9h11v11H9zM5 15H4V4h11v1", redo: "M20 11a8 8 0 1 0-2.300 6.300M20 4v7h-7", edit: "M4 20h4L19 9l-4-4L4 16zM13 7l4 4",
   dots: "M5 12h.01M12 12h.01M19 12h.01", web: "M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18zM3 12h18M12 3c3 3 3 15 0 18M12 3c-3 3-3 15 0 18",
   deep: "M12 3a6 6 0 0 0-3.500 10.900V17h7v-3.100A6 6 0 0 0 12 3zM9.500 20.500h5", clip: "M20 11l-8.500 8.500a5 5 0 0 1-7-7L13 4a3.500 3.500 0 0 1 5 5l-8.500 8.500a1.800 1.800 0 0 1-2.600-2.600L14.500 7.500",
-  mic: "M12 3a3 3 0 0 0-3 3v6a3 3 0 0 0 6 0V6a3 3 0 0 0-3-3zM5 11a7 7 0 0 0 14 0M12 18v3", file: "M6 3h8l4 4v14H6zM14 3v4h4",
+  flag: "M6 21V4h12l-3 4 3 4H6", mic: "M12 3a3 3 0 0 0-3 3v6a3 3 0 0 0 6 0V6a3 3 0 0 0-3-3zM5 11a7 7 0 0 0 14 0M12 18v3", file: "M6 3h8l4 4v14H6zM14 3v4h4",
 };
 function ic(n) {
   const s = document.createElementNS("http://www.w3.org/2000/svg", "svg"), p = document.createElementNS(s.namespaceURI, "path");
@@ -74,9 +79,22 @@ const SAY = {
   rejected: "ما انقبل الطلب. قد تكون المحادثة طويلة جدًا أو الملف تالفًا. جرّب محادثة جديدة.",
   refused: "ما أقدر أساعد في هذا الطلب. عدّل رسالتك وحاول.",
   empty: "ما وصل رد. حاول مرة ثانية.",
+  email: "اكتب الإيميل كامل، مثل name@gmail.com.",
+  code_bad: "الرمز غير صحيح. تأكد من آخر رسالة وصلتك.",
+  code_old: "الرمز انتهى. اطلب رمزًا جديدًا.",
+  code_wait: "أرسلنا لك رمزًا قبل قليل. انتظر دقيقة قبل ما تطلب غيره.",
+  code_many: "طلبت رموزًا كثيرة. حاول بعد ساعة.",
+  agree: "لازم توافق عشان تكمّل.",
+  mail: "ما قدرنا نرسل الرمز الآن. حاول بعد شوي.",
+  closed: "التسجيل مقفل حاليًا.",
+  daily: "خلصت رسائلك المجانية اليوم. تتجدد بعد منتصف الليل.",
+  long_chat: "المحادثة وصلت أقصى طول. ابدأ محادثة جديدة.",
+  extras: "الملفات غير متاحة في النسخة المجانية.",
+  paused: "نديم متوقف مؤقتًا. حاول في وقت ثاني.",
 };
 Object.assign(SAY, L?.say);
-const say = (code) => SAY[code] || SAY.server;
+const OWNER_ONLY = ["key", "billing", "model", "limit", "total_limit"]; // أعطال تخص المالك، لا يفهمها العميل
+const say = (code) => (S.me?.free && OWNER_ONLY.includes(code) ? SAY.paused : SAY[code] || SAY.server);
 
 async function api(method, path, body, headers) {
   if (L) return L.api(method, path, body, headers);
@@ -90,7 +108,7 @@ async function api(method, path, body, headers) {
   } catch { throw { code: "offline" }; }
   const d = await r.json().catch(() => ({ error: "server" }));
   if (r.ok) return d;
-  if (r.status === 401 && d.error === "login" && S.me) { S.me = null; leave(); auth("login"); }
+  if (r.status === 401 && d.error === "login" && S.me) { S.me = null; leave(); auth(d.open ? "email" : "login"); }
   throw { code: d.error, ...d };
 }
 
@@ -103,7 +121,7 @@ function toast(t) {
   toastT = setTimeout(() => e.classList.remove("on"), 3500);
 }
 async function copy(t) {
-  try { await (L ? L.copy(t) : navigator.clipboard.writeText(t)); toast("انتسخ"); } catch { toast("ما قدرت أنسخ. حدّد النص وانسخه."); }
+  try { await (H ? H.copy(t) : navigator.clipboard.writeText(t)); toast("انتسخ"); } catch { toast("ما قدرت أنسخ. حدّد النص وانسخه."); }
 }
 
 /* ---- نوافذ ---- */
@@ -143,7 +161,60 @@ const keyField = () => field("مفتاح Claude (اختياري)", { name: "key"
 const latin = { autocapitalize: "none", spellcheck: false, dir: "ltr" };
 const inviteToken = () => /^#join=([\w-]+)$/.exec(location.hash)?.[1];
 
+/* دخول العملاء: إيميل، ثم رمز، ثم الاسم والموافقة لمن يسجل أول مرة */
+function emailAuth() {
+  const err = h("p", { class: "err", role: "alert" }), form = h("form", {});
+  let email = "", code = "", timer;
+  const legal = () => h("a", { href: "/privacy", target: N ? null : "_blank" }, "سياسة الخصوصية");
+  const enter = (me) => { S.me = me; history.replaceState(null, "", "/"); shell(); };
+  const step = (title, text, submit, ...body) => {
+    clearInterval(timer);
+    err.textContent = "";
+    const f = h("form", { onsubmit: onSubmit(err, submit) }, h("h1", {}, title), h("p", {}, text), body);
+    $(".auth form", app).replaceWith(f);
+    f.querySelector("input")?.focus({ preventScroll: true });
+  };
+  const askMail = () => step("نديم", "اسأل واكتب وترجم وافهم أي موضوع. مجانًا.", async (v) => { email = v.email.trim(); await api("POST", "email/start", { email }); askCode(); },
+    field("إيميلك", { name: "email", type: "email", required: true, autocomplete: "email", inputMode: "email", placeholder: "name@gmail.com", value: email, ...latin }, "نرسل لك رمز دخول. ما تحتاج كلمة مرور."),
+    err, h("button", { class: "btn", type: "submit" }, "أرسل الرمز"),
+    h("p", { class: "hint" }, legal(), " · ", h("button", { type: "button", class: "link", onclick: () => auth("login") }, "عندي اسم مستخدم")));
+  const askCode = () => {
+    const again = h("button", { type: "button", class: "link", disabled: true, onclick: async () => {
+      again.disabled = true;
+      try { await api("POST", "email/start", { email }); toast("أرسلنا رمزًا جديدًا"); err.textContent = ""; count(); } catch (e) { err.textContent = say(e.code); again.disabled = false; }
+    } });
+    const count = () => {
+      let s = 60;
+      clearInterval(timer);
+      const tick = () => { again.disabled = s > 0; again.textContent = s > 0 ? `إرسال رمز جديد بعد ${s} ثانية` : "أرسل رمزًا جديدًا"; if (s-- <= 0) clearInterval(timer); };
+      tick();
+      timer = setInterval(tick, 1000);
+    };
+    step("اكتب الرمز", ["أرسلنا رمزًا من 6 أرقام إلى ", h("bdi", {}, email), ". إذا ما لقيته شف الرسائل غير المرغوبة."], async (v) => {
+      // أرقام عربية من بعض لوحات المفاتيح
+      code = v.code.replace(/[٠-٩]/g, (d) => d.charCodeAt(0) - 0x660).replace(/\D/g, "");
+      const r = await api("POST", "email/verify", { email, code });
+      r.fresh ? askName() : enter(r);
+    },
+      field("الرمز", { name: "code", required: true, autocomplete: "one-time-code", inputMode: "numeric", maxLength: 12, class: "code", dir: "ltr" }),
+      err, h("button", { class: "btn", type: "submit" }, "متابعة"),
+      h("p", { class: "hint" }, again, " · ", h("button", { type: "button", class: "link", onclick: askMail }, "تغيير الإيميل")));
+    count();
+  };
+  const askName = () => step("أهلًا بك", "باقي خطوة وحدة وتبدأ.", async (v) => enter(await api("POST", "email/verify", { email, code, name: v.name, agree: v.agree === "on" })),
+    field("وش نناديك؟", { name: "name", required: true, autocomplete: "given-name", maxLength: 40 }),
+    h("div", { class: "consent" }, h("b", {}, "وين تروح رسائلك؟"),
+      h("p", {}, "الردود يكتبها ذكاء اصطناعي من شركة خارجية اسمها Anthropic. نرسل لها اسمك ونص محادثاتك عشان ترد عليك، وما نرسل لها إيميلك.")),
+    h("label", { class: "check" }, h("input", { type: "checkbox", name: "agree", required: true }), h("span", {}, "عمري 18 سنة أو أكثر، وأوافق على إرسال رسائلي إلى Anthropic وعلى ", legal(), ".")),
+    err, h("button", { class: "btn", type: "submit" }, "ابدأ"));
+  document.title = "نديم";
+  app.replaceChildren(h("div", { class: "auth" }, form, h("div", { class: "sadu", role: "img", "aria-label": "نقشة سدو" })));
+  askMail();
+}
+
 async function auth(mode) {
+  if (mode === "email" && !inviteToken()) return emailAuth();
+  if (mode === "email") mode = "login";
   let inv = null, bad = null;
   const tk = inviteToken();
   if (tk) {
@@ -172,6 +243,7 @@ async function auth(mode) {
       mode !== "reset" && mode !== "local" && field("اسم المستخدم", { name: "username", required: true, autocomplete: "username", ...latin }, fresh && "حروف إنجليزية أو أرقام، مثل ahmad99"),
       mode !== "local" && field("كلمة المرور", { name: "password", type: "password", required: true, autocomplete: fresh ? "new-password" : "current-password", ...latin }, fresh && "8 أحرف على الأقل"),
       err, h("button", { class: "btn", type: "submit" }, T[2]),
+      mode === "join" && h("p", { class: "hint" }, "ردود نديم يكتبها ذكاء اصطناعي من شركة Anthropic، وتصلها رسائلك واسمك. بإنشاء الحساب توافق على ", h("a", { href: "/privacy", target: N ? null : "_blank" }, "سياسة الخصوصية"), "."),
       mode === "login" && h("p", { class: "hint" }, "نسيت كلمة المرور؟ اطلب من صاحب التطبيق رابطًا جديدًا.")),
     h("div", { class: "sadu", role: "img", "aria-label": "نقشة سدو" })));
 }
@@ -212,13 +284,14 @@ function shell() {
     mem.set(k, S[k]);
     e.currentTarget.setAttribute("aria-pressed", String(S[k]));
   } }, ic(icon), h("span", {}, label));
+  const X = L || S.me.extras; // البحث والملفات والتعمّق
   U.go = h("button", { type: "submit", class: "go" });
   U.mic = mic();
   const dock = h("form", { class: "dock col", onsubmit: (e) => { e.preventDefault(); S.live ? stop() : submit(); } },
     h("div", { class: "box" }, U.editing, U.pend, U.text,
       h("div", { class: "bar" },
-        h("button", { type: "button", class: "icon", "aria-label": "إرفاق صورة أو ملف", title: "إرفاق صورة أو ملف", onclick: () => U.pick.click() }, ic("clip")), U.pick,
-        tog("search", "web", "بحث", "يبحث في الويب قبل الرد"), tog("deep", "deep", "تعمّق", "يفكر أطول للأسئلة الصعبة"),
+        X && h("button", { type: "button", class: "icon", "aria-label": "إرفاق صورة أو ملف", title: "إرفاق صورة أو ملف", onclick: () => U.pick.click() }, ic("clip")), U.pick,
+        X && tog("search", "web", "بحث", "يبحث في الويب قبل الرد"), X && tog("deep", "deep", "تعمّق", "يفكر أطول للأسئلة الصعبة"),
         h("span", { class: "gap" }), U.mic, U.go)));
   U.warn = h("div", { class: "warn", hidden: true });
   const main = h("main", {
@@ -244,6 +317,12 @@ function shell() {
 }
 
 function drawMe() {
+  if (S.me.free) {
+    U.me.replaceChildren(h("i", {}, [...S.me.name][0]), h("span", {}, h("b", {}, S.me.name), h("small", {}, `باقي ${S.me.left} من ${S.me.daily} رسالة اليوم`)));
+    U.warn.hidden = S.me.ready && S.me.left > 3;
+    U.warn.textContent = !S.me.ready ? SAY.paused : S.me.left ? `باقي لك ${S.me.left === 1 ? "رسالة وحدة" : S.me.left === 2 ? "رسالتين" : S.me.left + " رسائل"} اليوم.` : SAY.daily;
+    return;
+  }
   const left = Math.max(0, S.me.limit - S.me.spent), pct = S.me.limit ? Math.round((left / S.me.limit) * 100) : 0;
   U.me.replaceChildren(h("i", {}, [...S.me.name][0]), h("span", {}, h("b", {}, S.me.name), h("small", {}, `باقي ${pct}٪ من استخدام الشهر`)));
   U.warn.hidden = S.me.ready;
@@ -431,7 +510,15 @@ function message(m, last) {
   return h("article", { class: "msg bot", "aria-label": "رد نديم" }, body,
     NOTE[m.state] && h("p", { class: "note" }, NOTE[m.state]),
     m.sources.length > 0 && h("div", { class: "src", "aria-label": "المصادر" }, m.sources.map((s) => h("a", { href: s.url, target: "_blank", rel: "noopener noreferrer", dir: "auto", title: s.title }, s.title))),
-    h("div", { class: "acts" }, act("copy", "نسخ", () => copy(m.text)), last && !S.live && act("redo", "رد جديد", regenerate)));
+    h("div", { class: "acts" }, act("copy", "نسخ", () => copy(m.text)), last && !S.live && act("redo", "رد جديد", regenerate), !L && m.id > 0 && act("flag", "إبلاغ عن الرد", () => report(m))));
+}
+
+function report(m) {
+  const err = h("p", { class: "err", role: "alert" });
+  const d = sheet("إبلاغ عن الرد", h("form", { class: "in", onsubmit: onSubmit(err, async (v) => { await api("POST", "report", { message: m.id, reason: v.reason }); d.close(); toast("وصل بلاغك، شكرًا لك"); }) },
+    field("وش المشكلة؟", { name: "reason", rows: 3, required: true, maxLength: 500, placeholder: "مثال: كلام مسيء أو معلومة خطيرة" }, "يوصلنا نص هذا الرد فقط مع بلاغك، بدون بقية المحادثة."),
+    err, h("button", { class: "btn", type: "submit" }, "إرسال البلاغ")));
+  d.querySelector("form.in").style.padding = "0";
 }
 
 const STARTS = [
@@ -444,7 +531,7 @@ const STARTS = [
 function hello() {
   return h("div", { class: "hello" }, h("div", { class: "sadu" }),
     h("div", { class: "col" }, h("h1", {}, `وش في بالك يا ${S.me.name.split(" ")[0]}؟`),
-      h("div", { class: "starts" }, STARTS.map(([label, text]) => h("button", { type: "button", onclick: () => {
+      h("div", { class: "starts" }, STARTS.filter(([, t]) => t !== null || L || S.me.extras).map(([label, text]) => h("button", { type: "button", onclick: () => {
         if (text === null) { U.text.value = "لخّص هذا الملف في نقاط واضحة."; U.pick.click(); } else U.text.value = text;
         U.text.dispatchEvent(new Event("input"));
         U.text.focus();
@@ -609,6 +696,7 @@ async function shrink(f) {
   } catch { return f; }
 }
 function addFiles(list) {
+  if (!L && !S.me.extras) { if (list.length) toast(say("extras")); return; }
   for (const f of list) {
     if (S.files.length >= 8) { toast("8 ملفات بالكثير في الرسالة."); break; }
     const item = { name: f.name || "صورة", type: f.type };
@@ -629,8 +717,8 @@ function drawPend() {
 
 /* ---- الكتابة بالصوت (خدمة المتصفح نفسه) ---- */
 function mic() {
-  if (L) return L.mic && h("button", { type: "button", class: "icon mic", "aria-label": "اكتب بصوتك", onclick: async () => {
-    const t = await L.mic();
+  if (H) return h("button", { type: "button", class: "icon mic", "aria-label": "اكتب بصوتك", onclick: async () => {
+    const t = await H.mic();
     if (t === null) return toast("الكتابة بالصوت غير متاحة على هذا الجهاز.");
     if (!t) return;
     U.text.value = (U.text.value ? U.text.value.replace(/\s*$/, " ") : "") + t;
@@ -656,7 +744,7 @@ function mic() {
 let installEv = null;
 window.addEventListener("beforeinstallprompt", (e) => { e.preventDefault(); installEv = e; });
 function installBlock() {
-  if (matchMedia("(display-mode:standalone)").matches || navigator.standalone) return null;
+  if (N || matchMedia("(display-mode:standalone)").matches || navigator.standalone) return null;
   const ios = /iphone|ipad|ipod/i.test(navigator.userAgent) || (navigator.platform === "MacIntel" && navigator.maxTouchPoints > 1);
   return [h("hr"), h("div", {}, h("b", {}, "ثبّت نديم كتطبيق"),
     installEv ? h("div", {}, h("button", { class: "btn small", onclick: async (e) => { const b = e.target; b.disabled = true; await installEv?.prompt(); installEv = null; b.hidden = true; } }, "تثبيت على هذا الجهاز"))
@@ -670,16 +758,20 @@ function meter(spent, limit) {
 }
 function settings() {
   if (L) return localSettings();
+  const free = S.me.free;
   const err = h("p", { class: "err", role: "alert" }), err2 = h("p", { class: "err", role: "alert" });
   const d = sheet("الإعدادات",
-    h("div", {}, h("b", {}, "استخدامك هذا الشهر"), h("small", { class: "hint" }, `${usd(S.me.spent)} من ${usd(S.me.limit)}`), meter(S.me.spent, S.me.limit)),
+    free ? h("div", {}, h("b", {}, "رسائلك اليوم"), h("small", { class: "hint" }, `باقي ${S.me.left} من ${S.me.daily}. تتجدد بعد منتصف الليل.`), meter(S.me.daily - S.me.left, S.me.daily))
+      : h("div", {}, h("b", {}, "استخدامك هذا الشهر"), h("small", { class: "hint" }, `${usd(S.me.spent)} من ${usd(S.me.limit)}`), meter(S.me.spent, S.me.limit)),
     S.me.role === "owner" && h("button", { class: "btn soft", onclick: () => { d.close(); members(); } }, "الأعضاء والدعوات"),
     h("form", { class: "in", onsubmit: onSubmit(err, async (v) => { S.me = await api("PATCH", "me", v); drawMe(); toast("انحفظ"); d.close(); if (!S.id) draw(); }) },
       field("اسمك", { name: "name", value: S.me.name, required: true, maxLength: 40 }),
       field("وش تبي نديم يعرف عنك؟", { name: "about", value: S.me.about, rows: 4, maxLength: 4000, placeholder: "مثال: أشتغل في إدارة عيادات، وأحب الردود مختصرة." }, "يراعيه في كل محادثة."),
       err, h("button", { class: "btn", type: "submit" }, "حفظ")),
     installBlock(), h("hr"),
-    h("details", {}, h("summary", {}, "تغيير كلمة المرور"),
+    free && h("p", { class: "hint" }, "حسابك: ", h("bdi", {}, S.me.email), S.me.support && [h("br"), "للمساعدة: ", h("a", { href: "mailto:" + S.me.support }, h("bdi", {}, S.me.support))]),
+    h("p", { class: "hint" }, "نديم ذكاء اصطناعي وقد يخطئ. ", h("a", { href: "/privacy", target: N ? null : "_blank" }, "سياسة الخصوصية")),
+    !free && h("details", {}, h("summary", {}, "تغيير كلمة المرور"),
       h("form", { class: "in", onsubmit: onSubmit(err2, async (v) => { S.me = await api("POST", "password", v); toast("تغيّرت، وخرجت أجهزتك الثانية"); d.close(); }) },
         field("الحالية", { name: "current", type: "password", required: true, autocomplete: "current-password", ...latin }),
         field("الجديدة", { name: "next", type: "password", required: true, autocomplete: "new-password", ...latin }, "8 أحرف على الأقل"),
@@ -687,14 +779,24 @@ function settings() {
     h("button", { class: "btn soft", onclick: async () => {
       try { await api("POST", "logout", {}); } catch (e) { return toast(say(e.code)); }
       d.close();
-      leave();
-      S.me = null;
-      S.chats = [];
-      for (const k of Object.keys(localStorage)) if (k.startsWith("nadeem.draft.")) localStorage.removeItem(k);
-      history.replaceState(null, "", "/");
-      auth("login");
-    } }, "تسجيل الخروج"));
+      signedOut();
+    } }, "تسجيل الخروج"),
+    S.me.role !== "owner" && h("button", { class: "btn soft danger", onclick: () => confirmBox("حذف حسابي", "حسابك وكل محادثاتك ومرفقاتك بتنحذف نهائيًا، وما نقدر نرجعها.", "حذف نهائي", async () => {
+      await api("DELETE", "me");
+      d.close();
+      signedOut();
+      toast("انحذف حسابك");
+    }) }, "حذف حسابي"));
   d.querySelectorAll("form.in").forEach((f) => { f.style.padding = "0"; });
+}
+
+function signedOut() {
+  leave();
+  S.me = null;
+  S.chats = [];
+  for (const k of Object.keys(localStorage)) if (k.startsWith("nadeem.draft.")) localStorage.removeItem(k);
+  history.replaceState(null, "", "/");
+  boot();
 }
 
 function localSettings() {
@@ -731,6 +833,7 @@ async function members() {
   const redo = async () => { a = await api("GET", "admin"); drawList(); };
   const guard = (fn) => async () => { try { err.textContent = ""; await fn(); } catch (e) { err.textContent = say(e.code); err.scrollIntoView({ block: "center" }); } };
   function drawList() {
+    drawReports();
     total.replaceChildren(h("b", {}, "صرف الشهر على الجميع"), h("small", { class: "hint" }, `${usd(a.spent)} من ${usd(a.total)} · النموذج ${a.model}`), meter(a.spent, a.total));
     list.replaceChildren(
       ...a.invites.map((i) => h("div", { class: "person" }, h("div", { class: "who" }, h("b", {}, i.label || "دعوة"), h("small", {}, "دعوة لم تُستخدم، تنتهي " + new Date(i.expires).toLocaleDateString("ar-SA-u-ca-gregory", { day: "numeric", month: "long" }))),
@@ -747,7 +850,28 @@ async function members() {
           ]))));
   }
   const total = h("div");
+  const custs = h("div", { class: "people" });
+  let findT;
+  const find = async (q) => {
+    if (!q.trim()) return custs.replaceChildren();
+    try {
+      const l = await api("GET", "admin/find/" + encodeURIComponent(q.trim()));
+      custs.replaceChildren(...(l.length ? l.map((m) => h("div", { class: "person" },
+        h("div", { class: "who" }, h("b", {}, m.name + (m.disabled ? " (موقوف)" : "")), h("small", {}, `${m.today} رسالة اليوم`)), h("small", { class: "hint" }, h("bdi", {}, m.email)),
+        h("div", { class: "foot" },
+          h("button", { class: "btn soft small", onclick: guard(async () => { await api("PATCH", "admin/users/" + m.id, { disabled: !m.disabled }); await find(q); }) }, m.disabled ? "تفعيل" : "إيقاف"),
+          h("button", { class: "btn soft small", onclick: () => confirmBox("حذف العميل", `حساب ${m.name} وكل محادثاته بتنحذف نهائيًا.`, "حذف", async () => { await api("DELETE", "admin/users/" + m.id); await find(q); await redo(); }) }, "حذف")))) : [h("p", { class: "hint" }, "ما لقيت عميل بهذا الاسم أو الإيميل.")]));
+    } catch (e) { err.textContent = say(e.code); }
+  };
+  const reports = h("div", { class: "people" });
+  const drawReports = () => reports.replaceChildren(...(a.reports.length ? [h("h3", {}, `البلاغات (${a.reports.length})`)] : []), ...a.reports.map((r) => h("details", { class: "person" },
+    h("summary", {}, r.reason || "بلاغ"), h("small", { class: "hint" }, r.email ? h("bdi", {}, r.email) : "حساب محذوف أو عضو"), h("div", { class: "quote", dir: "auto" }, r.text),
+    h("button", { class: "btn soft small", onclick: guard(async () => { await api("DELETE", "admin/reports/" + r.id); await redo(); }) }, "تم التعامل معه"))));
+  const c = a.customers;
   sheet("الأعضاء والدعوات", total,
+    c && !c.mail && h("p", { class: "err" }, "الإيميل غير مضبوط، فما يقدر العملاء يسجلون. أضف MAIL_USER و MAIL_PASS في إعدادات الخادم."),
+    c && h("div", {}, h("b", {}, "العملاء"), h("small", { class: "hint" }, `${c.total} مسجل، منهم ${c.fresh} هذا الأسبوع. اليوم: ${c.active} استخدموه و${c.messages} رسالة.`)),
+    c && field("ابحث عن عميل", { type: "search", placeholder: "الاسم أو الإيميل", oninput: (e) => { clearTimeout(findT); const q = e.target.value; findT = setTimeout(() => find(q), 300); } }), custs, reports, h("hr"),
     h("form", { class: "inv", onsubmit: onSubmit(err, async (v) => { showLink((await api("POST", "admin/invites", v)).token, v.label || "الشخص"); await redo(); }) },
       field("ادعُ شخصًا", { name: "label", placeholder: "اسمه", maxLength: 40, required: true }),
       field("حده الشهري بالدولار", { name: "limit", type: "number", inputMode: "decimal", min: 0, step: "0.5", value: a.defaultLimit, required: true, dir: "ltr" }),
@@ -769,7 +893,7 @@ async function boot() {
     S.me = await api("GET", "me");
     shell();
   } catch (e) {
-    if (e.code === "login") return auth(L ? "local" : e.setup ? "setup" : "login");
+    if (e.code === "login") return auth(L ? "local" : e.setup ? "setup" : e.open ? "email" : "login");
     app.replaceChildren(h("div", { class: "auth" }, h("form", { onsubmit: (x) => { x.preventDefault(); boot(); } }, h("h1", {}, "نديم"), h("p", {}, say(e.code)), h("button", { class: "btn", type: "submit" }, "حاول مرة ثانية")), h("div", { class: "sadu" })));
   }
 }

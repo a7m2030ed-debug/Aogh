@@ -38,7 +38,11 @@ import javax.crypto.KeyGenerator;
 import javax.crypto.SecretKey;
 import javax.crypto.spec.GCMParameterSpec;
 
-/** غلاف التطبيق: يعرض الواجهة المضمّنة داخل الملف، ويعطيها ما لا تملكه الويب (المفتاح المشفّر، الصوت، الملفات). */
+/**
+ * غلاف التطبيق، بنسختين من نفس الكود:
+ * الشخصية: الواجهة مضمّنة داخل الملف، والمفتاح مشفّر على الجوال.
+ * العملاء: فيها assets/server.txt بعنوان الخادم، فتُعرض الواجهة منه ولا يوجد في الجوال أي مفتاح.
+ */
 public class MainActivity extends Activity {
     private static final String HOST = "appassets.androidplatform.net"; // نطاق محجوز من Google للملفات المضمّنة
     private static final String HOME = "https://" + HOST + "/";
@@ -47,11 +51,15 @@ public class MainActivity extends Activity {
             + "connect-src 'self' https://api.anthropic.com; base-uri 'none'; form-action 'self'; frame-ancestors 'none'";
 
     private WebView web;
+    private String server; // null في النسخة الشخصية
+    private String home = HOME;
     private ValueCallback<Uri[]> picking;
 
     @Override
     protected void onCreate(Bundle state) {
         super.onCreate(state);
+        server = readServer();
+        if (server != null) home = server + "/";
         web = new WebView(this);
         web.setBackgroundColor(getResources().getColor(R.color.ground, getTheme()));
         WebSettings s = web.getSettings();
@@ -60,10 +68,31 @@ public class MainActivity extends Activity {
         s.setAllowFileAccess(false);
         web.setWebViewClient(new Pages());
         web.setWebChromeClient(new Chooser());
-        web.addJavascriptInterface(new Bridge(), "NadeemNative");
+        web.addJavascriptInterface(server == null ? new KeyBridge() : new Bridge(), "NadeemNative");
         setContentView(web);
         String url = state == null ? null : state.getString("url");
-        web.loadUrl(url != null && url.startsWith(HOME) ? url : HOME);
+        web.loadUrl(url != null && url.startsWith(home) ? url : home);
+    }
+
+    private String readServer() {
+        try {
+            InputStream in = getAssets().open("server.txt");
+            try {
+                byte[] b = new byte[300];
+                int n = in.read(b);
+                String s = new String(b, 0, Math.max(n, 0), "UTF-8").trim();
+                return s.startsWith("https://") ? s : null;
+            } finally {
+                in.close();
+            }
+        } catch (IOException e) {
+            return null;
+        }
+    }
+
+    private boolean ours(Uri u) {
+        return "https".equals(u.getScheme()) && (HOST.equals(u.getHost())
+                || (server != null && Uri.parse(server).getAuthority().equals(u.getAuthority())));
     }
 
     @Override
@@ -80,21 +109,24 @@ public class MainActivity extends Activity {
 
     @Override
     public void onBackPressed() {
-        web.evaluateJavascript("!!(window.NadeemBack && NadeemBack())", new ValueCallback<String>() {
+        web.evaluateJavascript("window.NadeemBack ? NadeemBack() : null", new ValueCallback<String>() {
             @Override
             public void onReceiveValue(String handled) {
-                if (!"true".equals(handled)) moveTaskToBack(true);
+                if ("true".equals(handled)) return;
+                // null: صفحة خارج المحادثة مثل سياسة الخصوصية
+                if ("null".equals(handled) && web.canGoBack()) web.goBack();
+                else moveTaskToBack(true);
             }
         });
     }
 
     private void open(Uri uri) {
         String scheme = uri.getScheme();
-        if (!"https".equals(scheme) && !"http".equals(scheme)) return;
+        if (!"https".equals(scheme) && !"http".equals(scheme) && !"mailto".equals(scheme)) return;
         try {
             startActivity(new Intent(Intent.ACTION_VIEW, uri));
         } catch (ActivityNotFoundException e) {
-            Log.w("Nadeem", "no browser");
+            Log.w("Nadeem", "no app for link");
         }
     }
 
@@ -102,9 +134,19 @@ public class MainActivity extends Activity {
     private class Pages extends WebViewClient {
         // بلا @Override: أُضيفت في API 24 ونبني على 23، والنظام يستدعيها لأن الحد الأدنى 24
         public boolean shouldOverrideUrlLoading(WebView v, WebResourceRequest r) {
-            if (HOST.equals(r.getUrl().getHost())) return false;
+            if ("nadeem".equals(r.getUrl().getScheme())) { // زر «حاول مرة ثانية» في offline.html
+                web.loadUrl(home);
+                return true;
+            }
+            if (ours(r.getUrl())) return false;
             open(r.getUrl());
             return true;
+        }
+
+        @Override
+        @SuppressWarnings("deprecation")
+        public void onReceivedError(WebView v, int code, String text, String url) { // للصفحة الرئيسية فقط
+            if (server != null && url != null && url.startsWith(home)) v.loadUrl(HOME + "offline.html");
         }
 
         @Override
@@ -175,11 +217,11 @@ public class MainActivity extends Activity {
     }
 
     private void heard(String text) {
-        web.evaluateJavascript("NadeemLocal.onSpeech(" + (text == null ? "null" : JSONObject.quote(text)) + ")", null);
+        web.evaluateJavascript("(window.NadeemLocal || window.NadeemHost).onSpeech(" + (text == null ? "null" : JSONObject.quote(text)) + ")", null);
     }
 
     /** ما تستدعيه الواجهة. لا تُحمَّل في هذا العارض أي صفحة خارجية، فلا يصل إليه غيرها. */
-    private class Bridge {
+    private class KeyBridge extends Bridge {
         @JavascriptInterface
         public String getKey() {
             return Vault.read(MainActivity.this);
@@ -189,7 +231,9 @@ public class MainActivity extends Activity {
         public boolean setKey(String key) {
             return Vault.write(MainActivity.this, key);
         }
+    }
 
+    private class Bridge {
         @JavascriptInterface
         public void copy(final String text) {
             runOnUiThread(new Runnable() {

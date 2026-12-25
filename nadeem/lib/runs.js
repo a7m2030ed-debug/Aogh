@@ -4,6 +4,13 @@ import { all, one, run, month } from "./db.js";
 import { answer, codeOf } from "./ai.js";
 
 const runs = new Map();
+/* فشل انتهى قبل أن يلتحق العميل بالبث: يُحفظ دقيقة ليصله السبب بدل صمت */
+const missed = new Map();
+export function takeMissed(chatId) {
+  const ev = missed.get(chatId);
+  missed.delete(chatId);
+  return ev;
+}
 export const running = (chatId) => runs.has(chatId);
 export const countOf = (uid) => [...runs.values()].filter((r) => r.uid === uid).length;
 
@@ -11,9 +18,11 @@ const emit = (r, ev) => r.subs.forEach((f) => f(ev));
 
 export const parse = (m) => ({ ...m, files: JSON.parse(m.files), sources: JSON.parse(m.sources) });
 
-export function start(chatId, user, { search, deep }) {
+/* onLost: لم يصل أي رد لعطل عندنا، فلا تُحسب الرسالة على صاحبها */
+export function start(chatId, user, { search, deep, maxTokens, onLost }) {
   const r = { uid: user.id, text: "", status: "think", subs: new Set(), ctl: new AbortController() };
   runs.set(chatId, r);
+  missed.delete(chatId);
   const save = (text, sources, state) => {
     if (!one("SELECT 1 FROM chats WHERE id = ?", chatId)) return null; // حُذفت أثناء الرد
     const now = Date.now();
@@ -28,7 +37,7 @@ export function start(chatId, user, { search, deep }) {
     try {
       const history = all("SELECT * FROM messages WHERE chat_id = ? ORDER BY id", chatId).map(parse);
       const a = await answer({
-        history, user, search, deep, signal: r.ctl.signal,
+        history, user, search, deep, maxTokens, signal: r.ctl.signal,
         onText: (delta) => { r.text += delta; r.status = "write"; emit(r, { type: "text", delta }); },
         onStatus: (status) => { r.status = status; emit(r, { type: "status", status }); },
         onUsage: (cost, u) => run(
@@ -46,9 +55,14 @@ export function start(chatId, user, { search, deep }) {
         console.error(`[ai] ${code} status=${e.status ?? "-"} request=${e.requestID ?? "-"} ${e.status === 400 || code === "server" ? e.message : ""}`);
         const keep = code !== "refused" && r.text.trim();
         end = { type: "error", code, message: keep ? save(r.text, [], "cut") : null };
+        if (!keep && code !== "refused") onLost?.();
       }
     }
     runs.delete(chatId);
+    if (end.type === "error" && !r.subs.size) {
+      missed.set(chatId, end);
+      setTimeout(() => { if (missed.get(chatId) === end) missed.delete(chatId); }, 6e4).unref();
+    }
     emit(r, end);
     r.subs.clear();
   })().catch((e) => { runs.delete(chatId); console.error("[run]", e); emit(r, { type: "error", code: "server", message: null }); });

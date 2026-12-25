@@ -4,14 +4,16 @@
    قديمة أو تشغيل البحث في منتصف المحادثة صالحًا دائمًا. */
 import Anthropic from "@anthropic-ai/sdk";
 
-/* دولار لكل مليون وحدة: إدخال، إخراج، قراءة مخزن، كتابة مخزن */
+/* دولار لكل مليون وحدة: إدخال، إخراج، قراءة مخزن، كتابة مخزن.
+   Haiku 5.5 بخمسة أضعاف إذا تجاوز الطلب 100 ألف وحدة. */
 const PRICES = [
   [/^claude-(fable|mythos)/, 10, 50, 1, 12.5],
   [/^claude-opus-5-[56]/, 4, 20, 0.2, 5],
   [/^claude-opus/, 5, 25, 0.5, 6.25],
+  [/^claude-sonnet-5-[56]/, 2, 10, 0.1, 2.5],
   [/^claude-sonnet-5/, 2, 10, 0.2, 2.5],
   [/^claude-sonnet/, 3, 15, 0.3, 3.75],
-  [/^claude-haiku-5-5/, 0.5, 2.5, 0.05, 0.625],
+  [/^claude-haiku-5-5/, 0.1, 0.5, 0.01, 0.125, 5],
   [/^claude-haiku/, 1, 5, 0.1, 1.25],
 ];
 const SEARCH_USD = 0.01;
@@ -19,8 +21,10 @@ const SEARCH_USD = 0.01;
 export function costOf(model, u) {
   // نموذج غير معروف يُحسب بأعلى سعر حتى لا يتجاوز أحد حدّه بلا علم
   const p = PRICES.find(([re]) => re.test(model)) || PRICES[0];
+  const size = (u.input_tokens || 0) + (u.cache_read_input_tokens || 0) + (u.cache_creation_input_tokens || 0);
+  const times = p[5] && size > 100_000 ? p[5] : 1;
   return (
-    ((u.input_tokens || 0) * p[1] + (u.output_tokens || 0) * p[2] +
+    times * ((u.input_tokens || 0) * p[1] + (u.output_tokens || 0) * p[2] +
       (u.cache_read_input_tokens || 0) * p[3] + (u.cache_creation_input_tokens || 0) * p[4]) / 1e6 +
     (u.server_tool_use?.web_search_requests || 0) * SEARCH_USD
   );
@@ -52,7 +56,7 @@ async function blocks(files, read) {
 const isLink = (u) => /^https?:\/\//.test(u || "");
 
 /* يعيد {text, sources, state, usage[]} — ويستدعي onUsage حتى عند الإيقاف أو الخطأ */
-export async function answer({ client, model: wanted, timeZone, read, history, user, search, deep, signal, onText, onStatus, onUsage }) {
+export async function answer({ client, model: wanted, timeZone, read, history, user, search, deep, signal, maxTokens = 32000, onText, onStatus, onUsage }) {
   const messages = [];
   for (const m of history) {
     const content = [...(await blocks(m.files, read)), ...(m.text ? [{ type: "text", text: m.text }] : [])];
@@ -64,15 +68,14 @@ export async function answer({ client, model: wanted, timeZone, read, history, u
   for (let round = 0; round < 6; round++) {
     const stream = client.beta.messages.stream({
       model: wanted,
-      max_tokens: 32000,
+      max_tokens: maxTokens,
       system: systemPrompt(user, timeZone),
       messages,
       cache_control: { type: "ephemeral" },
       thinking: { type: "adaptive" },
       output_config: { effort: deep ? "high" : "low" },
       // إن رفض مرشّح السلامة طلبًا بالخطأ يُعاد تلقائيًا على نموذج بديل
-      betas: ["server-side-fallback-2026-07-01"],
-      fallbacks: "default",
+      ...(!/haiku/.test(wanted) && { betas: ["server-side-fallback-2026-07-01"], fallbacks: "default" }), // غير مدعوم في Haiku
       ...(search && { tools: [{ type: "web_search_20260318", name: "web_search", max_uses: 5 }] }),
       ...(container && { container }),
     }, { signal });

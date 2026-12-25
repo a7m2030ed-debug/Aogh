@@ -38,7 +38,17 @@ CREATE TABLE IF NOT EXISTS usage (
   id INTEGER PRIMARY KEY, user_id TEXT REFERENCES users(id) ON DELETE SET NULL,
   month TEXT NOT NULL, cost REAL NOT NULL, input INTEGER NOT NULL, output INTEGER NOT NULL, created INTEGER NOT NULL);
 CREATE INDEX IF NOT EXISTS usage_month ON usage(month, user_id);
+CREATE TABLE IF NOT EXISTS codes (
+  who TEXT PRIMARY KEY, hash TEXT NOT NULL, tries INTEGER NOT NULL, sent INTEGER NOT NULL, count INTEGER NOT NULL, since INTEGER NOT NULL);
+CREATE TABLE IF NOT EXISTS daily (who TEXT NOT NULL, day TEXT NOT NULL, n INTEGER NOT NULL, PRIMARY KEY (who, day));
+CREATE TABLE IF NOT EXISTS reports (
+  id INTEGER PRIMARY KEY, user_id TEXT REFERENCES users(id) ON DELETE SET NULL,
+  text TEXT NOT NULL, reason TEXT NOT NULL, created INTEGER NOT NULL);
 `);
+// ترقية قواعد أُنشئت قبل نسخة العملاء
+const cols = db.prepare("PRAGMA table_info(users)").all().map((c) => c.name);
+if (!cols.includes("email")) db.exec("ALTER TABLE users ADD COLUMN email TEXT");
+if (!cols.includes("agreed")) db.exec("ALTER TABLE users ADD COLUMN agreed INTEGER");
 
 const cache = new Map();
 const st = (sql) => cache.get(sql) || (cache.set(sql, db.prepare(sql)), cache.get(sql));
@@ -65,10 +75,13 @@ export function sweep() {
   run("DELETE FROM files WHERE chat_id IS NULL AND created < ?", Date.now() - 864e5);
   run("DELETE FROM sessions WHERE seen < ?", Date.now() - 60 * 864e5);
   run("DELETE FROM invites WHERE expires < ?", Date.now());
+  run("DELETE FROM codes WHERE sent < ?", Date.now() - 36e5);
+  run("DELETE FROM daily WHERE day < ?", day(Date.now() - 2 * 864e5));
   const keep = new Set(all("SELECT id FROM files").map((f) => f.id));
   for (const n of fs.readdirSync(path.join(cfg.dataDir, "files"))) if (!keep.has(n)) fs.rmSync(filePath(n), { force: true });
 }
 
+export const day = (t = Date.now()) => new Intl.DateTimeFormat("en-CA", { timeZone: cfg.timeZone }).format(t);
 export const month = () =>
   new Intl.DateTimeFormat("en-CA", { timeZone: cfg.timeZone, year: "numeric", month: "2-digit" }).format(new Date());
 export const spent = (userId) =>

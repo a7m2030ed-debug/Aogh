@@ -40,6 +40,18 @@ label.field{display:block;font-weight:600;font-size:15px}
 .auth .sadu{position:sticky;top:0;height:100%;min-height:100%}
 .auth form{align-self:center;width:min(400px,100% - 40px);margin:40px auto;display:grid;gap:18px}
 .auth h1{font-size:44px}
+.link{color:var(--act);text-decoration:underline;text-underline-offset:3px;min-height:36px}
+.auth a,.hint a{color:var(--act);text-underline-offset:3px}
+.field input.code{font-size:26px;letter-spacing:8px;text-align:center;font-weight:600}
+.consent{background:var(--tint);border-radius:12px;padding:12px 16px;font-size:15px}
+.check{display:flex;gap:12px;align-items:flex-start;font-size:15px;line-height:1.6}
+.check input{width:22px;height:22px;margin:1px 0 0;flex:none;accent-color:var(--act)}
+.btn.danger{color:var(--act)}
+.quote{white-space:pre-wrap;overflow-wrap:anywhere;max-height:220px;overflow:auto;background:var(--tint);border-radius:10px;padding:10px 12px;margin:8px 0;font-size:14px}
+.page{overflow:auto;height:auto}
+.page .sadu{height:110px}
+.page main{display:block;height:auto;padding:28px 0 60px}
+.page h1{font-size:32px}
 .auth p{margin:0}
 .sadu{background:#a3202f url(/sadu.svg) center/72px auto}
 

@@ -1,6 +1,6 @@
 /* يحفظ هيكل التطبيق ليفتح فورًا وبلا إنترنت. الشبكة أولًا فيصل كل تحديث مباشرة،
    ولا يُحفظ شيء من /api — المحادثات لا تُترك على الجهاز. */
-const CACHE = "nadeem-1";
+const CACHE = "nadeem-2";
 const SHELL = ["/", "/styles.css", "/app.js", "/vendor/marked.js", "/vendor/purify.js", "/sadu.svg", "/icons/icon.svg",
   "/fonts/plex-ar-400.woff2", "/fonts/plex-ar-600.woff2", "/fonts/plex-la-400.woff2", "/fonts/plex-la-600.woff2",
   "/fonts/readex-ar.woff2", "/fonts/readex-la.woff2"];

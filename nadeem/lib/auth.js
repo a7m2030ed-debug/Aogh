@@ -2,8 +2,9 @@
    كلمات المرور بـ scrypt، والرموز (جلسة/دعوة) يُحفظ تجزئتها فقط. */
 import crypto from "node:crypto";
 import { promisify } from "node:util";
-import { one, run, tx } from "./db.js";
+import { one, run, tx, day } from "./db.js";
 import { cfg } from "./config.js";
+import { sendCode, hasMail } from "./mail.js";
 
 const scrypt = promisify(crypto.scrypt);
 const OPT = { N: 32768, r: 8, p: 1, maxmem: 64 * 1024 * 1024 };
@@ -17,6 +18,7 @@ export async function hashPass(p) {
   return salt.toString("hex") + ":" + (await scrypt(p, salt, 32, OPT)).toString("hex");
 }
 async function checkPass(p, stored) {
+  if (!stored) { await scrypt(p, "x", 32, OPT); return false; } // حساب إيميل بلا كلمة مرور
   const [salt, key] = stored.split(":");
   return crypto.timingSafeEqual(await scrypt(p, Buffer.from(salt, "hex"), 32, OPT), Buffer.from(key, "hex"));
 }
@@ -112,6 +114,77 @@ export function userOf(t) {
   if (u.seen < Date.now() - 36e5) run("UPDATE sessions SET seen = ? WHERE hash = ?", Date.now(), h);
   return u;
 }
+
+/* ---- دخول العملاء: رمز من 6 أرقام على الإيميل، بلا كلمة مرور ---- */
+function mailOf(v) {
+  const email = String(v || "").trim();
+  const m = /^([^\s@<>",;:()[\]\\]{1,64})@([a-z0-9-]+(?:\.[a-z0-9-]+)+)$/i.exec(email);
+  if (!m || email.length > 200) throw new Fail(400, "email");
+  // إيميل واحد = حساب واحد: a.b+x@gmail.com هو نفسه ab@gmail.com
+  let [, box, host] = m.map((x) => x.toLowerCase());
+  box = box.split("+")[0] || box;
+  if (host === "googlemail.com") host = "gmail.com";
+  if (host === "gmail.com") box = box.replaceAll(".", "");
+  return { email, who: box + "@" + host };
+}
+let sentDay = "", sentN = 0;
+export async function emailStart(b, ip) {
+  if (!cfg.open) throw new Fail(403, "closed");
+  if (!hasMail()) throw new Fail(503, "mail");
+  const { email, who } = mailOf(b.email), now = Date.now();
+  guard("mail:" + ip, 60);
+  const old = one("SELECT * FROM codes WHERE who = ?", who), recent = old && old.since > now - 36e5;
+  if (old && old.sent > now - 6e4) throw new Fail(429, "code_wait");
+  if (recent && old.count >= 5) throw new Fail(429, "code_many");
+  if (sentDay !== day()) { sentDay = day(); sentN = 0; }
+  if (sentN >= cfg.mail.perDay) throw new Fail(503, "mail");
+  sentN++;
+  failed("mail:" + ip);
+  const code = String(crypto.randomInt(1e6)).padStart(6, "0");
+  run("INSERT OR REPLACE INTO codes (who,hash,tries,sent,count,since) VALUES (?,?,0,?,?,?)",
+    who, hash(who + ":" + code), now, recent ? old.count + 1 : 1, recent ? old.since : now);
+  try { await sendCode(email, code); } catch (e) {
+    console.error("[mail]", e.code || "", e.responseCode || "");
+    run("DELETE FROM codes WHERE who = ?", who);
+    throw new Fail(503, "mail");
+  }
+}
+/* يعيد رقم المستخدم، أو null إن كان جديدًا ولم يكتب اسمه ويوافق بعد (والرمز يبقى صالحًا) */
+export function emailVerify(b, ip) {
+  if (!cfg.open) throw new Fail(403, "closed");
+  const { email, who } = mailOf(b.email);
+  guard("code:" + ip, 60);
+  const c = one("SELECT * FROM codes WHERE who = ?", who);
+  if (!c || !c.hash || c.sent < Date.now() - 6e5 || c.tries >= 5) throw new Fail(400, "code_old");
+  if (!same(c.hash, hash(who + ":" + String(b.code || "").trim()))) {
+    run("UPDATE codes SET tries = tries + 1 WHERE who = ?", who);
+    failed("code:" + ip);
+    throw new Fail(400, "code_bad");
+  }
+  const u = one("SELECT id, disabled FROM users WHERE username = ?", who);
+  if (u?.disabled) throw new Fail(403, "disabled");
+  if (!u) {
+    const name = String(b.name || "").trim().slice(0, 40);
+    if (!("name" in b)) return null;
+    if (!name) throw new Fail(400, "name");
+    if (b.agree !== true) throw new Fail(400, "agree");
+    const uid = id();
+    tx(() => {
+      run("INSERT INTO users (id,name,username,pass,role,limit_usd,created,email,agreed) VALUES (?,?,?,'','free',?,?,?,?)",
+        uid, name, who, cfg.freeLimit, Date.now(), email, Date.now());
+      run("UPDATE codes SET hash = '' WHERE who = ?", who);
+    });
+    return uid;
+  }
+  run("UPDATE codes SET hash = '' WHERE who = ?", who); // الرمز لمرة واحدة، ويبقى عدّاد الإرسال
+  return u.id;
+}
+
+/* حد الرسائل اليومي. المفتاح تجزئة الإيميل لا رقم الحساب، فلا يتجدد بحذف الحساب وإعادة التسجيل */
+const quotaKey = (u) => hash("daily:" + u.username);
+export const usedToday = (u) => one("SELECT n FROM daily WHERE who = ? AND day = ?", quotaKey(u), day())?.n || 0;
+export const countToday = (u, by) =>
+  run("INSERT INTO daily (who,day,n) VALUES (?,?,MAX(0,?)) ON CONFLICT(who,day) DO UPDATE SET n = MAX(0, n + ?)", quotaKey(u), day(), by, by);
 
 /* دعوة لعضو جديد، أو رابط تعيين كلمة مرور لعضو موجود (userId) */
 export function invite({ label, limit, userId = null }) {
