@@ -128,7 +128,12 @@ private const val MAX_FUTURE_DAYS = 120
 /** ثلاثة أسابيع متتالية بلا مباريات للمستخدم: انتهى الجدول المعلن. */
 private const val FUTURE_GAP_DAYS = 21
 /** أيام تُجلب معاً في التحميل المسبق، فلا تزاحم ما يطلبه المستخدم الآن. */
-private const val PREFETCH_PARALLEL = 4
+private const val PREFETCH_PARALLEL = 3
+/** كم يوماً تسبق التحضيرات ما تعرضه «نتائجي»: شهر للخلف وشهر للأمام. */
+private const val PAST_AHEAD = 30
+private const val FUTURE_AHEAD = 30
+/** يوم قادم بعيد محفوظ على الجهاز يُعدّ حديثاً ست ساعات: مواعيده لا تتغيّر كل دقيقة. */
+private const val FAR_FUTURE_FRESH_MS = 6L * 60 * 60 * 1000
 
 object CompetitionPriority {
     private val ranked = listOf(
@@ -357,6 +362,12 @@ class MatchesViewModel(private val settings: Settings) : ViewModel() {
     private var emptyPastStreak = 0
     val canLoadPast: Boolean get() = pastDays < MAX_PAST_DAYS && emptyPastStreak < SEASON_GAP_DAYS
     private var pastJob: Job? = null
+    /** دفعات الأيام السابقة الجارية: دفعتان معاً على الأكثر، فيوم بطيء لا يوقف ما بعده. */
+    private var pastBatches = 0
+    /** مدى القائمة الحالي، لتعيد الشاشة طلب المزيد حين يتغيّر. */
+    val pastRange: Int get() = pastDays
+    val futureRange: Int get() = futureDays
+    private var futureBatches = 0
     /** كم يوماً بعد اليوم في «نتائجي». */
     private var futureDays by mutableIntStateOf(FUTURE_INITIAL)
     var futureLoading by mutableStateOf(false)
@@ -424,11 +435,14 @@ class MatchesViewModel(private val settings: Settings) : ViewModel() {
         val job = viewModelScope.async {
             if (fresh(key)) return@async
             if (!cache.containsKey(key)) {
-                val local = withContext(Dispatchers.IO) { MatchesDiskCache.readDay(key) }
+                val (local, age) = withContext(Dispatchers.IO) {
+                    MatchesDiskCache.readDay(key) to MatchesDiskCache.dayAgeMs(key)
+                }
                 if (local != null) {
                     cache[key] = local
                     dayArrived(key)
-                    if (isFinalPast(key, local)) {
+                    val recentFar = key > nearLastKey() && age != null && age < FAR_FUTURE_FRESH_MS
+                    if (isFinalPast(key, local) || recentFar) {
                         stale -= key
                         return@async
                     }
@@ -495,7 +509,13 @@ class MatchesViewModel(private val settings: Settings) : ViewModel() {
 
     private fun withExtras(base: List<Match>, extra: List<Match>): List<Match> {
         if (extra.isEmpty()) return base
-        return base + extra.filter { candidate -> base.none { ExtraMatches.sameFixture(it, candidate) } }
+        // مفاتيح الفريقين لمباريات اليوم تُحسب مرة: كانت تُحسب لكل زوج (مئات
+        // المباريات × الإضافية × أربعة أسماء) مع كل إعادة رسم
+        val pairs = base.groupBy { setOf(ExtraMatches.key(it.homeName), ExtraMatches.key(it.awayName)) }
+        return base + extra.filter { candidate ->
+            val same = pairs[setOf(ExtraMatches.key(candidate.homeName), ExtraMatches.key(candidate.awayName))]
+            same == null || same.none { ExtraMatches.sameFixture(it, candidate) }
+        }
     }
 
     val liveCount: Int get() = dayMatches.count { it.isLive }
@@ -566,7 +586,38 @@ class MatchesViewModel(private val settings: Settings) : ViewModel() {
      * المختارة (shown). مباراة فريق المستخدم تظهر دائماً ولو كانت في
      * بطولة لم يخترها: من يشجّع النصر يريد مباراته في آسيا.
      */
-    private fun filteredDay(): Pair<List<Match>, List<Match>> {
+    /**
+     * «كل النتائج» تقرأ اليوم المصفّى ثلاث مرات في كل رسم (الأقسام والعدد
+     * والأبرز)، وكل مرة تصفية وترتيب لمئات المباريات على الخيط الرئيسي.
+     * يُحسب مرة لكل قائمة يوم ومدخلات، ويُعاد حين يتغيّر أحدها فقط.
+     */
+    private class DayView(
+        val base: List<Match>?,
+        val extras: Int,
+        val inputs: List<Any?>,
+        val result: Pair<List<Match>, List<Match>>
+    ) {
+        var sections: List<MatchSection>? = null
+        var featured: Match? = null
+        var featuredDone = false
+    }
+    private var dayView: DayView? = null
+
+    private fun currentDayView(): DayView {
+        @Suppress("UNUSED_VARIABLE") val version = feedVersion
+        val base = cache[KTDate.apiDay.format(selectedDay)]
+        val extras = ExtraMatches.version
+        val inputs = listOf(
+            selectedDay, liveOnly, query, showAllLeagues, settings.arabicNames,
+            settings.matchLeagues, settings.favoriteTeams, settings.favoriteLeagues
+        )
+        dayView?.let { if (it.base === base && it.extras == extras && it.inputs == inputs) return it }
+        return DayView(base, extras, inputs, computeFilteredDay()).also { dayView = it }
+    }
+
+    private fun filteredDay(): Pair<List<Match>, List<Match>> = currentDayView().result
+
+    private fun computeFilteredDay(): Pair<List<Match>, List<Match>> {
         val arabic = settings.arabicNames
         val candidates = dayMatches.filter {
             (!liveOnly || it.isLive) && it.matches(query, arabic)
@@ -582,7 +633,10 @@ class MatchesViewModel(private val settings: Settings) : ViewModel() {
     }
 
     val sections: List<MatchSection>
-        get() = sectionsOf(filteredDay().first)
+        get() {
+            val view = currentDayView()
+            return view.sections ?: sectionsOf(view.result.first).also { view.sections = it }
+        }
 
     private fun sectionsOf(visible: List<Match>): List<MatchSection> {
         val arabic = settings.arabicNames
@@ -629,9 +683,13 @@ class MatchesViewModel(private val settings: Settings) : ViewModel() {
     val featured: Match?
         get() {
             if (liveOnly || query.isNotBlank()) return null
-            val all = filteredDay().first
-            if (all.size < 3) return null
-            return featuredOf(all)
+            val view = currentDayView()
+            if (view.featuredDone) return view.featured
+            val all = view.result.first
+            val found = if (all.size < 3) null else featuredOf(all)
+            view.featured = found
+            view.featuredDone = true
+            return found
         }
 
     private fun featuredOf(all: List<Match>): Match? {
@@ -673,29 +731,33 @@ class MatchesViewModel(private val settings: Settings) : ViewModel() {
 
     /** أسبوع قادم آخر في «نتائجي» حين يقترب المستخدم من آخر القائمة. */
     fun loadMoreFuture() {
-        if (futureLoading || !canLoadFuture) return
+        if (futureBatches >= 2 || !canLoadFuture) return
         val today = KTDate.startOfDay(Date())
         val from = futureDays + 1
         val to = minOf(futureDays + FUTURE_BATCH, MAX_FUTURE_DAYS)
-        futureJob?.cancel()
+        futureBatches++
         futureLoading = true
+        val ready = (from..to).count { fresh(KTDate.apiDay.format(KTDate.adding(it, today))) }
         // الأسبوع يدخل القائمة الآن: الجاهز من التحميل المسبق يظهر فوراً
         // والباقي يوماً يوماً لحظة وصوله
         futureDays = to
         feedVersion++
+        prefetchFuture()
         futureJob = viewModelScope.launch {
             val begin = System.currentTimeMillis()
             try {
                 (from..to).map { ensureDay(KTDate.adding(it, today)) }.awaitAll()
                 for (offset in from..to) {
                     val day = KTDate.adding(offset, today)
-                    val dayMatches = cache[KTDate.apiDay.format(day)]?.let { withExtras(day, it) }.orEmpty()
-                    emptyFutureStreak = if (mineOf(dayMatches).isEmpty()) emptyFutureStreak + 1 else 0
+                    // يوم تعذّر جلبه ليس يوماً فارغاً: كان انقطاع النت يوقف التحميل للجلسة كلها
+                    val base = cache[KTDate.apiDay.format(day)] ?: continue
+                    emptyFutureStreak = if (mineOf(withExtras(day, base)).isEmpty()) emptyFutureStreak + 1 else 0
                 }
             } finally {
-                futureLoading = false
+                futureBatches = (futureBatches - 1).coerceAtLeast(0)
+                futureLoading = futureBatches > 0
                 feedVersion++
-                Perf.log("matches future $from..$to ${System.currentTimeMillis() - begin}ms")
+                Perf.log("matches future $from..$to ready $ready/${to - from + 1} ${System.currentTimeMillis() - begin}ms")
             }
             prefetchFuture()
         }
@@ -703,17 +765,24 @@ class MatchesViewModel(private val settings: Settings) : ViewModel() {
 
     private var futurePrefetch: Job? = null
 
-    /** الأسبوعان التاليان يُجهَّزان في الخلفية (أربعة أيام معاً) قبل أن يصلهما المستخدم. */
+    /**
+     * الأيام القادمة تُجهَّز في الخلفية، الأقرب فالأقرب، وتبقى دائماً متقدّمة
+     * شهراً على آخر ما تعرضه القائمة: التحضير يتابع ما دام المستخدم يتقدّم.
+     */
     private fun prefetchFuture() {
-        if (!canLoadFuture || futurePrefetch?.isActive == true) return
-        val today = KTDate.startOfDay(Date())
-        val to = minOf(futureDays + 2 * FUTURE_BATCH, MAX_FUTURE_DAYS)
-        val days = (futureDays + 1..to).toList()
+        if (futurePrefetch?.isActive == true) return
         futurePrefetch = viewModelScope.launch {
-            // بعد الأيام السابقة لا معها: لا يتقاسمان الشبكة فيتأخر الاثنان
-            pastPrefetch?.join()
-            days.chunked(PREFETCH_PARALLEL).forEach { chunk ->
+            // مع الأيام السابقة لا بعدها: كان ينتظرها وهي تمتد ما دام المستخدم يرجع
+            // للخلف، فلا يجهز القادم أبداً
+            val today = KTDate.startOfDay(Date())
+            var next = futureDays + 1
+            while (canLoadFuture) {
+                next = maxOf(next, futureDays + 1)
+                val horizon = minOf(futureDays + FUTURE_AHEAD, MAX_FUTURE_DAYS)
+                if (next > horizon) break
+                val chunk = (next..minOf(next + PREFETCH_PARALLEL - 1, horizon)).toList()
                 chunk.map { ensureDay(KTDate.adding(it, today)) }.awaitAll()
+                next = chunk.last() + 1
             }
         }
     }
@@ -723,15 +792,18 @@ class MatchesViewModel(private val settings: Settings) : ViewModel() {
      * القائمة — كما في 365.
      */
     fun loadMorePast() {
-        if (pastLoading || !canLoadPast) return
+        if (pastBatches >= 2 || !canLoadPast) return
         val today = KTDate.startOfDay(Date())
         val from = pastDays + 1
         val to = minOf(pastDays + PAST_BATCH, MAX_PAST_DAYS)
-        pastJob?.cancel()
+        pastBatches++
         pastLoading = true
+        val ready = (from..to).count { fresh(KTDate.apiDay.format(KTDate.adding(-it, today))) }
         // الأيام تدخل القائمة الآن: الجاهز يظهر فوراً والباقي لحظة وصوله
         pastDays = to
         feedVersion++
+        // والتحضير يمتد شهراً أبعد من هنا
+        prefetchPast()
         pastJob = viewModelScope.launch {
             val begin = System.currentTimeMillis()
             try {
@@ -739,14 +811,16 @@ class MatchesViewModel(private val settings: Settings) : ViewModel() {
                 (from..to).map { ensureDay(KTDate.adding(-it, today)) }.awaitAll()
                 for (offset in from..to) {
                     val day = KTDate.adding(-offset, today)
-                    val dayMatches = cache[KTDate.apiDay.format(day)]?.let { withExtras(day, it) }.orEmpty()
+                    // يوم تعذّر جلبه ليس يوماً فارغاً: كان انقطاع النت يوقف التحميل للجلسة كلها
+                    val base = cache[KTDate.apiDay.format(day)] ?: continue
                     // «المباشرة» تُخفي المنتهية، فلا تُحسب أيامها فارغة
-                    if (!liveOnly) emptyPastStreak = if (mineOf(dayMatches).isEmpty()) emptyPastStreak + 1 else 0
+                    if (!liveOnly) emptyPastStreak = if (mineOf(withExtras(day, base)).isEmpty()) emptyPastStreak + 1 else 0
                 }
             } finally {
-                pastLoading = false
+                pastBatches = (pastBatches - 1).coerceAtLeast(0)
+                pastLoading = pastBatches > 0
                 feedVersion++
-                Perf.log("matches past $from..$to ${System.currentTimeMillis() - begin}ms")
+                Perf.log("matches past $from..$to ready $ready/${to - from + 1} ${System.currentTimeMillis() - begin}ms")
             }
             prefetchPast()
         }
@@ -754,16 +828,29 @@ class MatchesViewModel(private val settings: Settings) : ViewModel() {
 
     private var pastPrefetch: Job? = null
 
-    /** الدفعتان التاليتان من الأيام السابقة تُجهَّزان في الخلفية قبل أن يصلهما المستخدم. */
+    /**
+     * الأيام السابقة تُجهَّز في الخلفية، الأقرب فالأقرب، وتبقى دائماً متقدّمة
+     * شهراً على أعلى ما تعرضه القائمة. كانت تُجهَّز دفعة واحدة بعد كل
+     * وصول للأعلى، فيصل المستخدم للدفعة التالية قبل أن تجهز وينتظر ثوانيَ.
+     * المنتهية منها تُحفظ على الجهاز فلا تُطلب من الشبكة ثانية.
+     */
     private fun prefetchPast() {
-        if (!canLoadPast || pastPrefetch?.isActive == true) return
-        val today = KTDate.startOfDay(Date())
-        val to = minOf(pastDays + 2 * PAST_BATCH, MAX_PAST_DAYS)
-        val days = (pastDays + 1..to).toList()
+        if (pastPrefetch?.isActive == true) return
         pastPrefetch = viewModelScope.launch {
-            days.chunked(PREFETCH_PARALLEL).forEach { chunk ->
+            val today = KTDate.startOfDay(Date())
+            val begin = System.currentTimeMillis()
+            var next = pastDays + 1
+            var done = 0
+            while (canLoadPast) {
+                next = maxOf(next, pastDays + 1)
+                val horizon = minOf(pastDays + PAST_AHEAD, MAX_PAST_DAYS)
+                if (next > horizon) break
+                val chunk = (next..minOf(next + PREFETCH_PARALLEL - 1, horizon)).toList()
                 chunk.map { ensureDay(KTDate.adding(-it, today)) }.awaitAll()
+                done += chunk.size
+                next = chunk.last() + 1
             }
+            if (done > 0) Perf.log("matches past prefetch $done days to -${next - 1} ${System.currentTimeMillis() - begin}ms")
         }
     }
 
@@ -776,15 +863,17 @@ class MatchesViewModel(private val settings: Settings) : ViewModel() {
             @Suppress("UNUSED_VARIABLE") val version = feedVersion // يعيد القراءة مع كل يوم يصل
             val now = Date()
             val inputs = listOf(liveOnly, settings.arabicNames, settings.matchLeagues, settings.favoriteTeams)
-            return feedDays.mapNotNull { day ->
-                val key = KTDate.apiDay.format(day)
+            // اليوم يتغيّر أبرزه مع الوقت (أقرب مباراة لم تبدأ): يُعاد كل دقيقة لا مع كل رسم
+            val todayInputs = inputs + (now.time / 60_000)
+            return feedDayKeys().mapNotNull { (day, key) ->
                 val base = cache[key] ?: return@mapNotNull null
                 val extras = ExtraMatches.forDay(day)
                 val isToday = KTDate.isSameDay(day, now)
+                val wanted = if (isToday) todayInputs else inputs
                 // يوم لم تتغيّر مبارياته ولا التفضيلات: نتيجته السابقة كما هي. كان
                 // كل يوم يصل يعيد حساب الأسابيع كلها على الخيط الرئيسي أثناء السحب
-                if (!isToday) feedMemo[key]?.let { memo ->
-                    if (memo.list === base && memo.extras == extras && memo.inputs == inputs) return@mapNotNull memo.day
+                feedMemo[key]?.let { memo ->
+                    if (memo.list === base && memo.extras == extras && memo.inputs == wanted) return@mapNotNull memo.day
                 }
                 val all = withExtras(base, extras)
                 val mine = mineOf(all)
@@ -795,12 +884,26 @@ class MatchesViewModel(private val settings: Settings) : ViewModel() {
                     featured = top,
                     sections = sectionsOf(mine.filter { it.id != top?.id })
                 )
-                if (!isToday) feedMemo[key] = FeedMemo(base, extras, inputs, result)
+                feedMemo[key] = FeedMemo(base, extras, wanted, result)
                 result
             }
         }
 
     private class FeedMemo(val list: List<Match>, val extras: List<Match>, val inputs: List<Any?>, val day: FeedDay?)
+
+    /** أيام القائمة بمفاتيحها: تُبنى حين يتغيّر المدى فقط، لا تقويماً ومنسّقاً لكل يوم في كل رسم. */
+    private var dayKeys: Triple<Long, Int, Int>? = null
+    private var dayKeyList: List<Pair<Date, String>> = emptyList()
+
+    private fun feedDayKeys(): List<Pair<Date, String>> {
+        val today = KTDate.startOfDay(Date())
+        val stamp = Triple(today.time, pastDays, futureDays)
+        if (stamp != dayKeys) {
+            dayKeyList = feedDays.map { it to KTDate.apiDay.format(it) }
+            dayKeys = stamp
+        }
+        return dayKeyList
+    }
     private val feedMemo = HashMap<String, FeedMemo>()
 
     private var feedBumpJob: Job? = null
@@ -841,7 +944,8 @@ class MatchesViewModel(private val settings: Settings) : ViewModel() {
                     async {
                         try {
                             put(key, fetch(day))
-                            feedVersion++
+                            // أيام كثيرة تصل في الثانية الأولى: تُجمع في إعادة بناء واحدة
+                            dayArrived(key)
                         } catch (error: CancellationException) {
                             throw error
                         } catch (_: Exception) {
@@ -974,6 +1078,9 @@ class MatchesViewModel(private val settings: Settings) : ViewModel() {
         }
         if (primary.isNotEmpty()) return primary
         if (espn.isNotEmpty()) return espn
+        // يوم بلا مباريات عند ESPN (عطلة، توقّف دولي): المصدر القديم بطيء ومحدود
+        // الطلبات، وكان يوقف التمرير ثوانيَ عند كل يوم فارغ. يُسأل لليوم فقط
+        if (espnAnswered && !KTDate.isSameDay(day, Date())) return emptyList()
         // ESPN ردّ بيوم بلا مباريات (يوم عيد الميلاد مثلاً): المصدر القديم محاولة
         // إضافية فقط، وحدّ طلباته لا يصير «تعذّر جلب المباريات» بدل «لا مباريات»
         return try {
@@ -1034,6 +1141,7 @@ class MatchesViewModel(private val settings: Settings) : ViewModel() {
         stale.clear()
         futureDays = FUTURE_INITIAL
         emptyFutureStreak = 0
+        emptyPastStreak = 0
         showAllLeagues = settings.matchLeagues.isEmpty() && settings.favoriteTeams.isEmpty()
         load(force = true)
         loadFeed(force = true)

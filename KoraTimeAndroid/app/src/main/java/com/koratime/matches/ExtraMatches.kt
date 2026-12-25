@@ -111,8 +111,10 @@ object ExtraMatches {
         return x == y
     }
 
+    private val separators = Regex("[^\\p{L}\\p{N}]+")
+
     internal fun key(name: String): String = ArabicNames.team(name, enabled = true)
-        .lowercase().replace(Regex("[^\\p{L}\\p{N}]+"), " ").trim()
+        .lowercase().replace(separators, " ").trim()
 
     /** يوم فيه مباراة جارية أو قريبة يُحدَّث كل خمس دقائق، وغيره كل ساعة. */
     private fun maxAge(matches: List<Match>, now: Long): Long {

@@ -45,6 +45,7 @@ import androidx.compose.runtime.saveable.rememberSaveableStateHolder
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.layout.layout
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
@@ -437,13 +438,17 @@ private fun RootScreen(
                     when (entry) {
                         // الصفحة فوق الجدول لا مكانه: يبقى موضع التمرير عند الرجوع
                         Tab.MATCHES -> Box(modifier = Modifier.fillMaxSize()) {
-                            MatchesScreen(
-                                model = matches,
-                                arabicNames = settings.arabicNames,
-                                onOpenMatch = { openMatch = it },
-                                onEditLeagues = { onEditFavorites(true) },
-                                visible = visible
-                            )
+                            // تحت صفحة المباراة: لا يُرسم الجدول ولا يتحدّث كل دقيقة (كان
+                            // يعيد تحليل ملف اليوم وبناء القائمة والصفحة مفتوحة فوقه)
+                            Box(modifier = Modifier.fillMaxSize().drawWithContent { if (openMatch == null) drawContent() }) {
+                                MatchesScreen(
+                                    model = matches,
+                                    arabicNames = settings.arabicNames,
+                                    onOpenMatch = { openMatch = it },
+                                    onEditLeagues = { onEditFavorites(true) },
+                                    visible = visible && openMatch == null
+                                )
+                            }
                             // مخفية مع التبويب: زرّ الرجوع وتحديثها المباشر لها وحدها
                             if (visible) openMatch?.let { match ->
                                 MatchDetailScreen(

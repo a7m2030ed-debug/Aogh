@@ -266,14 +266,20 @@ class FavoriteTeams(names: List<String>) {
 
     private companion object {
 
-        fun key(name: String): String {
+        // تُبنى مرة: كانت تُبنى مع كل اسم في كل ترتيب للقائمة على الخيط الرئيسي
+        val marks = Regex("\\p{M}+")
+        val nonAlnum = Regex("[^a-z0-9]+")
+        val noise = setOf("fc", "sc", "cf", "afc", "sfc", "club")
+        val keys = java.util.concurrent.ConcurrentHashMap<String, String>()
+
+        fun key(name: String): String = keys[name] ?: run {
             var text = Normalizer.normalize(name.lowercase(Locale.US), Normalizer.Form.NFD)
-                .replace(Regex("\\p{M}+"), "")
-            text = text.replace(Regex("[^a-z0-9]+"), " ")
-            return text.split(" ")
-                .filter { it.isNotBlank() && it !in setOf("fc", "sc", "cf", "afc", "sfc", "club") }
+                .replace(marks, "")
+            text = text.replace(nonAlnum, " ")
+            text.split(" ")
+                .filter { it.isNotBlank() && it !in noise }
                 .joinToString(" ")
-        }
+        }.also { if (keys.size < 20_000) keys[name] = it }
 
         /**
          * العربية تُلصق حروفاً قبل الاسم: «والنصر» و«بالنصر» و«للنصر»

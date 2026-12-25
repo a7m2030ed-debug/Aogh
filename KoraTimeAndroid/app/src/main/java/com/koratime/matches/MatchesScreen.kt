@@ -155,7 +155,7 @@ fun MatchesScreen(
         if (model.showAllLeagues) {
             AllScores(model, arabicNames, onOpenMatch)
         } else {
-            MyScores(model, arabicNames, onOpenMatch, onEditLeagues)
+            MyScores(model, arabicNames, onOpenMatch, onEditLeagues, visible)
         }
     }
 }
@@ -306,7 +306,13 @@ private fun ScoresTabs(showAll: Boolean, onSelect: (Boolean) -> Unit) {
 
 @OptIn(ExperimentalFoundationApi::class)
 @Composable
-private fun MyScores(model: MatchesViewModel, arabicNames: Boolean, onOpenMatch: (Match) -> Unit, onEditLeagues: () -> Unit) {
+private fun MyScores(
+    model: MatchesViewModel,
+    arabicNames: Boolean,
+    onOpenMatch: (Match) -> Unit,
+    onEditLeagues: () -> Unit,
+    visible: Boolean = true
+) {
     if (!model.hasMine) {
         KTMessage(
             title = stringResource(R.string.no_matches_mine),
@@ -316,7 +322,10 @@ private fun MyScores(model: MatchesViewModel, arabicNames: Boolean, onOpenMatch:
         )
         return
     }
-    val feed = model.mineFeed
+    // مخفية (تبويب آخر أو صفحة مباراة فوقها): آخر قائمة كما هي، فالتحضير في
+    // الخلفية لا يعيد بناءها مع كل يوم يصل
+    val lastFeed = remember { arrayOfNulls<List<FeedDay>>(1) }
+    val feed = if (visible || lastFeed[0] == null) model.mineFeed.also { lastFeed[0] = it } else lastFeed[0]!!
     if (feed.isEmpty()) {
         if (model.feedLoading) {
             Loading()
@@ -346,20 +355,21 @@ private fun MyScores(model: MatchesViewModel, arabicNames: Boolean, onOpenMatch:
     // أعلى القائمة بعد أن سحبها المستخدم: نحمّل أياماً سابقة فتظهر فوقه
     // (القائمة تثبت على ما يراه، فيسحب للأعلى ليصلها)، ونكرّر ما دامت فارغة
     // قرب الأعلى لا عنده: الأيام تُضاف قبل أن يصل المستخدم فلا ينتظر
-    val atTop by remember { derivedStateOf { state.firstVisibleItemIndex <= 10 } }
-    LaunchedEffect(atTop, touched, model.pastLoading, feed.size) {
-        if (atTop && touched && !model.pastLoading) model.loadMorePast()
+    val atTop by remember { derivedStateOf { state.firstVisibleItemIndex <= 25 } }
+    // لا ينتظر انتهاء الدفعة السابقة كلها: النموذج يسمح بدفعتين معاً
+    LaunchedEffect(atTop, touched, model.pastLoading, feed.size, model.pastRange) {
+        if (atTop && touched) model.loadMorePast()
     }
     // وقرب آخرها: أسبوع قادم آخر يُضاف تحتها (المباريات المعلنة بعد الأسبوع)
     val atBottom by remember {
         derivedStateOf {
             val info = state.layoutInfo
             val last = info.visibleItemsInfo.lastOrNull()?.index ?: 0
-            info.totalItemsCount > 0 && last >= info.totalItemsCount - 12
+            info.totalItemsCount > 0 && last >= info.totalItemsCount - 25
         }
     }
-    LaunchedEffect(atBottom, touched, model.futureLoading, feed.size) {
-        if (atBottom && touched && !model.futureLoading) model.loadMoreFuture()
+    LaunchedEffect(atBottom, touched, model.futureLoading, feed.size, model.futureRange) {
+        if (atBottom && touched) model.loadMoreFuture()
     }
 
     // زرّ «البطولات المفضلة» مرة واحدة قبل أول بطاقات بطولة من اليوم فصاعداً
@@ -610,7 +620,7 @@ private fun LeagueHeader(section: MatchSection) {
 @Composable
 private fun LeagueLogo(title: String, url: String?) {
     if (url != null) {
-        AsyncImage(model = url, contentDescription = null, modifier = Modifier.size(24.dp))
+        AsyncImage(model = smallLogo(url, 24), contentDescription = null, modifier = Modifier.size(24.dp))
     } else {
         TeamBadge(title, null, size = 24)
     }
@@ -935,9 +945,13 @@ private fun TeamName(name: String, modifier: Modifier, align: TextAlign) {
  * نفسه يرسله مصغّراً (~٢٠ ك.ب)، فتظهر شعارات قائمة المباريات أسرع بكثير.
  */
 fun smallLogo(url: String, size: Int): String {
+    // شعار TheSportsDB الأصلي ٦٠–٢٢٠ ك.ب، ونسخته الصغيرة تكفي الدائرة
+    if ("thesportsdb.com/images/" in url) return SportsDbGate.small(url) ?: url
     val espn = "https://a.espncdn.com"
-    if (!url.startsWith("$espn/i/teamlogos/") || '?' in url) return url
-    val px = if (size > 40) 200 else 128
+    val logo = url.startsWith("$espn/i/teamlogos/") || url.startsWith("$espn/i/leaguelogos/")
+    if (!logo || '?' in url) return url
+    // شعار البطولة ٥٠٠ بكسل (١٢٨ ك.ب لروشن) يُعرض بحجم ٢٤: بعرض ٩٦ نحو ١٠ ك.ب
+    val px = if (size > 40) 200 else if (size > 26) 128 else 96
     return "$espn/combiner/i?img=${url.removePrefix(espn)}&w=$px&h=$px"
 }
 

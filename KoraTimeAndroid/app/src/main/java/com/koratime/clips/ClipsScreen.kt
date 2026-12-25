@@ -381,6 +381,11 @@ private fun ClipsFeed(model: ClipsViewModel, clips: List<Clip>, players: List<Cl
                         SeekBar(
                             position = position,
                             duration = duration,
+                            paused = paused,
+                            onTogglePause = {
+                                paused = !paused
+                                if (paused) activePlayer().pause() else activePlayer().play()
+                            },
                             onSeek = { seconds ->
                                 position = seconds
                                 activePlayer().seekTo(seconds)
@@ -535,16 +540,43 @@ private fun ClipCaption(clip: Clip, showOpenButton: Boolean, modifier: Modifier 
  * مثل شريط يوتيوب.
  */
 @Composable
-private fun SeekBar(position: Float, duration: Float, onSeek: (Float) -> Unit) {
+private fun SeekBar(
+    position: Float,
+    duration: Float,
+    paused: Boolean,
+    onTogglePause: () -> Unit,
+    onSeek: (Float) -> Unit
+) {
     var dragFraction by remember { mutableStateOf<Float?>(null) }
     val fraction = dragFraction ?: (position / duration).coerceIn(0f, 1f)
 
     CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Ltr) {
+      Row(
+        modifier = Modifier.fillMaxWidth().background(Color.Black.copy(alpha = 0.85f)),
+        verticalAlignment = Alignment.CenterVertically
+      ) {
+        // زرّ صغير في الشريط بدل علامة كبيرة فوق المقطع
         Box(
             modifier = Modifier
-                .fillMaxWidth()
+                .size(width = 40.dp, height = 28.dp)
+                .clickable(onClick = onTogglePause),
+            contentAlignment = Alignment.Center
+        ) {
+            if (paused) {
+                Icon(Icons.Filled.PlayArrow, contentDescription = null, tint = Color.White, modifier = Modifier.size(20.dp))
+            } else {
+                Row(horizontalArrangement = Arrangement.spacedBy(3.dp)) {
+                    repeat(2) {
+                        Box(Modifier.size(width = 3.dp, height = 12.dp).clip(RoundedCornerShape(1.dp)).background(Color.White))
+                    }
+                }
+            }
+        }
+        Box(
+            modifier = Modifier
+                .weight(1f)
+                .padding(end = 12.dp)
                 .height(28.dp)
-                .background(Color.Black.copy(alpha = 0.85f))
                 .pointerInput(duration) {
                     detectTapGestures { offset ->
                         onSeek((offset.x / size.width).coerceIn(0f, 1f) * duration)
@@ -579,6 +611,7 @@ private fun SeekBar(position: Float, duration: Float, onSeek: (Float) -> Unit) {
                     .background(KT.accent)
             )
         }
+      }
     }
 }
 
@@ -621,6 +654,10 @@ class ClipPlayerView(context: Context) : WebView(context) {
         settings.mediaPlaybackRequiresUserGesture = false
         settings.domStorageEnabled = true
         webChromeClient = object : WebChromeClient() {
+            override fun onConsoleMessage(message: android.webkit.ConsoleMessage): Boolean {
+                if (message.message().startsWith("KTyt")) Log.d(TAG, message.message())
+                return super.onConsoleMessage(message)
+            }
             // بدونها يرسم WebView زرّ تشغيل رمادياً فوق الفيديو قبل أول إطار
             override fun getDefaultVideoPoster(): Bitmap =
                 Bitmap.createBitmap(1, 1, Bitmap.Config.ARGB_8888)
@@ -804,17 +841,31 @@ class ClipPlayerView(context: Context) : WebView(context) {
 
         val YOUTUBE_ORIGINS = setOf("https://www.youtube.com", "https://www.youtube-nocookie.com")
 
+        /**
+         * كل ما يرسمه مشغّل يوتيوب فوق الفيديو يُخفى: زرّ الإيقاف (الشرطتان) الذي
+         * يظهر ثواني مع بدء المقطع، وعلامة التشغيل وومضتها وطبقة الإيقاف والعنوان.
+         * يبقى الفيديو نفسه والإعلانات كما هي. التحكّم من شريط التطبيق أسفل المقطع.
+         */
         val HIDE_SIGNS_JS = """
             (function () {
-              var css = '.ytp-large-play-button, .ytp-bezel, .ytp-bezel-text-wrapper, .ytp-pause-overlay,' +
-                ' .ytp-cued-thumbnail-overlay, .ytp-doubletap-ui-legacy, .ytp-overlay-icon' +
-                ' { display: none !important; opacity: 0 !important; }';
+              var css =
+                '.html5-video-player > :not(.html5-video-container):not(.ytp-ad-module):not(.video-ads),' +
+                ' .ytp-large-play-button, .ytp-bezel, .ytp-bezel-text-wrapper, .ytp-pause-overlay,' +
+                ' .ytp-cued-thumbnail-overlay, .ytp-doubletap-ui-legacy, .ytp-overlay-icon, .ytp-chrome-top,' +
+                ' .ytp-chrome-bottom, .ytp-gradient-top, .ytp-gradient-bottom, .ytp-spinner, .ytmCuedOverlayHost' +
+                ' { opacity: 0 !important; visibility: hidden !important; pointer-events: none !important; }';
               function add() {
                 var style = document.createElement('style');
                 style.textContent = css;
                 (document.head || document.documentElement).appendChild(style);
               }
               if (document.documentElement) add(); else document.addEventListener('DOMContentLoaded', add);
+              // للفحص: ما الذي داخل المشغّل فعلاً (يظهر في سجلّ التطبيق مرة واحدة)
+              setTimeout(function () {
+                var p = document.querySelector('.html5-video-player');
+                var kids = p ? Array.prototype.map.call(p.children, function (c) { return c.className.split(' ')[0]; }).join(',') : 'none';
+                console.log('KTyt css ' + location.host + ' player=' + (p ? p.className.split(' ').slice(0, 4).join('.') : 'none') + ' kids=' + kids);
+              }, 6000);
             })();
         """.trimIndent()
 

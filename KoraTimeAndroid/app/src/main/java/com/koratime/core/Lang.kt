@@ -28,18 +28,39 @@ object LangManager {
         val chosen = Lang.of(settings.language)
         val current = AppCompatDelegate.getApplicationLocales()
         if (current.isEmpty || current[0]?.language != chosen.code) {
-            AppCompatDelegate.setApplicationLocales(
-                LocaleListCompat.forLanguageTags(chosen.code)
-            )
+            val wanted = LocaleListCompat.forLanguageTags(chosen.code)
+            AppCompatDelegate.setApplicationLocales(wanted)
+            AppLocales.reset(wanted)
+        } else {
+            AppLocales.reset(current)
         }
     }
 
     fun set(settings: Settings, lang: Lang) {
         settings.language = lang.code
-        AppCompatDelegate.setApplicationLocales(LocaleListCompat.forLanguageTags(lang.code))
+        val wanted = LocaleListCompat.forLanguageTags(lang.code)
+        AppCompatDelegate.setApplicationLocales(wanted)
+        AppLocales.reset(wanted)
     }
 
     fun current(settings: Settings): Lang = Lang.of(settings.language)
+}
+
+/**
+ * لغة التطبيق محفوظة: AppCompatDelegate.getApplicationLocales في أندرويد ١٣
+ * فأحدث نداءٌ للنظام (Binder) في كل مرة، وكان يُستدعى لكل صف مباراة ولكل نص
+ * ولكل لاعب، عشرات المرات في الإطار الواحد أثناء التمرير. لا تتغيّر إلا من
+ * LangManager، فيُحدَّث المحفوظ هناك.
+ */
+object AppLocales {
+    @Volatile
+    private var cached: LocaleListCompat? = null
+
+    fun get(): LocaleListCompat = cached ?: AppCompatDelegate.getApplicationLocales().also { cached = it }
+
+    fun reset(list: LocaleListCompat?) {
+        cached = list
+    }
 }
 
 /**
@@ -59,7 +80,7 @@ object AppText {
     }
 
     private fun context(): Context {
-        val locales = AppCompatDelegate.getApplicationLocales()
+        val locales = AppLocales.get()
         val locale = locales[0] ?: Locale.forLanguageTag(Lang.AR.code)
         val tag = locale.toLanguageTag()
         cached?.let { if (tag == cachedTag) return it }

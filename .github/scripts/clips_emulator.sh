@@ -197,10 +197,18 @@ shot 0-matches-mine-past
 # سلاسة السحب للأعلى: الإطارات المتأخرة أثناء وصول الأيام السابقة
 adb shell dumpsys gfxinfo "$PKG" | grep -E "Total frames|Janky frames|50th|90th|99th" | sed 's/^/سحب الأيام السابقة: /' || true
 adb shell input swipe 540 700 540 1900 200; sleep 1; shot 0-matches-mine-past-more
+# رجوع طويل كما يفعل المستخدم: سحبة كل ثانية لعشرين ثانية. كل «matches past»
+# يقول كم يوماً كان جاهزاً حين وصله، والإطارات المتأخرة تقيس التقطّع
+adb shell dumpsys gfxinfo "$PKG" reset >/dev/null 2>&1 || true
+for n in $(seq 1 20); do adb shell input swipe 540 700 540 1900 150; sleep 1; done
+shot 0-matches-mine-past-long
+adb shell dumpsys gfxinfo "$PKG" | grep -E "Total frames|Janky frames|90th|99th" | sed 's/^/الرجوع الطويل: /' || true
 tap_text "اختر تاريخاً|Pick a date" "860 140"; sleep 2; shot 0-matches-calendar
 adb shell input keyevent KEYCODE_BACK; sleep 1
 sleep 3
 adb logcat -d -v time -s KTPerf:I | sed 's/.*KTPerf[^:]*: //' | grep -E "^matches" | tee "$OUT/perf-matches.txt" || true
+# كل ملف ESPN: عدد مبارياته وحجمه ومدة قراءته المتدفّقة
+echo "ملفات ESPN:"; adb logcat -d -v time -s KTPerf:I | sed 's/.*KTPerf[^:]*: //' | grep -E "^espn " | head -40 || true
 adb shell run-as "$PKG" ls files/matches-past | tee "$OUT/past-files.txt" || true
 adb shell am force-stop "$PKG"
 # بلا إنترنت: «نتائجي» من المحفوظ، والأيام السابقة من ملفاتها على الجهاز
@@ -227,6 +235,7 @@ adb logcat -d -v time -s KTClips:D chromium:I AndroidRuntime:E > "$OUT/logcat-yo
 adb logcat -d -v time -s KTPerf:I > "$OUT/perf-clips.txt" || true
 echo "::group::قياس المقاطع (KTPerf)"
 sed 's/.*KTPerf[^:]*: //' "$OUT/perf-clips.txt" | grep -E "clips (saved|net|late|tiers|refresh)|clip |prepare" | head -60
+adb logcat -d -v time | grep -E "KTyt css" | head -4 || true
 echo "خلاصات وصلت: $(grep -c 'clips feed' "$OUT/perf-clips.txt"); فارغة: $(grep -c 'clips feed 0 ' "$OUT/perf-clips.txt")"
 echo "::endgroup::"
 adb shell am force-stop "$PKG"

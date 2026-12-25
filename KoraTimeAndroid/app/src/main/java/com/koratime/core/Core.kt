@@ -2,12 +2,16 @@ package com.koratime.core
 
 import android.content.Context
 import android.content.SharedPreferences
-import androidx.appcompat.app.AppCompatDelegate
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import com.koratime.R
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.CoroutineStart
+import kotlinx.coroutines.Deferred
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.async
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.withContext
@@ -69,15 +73,48 @@ object Http {
             }
         }
 
+        // الطلب نفسه جارٍ الآن (يومان متجاوران يحتاجان ملف ESPN نفسه): ننتظر
+        // نتيجته بدل تنزيله مرة ثانية. الطلب المشترك لا يُلغى بإلغاء أحد منتظريه
+        if (headers.isEmpty()) {
+            inflight[url]?.let { return@withContext it.await() }
+            val started = sharedScope.async(start = CoroutineStart.LAZY) { download(url, headers, now, maxAgeSeconds > 0) }
+            inflight.putIfAbsent(url, started)?.let { return@withContext it.await() }
+            started.invokeOnCompletion { inflight.remove(url, started) }
+            started.start()
+            return@withContext started.await()
+        }
+        download(url, headers, now, maxAgeSeconds > 0)
+    }
+
+    private val inflight = ConcurrentHashMap<String, Deferred<String>>()
+    private val sharedScope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
+
+    /**
+     * الذاكرة محدودة بالحجم لا بالعدد: ملفات ESPN ميغابايت لكل يوم، وتسعون منها
+     * كانت تبقى في الرام عشرات الميغابايتات فيكثر جمع المهملات ويتقطّع التمرير.
+     * ما لا يطلب ذاكرة مؤقتة لا يُحفظ، والملف الضخم لا يُحفظ أبداً.
+     */
+    private const val CACHE_CHARS = 6_000_000L
+    private const val CACHE_ENTRY_MAX = 1_200_000
+
+    private fun remember(url: String, now: Long, body: String) {
+        if (body.length > CACHE_ENTRY_MAX) return
+        cache[url] = now to body
+        var total = cache.values.sumOf { it.second.length.toLong() }
+        if (total <= CACHE_CHARS && cache.size <= 150) return
+        for ((key, value) in cache.entries.sortedBy { it.value.first }) {
+            if (total <= CACHE_CHARS * 3 / 4 && cache.size <= 120) break
+            if (cache.remove(key) != null) total -= value.second.length
+        }
+    }
+
+    private suspend fun download(url: String, headers: Map<String, String>, now: Long, keep: Boolean): String {
         var lastError: Exception? = null
         repeat(3) { attempt ->
             try {
                 val body = fetch(url, headers)
-                cache[url] = now to body
-                if (cache.size > 60) {
-                    cache.entries.sortedBy { it.value.first }.take(20).forEach { cache.remove(it.key) }
-                }
-                return@withContext body
+                if (keep) remember(url, now, body)
+                return body
             } catch (error: CancellationException) {
                 throw error
             } catch (error: Exception) {
@@ -102,6 +139,8 @@ object Http {
 
             val code = connection.responseCode
             if (code !in 200..299) {
+                // يُقرأ ويُغلق فيبقى الاتصال صالحاً للطلب التالي
+                runCatching { connection.errorStream?.use { it.readBytes() } }
                 throw KTError(
                     when (code) {
                         401, 403 -> AppText.get(R.string.http_rejected, code)
@@ -112,10 +151,28 @@ object Http {
                     status = code
                 )
             }
+            // القراءة كاملة ثم الإغلاق تعيد الاتصال لمجمّع الاتصالات. disconnect كان
+            // يهدمه بعد كل طلب، فيبدأ التالي اتصالاً وتشفيراً جديدين للخادم نفسه
             return connection.inputStream.bufferedReader().use(BufferedReader::readText)
-        } finally {
-            connection.disconnect()
+        } catch (error: Exception) {
+            if (error !is KTError) connection.disconnect()
+            throw error
         }
+    }
+}
+
+/**
+ * مفتاح اليوم «2026-12-25». كان منسّقاً واحداً مشتركاً بين كل الخيوط،
+ * والأيام تُجلب أربعةً معاً: SimpleDateFormat يفسد ناتجه تحت التزامن.
+ */
+object DayKey {
+    private val local = ThreadLocal.withInitial { SimpleDateFormat("yyyy-MM-dd", Locale.US) }
+
+    fun format(date: Date): String {
+        val format = local.get()!!
+        val zone = TimeZone.getDefault()
+        if (format.timeZone.id != zone.id) format.timeZone = zone
+        return format.format(date)
     }
 }
 
@@ -130,25 +187,37 @@ object KTDate {
      * والأرقام اللاتينية في الحالتين — وهي الشائعة في تطبيقات الخليج،
      * وتُبقي الأرقام مقروءة لمن بدّل إلى الإنجليزية.
      */
+    @Volatile
+    private var localeCache: Pair<String, Locale>? = null
+
     private fun locale(): Locale {
-        val code = AppCompatDelegate.getApplicationLocales()[0]?.language ?: Lang.AR.code
+        val code = AppLocales.get()[0]?.language ?: Lang.AR.code
+        localeCache?.let { (cachedCode, cached) -> if (cachedCode == code) return cached }
         val region = if (code == Lang.AR.code) "ar-SA" else "en-US"
-        return Locale.forLanguageTag("$region-u-ca-gregory-nu-latn")
+        return Locale.forLanguageTag("$region-u-ca-gregory-nu-latn").also { localeCache = code to it }
     }
 
-    private fun formatter(pattern: String, utc: Boolean = false) =
-        SimpleDateFormat(pattern, locale()).apply {
-            if (utc) timeZone = TimeZone.getTimeZone("UTC")
-        }
+    /**
+     * منسّق التاريخ من أثقل كائنات أندرويد، وكان يُبنى جديداً لكل صف ولكل
+     * تاريخ. يُحفظ لكل خيط (ليس آمناً بين الخيوط) بنمطه ولغته ومنطقته الزمنية.
+     */
+    private val formats = ThreadLocal.withInitial { HashMap<String, SimpleDateFormat>() }
 
-    val apiDay: SimpleDateFormat = SimpleDateFormat("yyyy-MM-dd", Locale.US)
+    private fun formatter(pattern: String, utc: Boolean = false, locale: Locale = locale()): SimpleDateFormat {
+        val zone = if (utc) "UTC" else TimeZone.getDefault().id
+        return formats.get()!!.getOrPut("$pattern|${locale.toLanguageTag()}|$zone") {
+            SimpleDateFormat(pattern, locale).apply { timeZone = TimeZone.getTimeZone(zone) }
+        }
+    }
+
+    val apiDay = DayKey
 
     fun time(date: Date): String = formatter("HH:mm").format(date)
 
     /** «03:30 م» بنظام ١٢ ساعة، كما في جدول 365. */
     fun time12(date: Date): String {
-        val pm = Calendar.getInstance().apply { time = date }.get(Calendar.HOUR_OF_DAY) >= 12
-        val clock = SimpleDateFormat("hh:mm", Locale.US).format(date)
+        val pm = formatter("H", locale = Locale.US).format(date).toInt() >= 12
+        val clock = formatter("hh:mm", locale = Locale.US).format(date)
         return if (locale().language == "ar") "$clock ${if (pm) "م" else "ص"}" else "$clock ${if (pm) "PM" else "AM"}"
     }
     fun weekday(date: Date): String = formatter("EEEE").format(date)
@@ -294,19 +363,27 @@ object ArabicNames {
             val payload = ktJson.decodeFromString<Map<String, Map<String, String>>>(raw)
             leagues = payload["leagues"].orEmpty().mapKeys { leagueKey(it.key) }
             teams = payload["teams"].orEmpty().mapKeys { normalize(it.key) }
+            leagueMemo.clear()
         } catch (_: Exception) {
             // بلا قاموس تظهر الأسماء الإنجليزية — أفضل من الانهيار
         }
     }
 
-    private fun normalize(name: String): String {
+    /**
+     * الأسماء محدودة (فرق وبطولات) وتتكرر آلاف المرات في كل ترتيب وتصفية
+     * لقائمة المباريات على الخيط الرئيسي: تُحسب مرة واحدة لكل اسم.
+     */
+    private val normalized = java.util.concurrent.ConcurrentHashMap<String, String>()
+    private val leagueMemo = java.util.concurrent.ConcurrentHashMap<String, String>()
+    private val noiseWords = listOf(" fc", "fc ", " f.c.", " sc", " cf ", " cf", " afc", " sfc", " club")
+    private val leagueSeparators = Regex("[-./]")
+
+    private fun normalize(name: String): String = normalized[name] ?: run {
         var text = name.lowercase(Locale.US)
-        listOf(" fc", "fc ", " f.c.", " sc", " cf ", " cf", " afc", " sfc", " club").forEach {
-            text = text.replace(it, " ")
-        }
-        return text.replace("-", " ").replace(".", " ")
+        noiseWords.forEach { text = text.replace(it, " ") }
+        text.replace("-", " ").replace(".", " ")
             .split(" ").filter { it.isNotBlank() }.joinToString(" ")
-    }
+    }.also { if (normalized.size < 20_000) normalized[name] = it }
 
     fun team(name: String, enabled: Boolean = true): String {
         if (!enabled || name.isBlank()) return name
@@ -319,7 +396,7 @@ object ArabicNames {
      * الفرق: حذفها من وسط «AFC» جعل «دوري أبطال آسيا» يطابق «UEFA Champions League».
      */
     private fun leagueKey(name: String): String =
-        name.lowercase(Locale.US).replace(Regex("[-./]"), " ")
+        name.lowercase(Locale.US).replace(leagueSeparators, " ")
             .split(" ").filter { it.isNotBlank() }.joinToString(" ")
 
     /**
@@ -330,12 +407,14 @@ object ArabicNames {
      */
     fun league(name: String, enabled: Boolean = true): String {
         if (!enabled || name.isBlank()) return name
+        leagueMemo[name]?.let { return it }
         val key = leagueKey(name)
-        leagues[key]?.let { return it }
-        return leagues.entries
+        val found = leagues[key] ?: leagues.entries
             .filter { key.startsWith(it.key + " ") }
             .maxByOrNull { it.key.length }
             ?.value ?: name
+        if (leagueMemo.size < 5_000) leagueMemo[name] = found
+        return found
     }
 
     fun monogram(name: String): String {
@@ -462,7 +541,7 @@ class Settings(context: Context) {
         val defaultFeeds: List<String>
             get() {
                 val lang = Lang.of(
-                    AppCompatDelegate.getApplicationLocales()[0]?.language
+                    AppLocales.get()[0]?.language
                 )
                 val roshn = Catalog.league("roshn")?.name(lang).orEmpty()
                 val ucl = Catalog.league("ucl")?.name(lang).orEmpty()

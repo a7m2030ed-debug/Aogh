@@ -24,7 +24,7 @@ object MatchesDiskCache {
     /** الأيام السابقة: ملف لكل يوم، يُقرأ حين يحتاجه المستخدم فقط. نتائجها نهائية. */
     private var pastDir: File? = null
     /** أقدم يوم سابق يبقى على الجهاز. */
-    private const val PAST_KEEP_DAYS = 120
+    private const val PAST_KEEP_DAYS = 365
 
     fun init(context: Context) {
         if (file == null) file = File(context.applicationContext.filesDir, "matches-days.json")
@@ -43,6 +43,10 @@ object MatchesDiskCache {
     } catch (error: Exception) {
         null
     }
+
+    /** عمر ملف اليوم المحفوظ بالمللي ثانية، أو null إن لم يُحفظ. خارج الخيط الرئيسي. */
+    fun dayAgeMs(key: String): Long? =
+        pastDir?.let { File(it, "$key.json") }?.takeIf { it.exists() }?.let { System.currentTimeMillis() - it.lastModified() }
 
     /** يحفظ يوماً سابقاً انتهت مبارياته، ويحذف ما تجاوز [PAST_KEEP_DAYS]. خارج الخيط الرئيسي. */
     fun writeDay(key: String, list: List<Match>, oldestKey: String) {

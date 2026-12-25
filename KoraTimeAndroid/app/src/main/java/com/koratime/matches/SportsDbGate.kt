@@ -49,11 +49,15 @@ object SportsDbGate {
                 connection.setRequestProperty("User-Agent", "KoraTime/1.0 (football app)")
                 code = connection.responseCode
                 retryAfter = connection.getHeaderField("Retry-After")?.trim()?.toLongOrNull()
-                if (code == 200) connection.inputStream.bufferedReader().use { it.readText() } else null
+                if (code == 200) connection.inputStream.bufferedReader().use { it.readText() }
+                else {
+                    runCatching { connection.errorStream?.use { it.readBytes() } }
+                    null
+                }
             } catch (_: Exception) {
-                null
-            } finally {
+                // الاتصال يُهدم عند الخطأ فقط؛ بعد قراءة كاملة يعود للمجمّع للطلب التالي
                 connection.disconnect()
+                null
             }
             if (code == 200 && body != null) {
                 cache[url] = System.currentTimeMillis() to body

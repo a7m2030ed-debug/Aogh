@@ -47,7 +47,7 @@ data class Clip(
     val published: Date?,
     /** مقطع قصير طولي (Shorts)؛ غيره فيديو عرضي يتوسّط الشاشة. */
     val vertical: Boolean,
-    /** ٠ الدوري السعودي والخمسة الكبرى، ١ لقطات النجوم خارجها. */
+    /** ٠ الدوري السعودي والخمسة الكبرى، ١ لقطات النجوم خارجها، ٢ القنوات الرسمية الأجنبية. */
     val tier: Int = 0
 ) {
     val thumbnail: String get() = "https://i.ytimg.com/vi/$id/hqdefault.jpg"
@@ -68,11 +68,16 @@ data class ClipSource(
     /** قناة الدوري السعودي أو أحد أنديته: كل مقاطعها عن الدوري. */
     val saudi: Boolean = false,
     /** ناقل الدوريات الكبرى (بي إن): يُقبل ما لم يذكر دورياً أو بلداً آخر. */
-    val broad: Boolean = false
+    val broad: Boolean = false,
+    /**
+     * قناة رسمية لدوري كبير أو نادٍ منه بغير العربية: مقاطعها القصيرة كلها عنه،
+     * تُقبل بلا شرط العنوان العربي وتأتي بعد العربية في اليوم نفسه.
+     */
+    val foreign: Boolean = false
 )
 
 /**
- * مصادر عربية فقط — تعليقاً وعرضاً — وكلها قنوات رسمية. كل قناة تنشر خلاصة
+ * مصادر عربية أولاً، ثم المقاطع القصيرة للقنوات الرسمية للدوريات الكبرى وأنديتها. كل قناة تنشر خلاصة
  * RSS علنية فيها آخر ١٥ مقطعاً، وقائمة Shorts لها خلاصة مثلها، فلا مفتاح ولا
  * حساب.
  *
@@ -106,7 +111,27 @@ object ClipSources {
         ClipSource("UCGPXsf3HAz-D5Vk-JUpR6rQ", "الفيحاء", saudi = true),
         ClipSource("UCiVIPTOdvT9CIPqW6e_LMig", "الأخدود", saudi = true),
         ClipSource("UCx3V46LEB0htmQmYfyoV-JQ", "الخلود", checkEmbed = true, saudi = true),
-        ClipSource("UCDoqZZGa5aS7dvwFaDg_lHA", "الحزم", saudi = true)
+        ClipSource("UCDoqZZGa5aS7dvwFaDg_lHA", "الحزم", saudi = true),
+        ClipSource("UCT6TU59IfL2Er2-dEkZlNaQ", "ضمك", saudi = true),
+        // مواقع وقنوات عربية أخرى: يُقبل منها السعودي والكبرى والنجوم فقط (بالعنوان)
+        ClipSource("UC7N7DXktAhFpRpYb3B6Hnxg", "يلا كورة"),
+        ClipSource("UCF8Fpc7bPHC8Jrflci-mUiQ", "أبوظبي الرياضية"),
+        // القنوات الرسمية للدوريات الكبرى وأنديتها: مقاطعها القصيرة بعد العربية
+        ClipSource("UCG5qGWdu8nIRZqJ_GgDwQ-w", "Premier League", foreign = true),
+        ClipSource("UCTv-XvfzLX3i4IGWAm4sbmA", "LALIGA", foreign = true),
+        ClipSource("UCBJeMCIeLQos7wacox4hmLQ", "Serie A", foreign = true),
+        ClipSource("UCyGa1YEx9ST66rYrJTGIKOw", "UEFA", foreign = true),
+        ClipSource("UCWV3obpZVGgJ3j9FVhEjF2Q", "Real Madrid", foreign = true),
+        ClipSource("UC14UlmYlSNiQCBe9Eookf_A", "FC Barcelona", foreign = true),
+        ClipSource("UCkzCjdRMrW2vXLx8mvPVLdQ", "Man City", foreign = true),
+        ClipSource("UC9LQwHZoucFT94I2h6JOcjw", "Liverpool FC", foreign = true),
+        ClipSource("UCpryVRk_VDudG8SHXgWcG0w", "Arsenal", foreign = true),
+        ClipSource("UCU2PacFf99vhb3hNiYDmxww", "Chelsea FC", foreign = true),
+        ClipSource("UCLzKhsxrExAC6yAdtZ-BOWw", "Juventus", foreign = true),
+        ClipSource("UCKcx1uK38H4AOkmfv4ywlrg", "AC Milan", foreign = true),
+        ClipSource("UCvXzEblUa0cfny4HAJ_ZOWw", "Inter", foreign = true),
+        ClipSource("UCZkcxFIsqW5htimoUQKA0iA", "FC Bayern", foreign = true),
+        ClipSource("UCK8rTVgp3-MebXkmeJcQb1Q", "Borussia Dortmund", foreign = true)
     )
 
     private val byName: Map<String, ClipSource> by lazy { channels.associateBy { it.name } }
@@ -179,6 +204,7 @@ object ClipSources {
      * null لا يُعرض. قنوات الدوري السعودي وأنديته كل ما فيها سعودي.
      */
     fun tier(title: String, source: ClipSource): Int? {
+        if (source.foreign) return 2
         if (source.saudi) return 0
         if (bigFive.containsMatchIn(title) || saudiStrong.containsMatchIn(title)) return 0
         val star = stars.containsMatchIn(title)
@@ -199,6 +225,10 @@ object ClipSources {
             .thenByDescending { it.published?.time ?: 0L }
 
     fun uploadsUrl(channelId: String) = "https://www.youtube.com/feeds/videos.xml?channel_id=$channelId"
+
+    /** قائمة الفيديوهات العادية (بلا القصيرة ولا البثوث) التي يولّدها يوتيوب: UULF. */
+    fun videosUrl(channelId: String) =
+        "https://www.youtube.com/feeds/videos.xml?playlist_id=UULF${channelId.removePrefix("UC")}"
 
     /** قائمة الـ Shorts التي يولّدها يوتيوب لكل قناة: UUSH + المعرّف بلا UC. */
     fun shortsUrl(channelId: String) =
@@ -245,7 +275,9 @@ object ClipSources {
      * مما لا نريده — كانت تُشترط كلمة «هدف» أو «تصريح» فيضيع أغلبها. أما
      * الفيديو العادي فقد يطول، فيبقى للأهداف واللقاءات فقط.
      */
-    fun isWanted(title: String, short: Boolean = false): Boolean {
+    fun isWanted(title: String, short: Boolean = false, foreign: Boolean = false): Boolean {
+        // القنوات الرسمية الأجنبية: القصيرة فقط (الطويلة بثوث وبرامج بلغتها)
+        if (foreign) return short
         if (!arabic.containsMatchIn(title) || unwanted.containsMatchIn(title) || otherSports.containsMatchIn(title)) return false
         return short || goal.containsMatchIn(title) || talk.containsMatchIn(title)
     }
@@ -269,7 +301,7 @@ object YouTubeFeed {
     }
 
     /** [shorts]: الخلاصة قائمة Shorts، فكل ما فيها قصير طولي. */
-    fun parse(xml: String, shorts: Boolean = false): List<Clip> {
+    fun parse(xml: String, shorts: Boolean = false, foreign: Boolean = false): List<Clip> {
         val clips = mutableListOf<Clip>()
         val parser = Xml.newPullParser()
         parser.setFeature(XmlPullParser.FEATURE_PROCESS_NAMESPACES, false)
@@ -310,7 +342,7 @@ object YouTubeFeed {
                     "entry" -> {
                         inEntry = false
                         val short = isShort || shorts
-                        if (id.isNotEmpty() && ClipSources.isWanted(title, short)) {
+                        if (id.isNotEmpty() && ClipSources.isWanted(title, short, foreign)) {
                             clips += Clip(id, title, channel, published, vertical = short)
                         }
                     }
@@ -559,16 +591,21 @@ class ClipsViewModel : ViewModel() {
     ): List<Clip> = coroutineScope {
         val lists = ClipSources.channels.map { source ->
             async {
+                // القصيرة والعادية كلٌّ في خلاصته: خلاصة «كل ما نُشر» آخر ١٥ فقط،
+                // فالقناة التي تنشر عشرات القصيرة يومياً تُغيّب أهدافها وملخصاتها
                 val feeds = buildList {
-                    add(ClipSources.uploadsUrl(source.id) to false)
-                    if (source.shorts) add(ClipSources.shortsUrl(source.id) to true)
+                    if (!source.shorts) add(ClipSources.uploadsUrl(source.id) to false)
+                    else {
+                        add(ClipSources.shortsUrl(source.id) to true)
+                        if (!source.foreign) add(ClipSources.videosUrl(source.id) to false)
+                    }
                 }
                 val found = feeds.map { (url, shorts) ->
                     async {
                         val job = round.getOrPut(url) {
                             background.async {
                                 val begin = System.currentTimeMillis()
-                                runCatching { YouTubeFeed.parse(Http.text(url, maxAgeSeconds = maxAge), shorts) }
+                                runCatching { YouTubeFeed.parse(Http.text(url, maxAgeSeconds = maxAge), shorts, source.foreign) }
                                     .getOrDefault(emptyList())
                                     .also { Perf.log("clips feed ${it.size} ${System.currentTimeMillis() - begin}ms ${source.name}") }
                             }

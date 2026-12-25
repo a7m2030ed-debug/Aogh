@@ -1,7 +1,6 @@
 package com.koratime.matches
 
 import android.content.Context
-import androidx.appcompat.app.AppCompatDelegate
 import com.koratime.core.Http
 import com.koratime.core.LiveData
 import com.koratime.core.Perf
@@ -103,11 +102,15 @@ object PlayerPhotos {
                     started.remove(request)
                     Perf.log("img ERROR ${Perf.short(request.data.toString())}")
                 }
+                // تمرير سريع يلغي طلبات كثيرة: كانت تبقى في الخريطة طول عمر التطبيق
+                override fun onCancel(request: coil.request.ImageRequest) {
+                    started.remove(request)
+                }
             })
             .okHttpClient {
                 okhttp3.OkHttpClient.Builder()
                     // التشكيلة ٣٠–٤٠ صورة أغلبها من خادم واحد: الافتراضي ٥ في وقت واحد
-                    .dispatcher(okhttp3.Dispatcher().apply { maxRequestsPerHost = 12 })
+                    .dispatcher(okhttp3.Dispatcher().apply { maxRequestsPerHost = 24 })
                     .addNetworkInterceptor { chain ->
                         val begin = System.currentTimeMillis()
                         val response = chain.proceed(chain.request())
@@ -128,6 +131,8 @@ object PlayerPhotos {
 
     fun cached(player: LineupPlayer): PlayerInfo? = cache[player.id]
 
+    private val WIKI_THUMB = Regex("^https://upload\\.wikimedia\\.org/wikipedia/[^?]+/thumb/.+/(\\d+)px-[^/?]+$")
+
     private val WIKI_ORIGINAL = Regex(
         "^https://upload\\.wikimedia\\.org/wikipedia/commons/([0-9a-f])/([0-9a-f]{2})/([^/?]+\\.(?:jpe?g|png|webp))(?:\\?.*)?$",
         RegexOption.IGNORE_CASE
@@ -142,6 +147,13 @@ object PlayerPhotos {
         if (url.startsWith(ESPN_HEADSHOT)) {
             val path = url.removePrefix("https://a.espncdn.com")
             return "https://a.espncdn.com/combiner/i?img=$path&w=200&h=145&scale=crop"
+        }
+        // مصغّرات ويكيميديا الجاهزة ٣٣٠ بكسل وأكثر (صورة مدرب ٢٠٠ ك.ب لدائرة ٥٠):
+        // ٢٥٠ من أحجامها القياسية وتكفي
+        WIKI_THUMB.find(url)?.let { found ->
+            val px = found.groupValues[1].toIntOrNull() ?: return url
+            val range = found.groups[1]?.range ?: return url
+            return if (px > 250) url.replaceRange(range, "250") else url
         }
         val original = WIKI_ORIGINAL.find(url) ?: return url
         val (a, ab, file) = original.destructured
@@ -202,11 +214,12 @@ object PlayerPhotos {
                         ?: positionFromEspn(player.position),
                     arabicName = base?.arabicName
                 )
-                // خطأ شبكة عابر لا يُحفظ، ليُعاد السؤال في المرة القادمة
-                if (info.photo != null || db != null) {
-                    cache[player.id] = info
-                    saveLookup(player.id, info)
-                }
+                // يُحفظ في الذاكرة حتى لو لم يوجد شيء: كان من بلا صورة يُسأل عنه من
+                // جديد عند كل فتح للتشكيلة، وكل سؤال يحجز بوابة TheSportsDB ثانيتين
+                // فتتأخر صور الباقين ومباريات الدوريات الإضافية. على الجهاز ما وُجد
+                // فقط، فخطأ شبكة عابر يُعاد سؤاله في تشغيل قادم
+                cache[player.id] = info
+                if (info.photo != null || db != null) saveLookup(player.id, info)
                 info
             }
         }
@@ -445,11 +458,15 @@ object PlayerPhotos {
                 connection.setRequestProperty("User-Agent", "KoraTime/1.0 (football app)")
                 code = connection.responseCode
                 retryAfter = connection.getHeaderField("Retry-After")?.trim()?.toLongOrNull()
-                if (code == 200) connection.inputStream.bufferedReader().use { it.readText() } else null
+                if (code == 200) connection.inputStream.bufferedReader().use { it.readText() }
+                else {
+                    runCatching { connection.errorStream?.use { it.readBytes() } }
+                    null
+                }
             } catch (_: Exception) {
-                null
-            } finally {
+                // الاتصال يُهدم عند الخطأ فقط؛ بعد قراءة كاملة يعود للمجمّع للطلب التالي
                 connection.disconnect()
+                null
             }
             if (code != 429) return body
             val wait = retryAfter ?: (3L * attempt)
@@ -545,7 +562,7 @@ object PlayerPhotos {
         val key = raw.trim().lowercase()
         if (key == "manager" || key.isEmpty()) return null
         // الواجهة عربية ما لم يختر المستخدم الإنجليزية
-        val arabic = (AppCompatDelegate.getApplicationLocales()[0]?.language ?: "ar") == "ar"
+        val arabic = (com.koratime.core.AppLocales.get()[0]?.language ?: "ar") == "ar"
         return if (arabic) arabicPositions[key] ?: raw else raw
     }
 
