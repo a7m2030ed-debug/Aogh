@@ -10,6 +10,7 @@
 --tint:light-dark(#f6ebe8,#33211e);--line:light-dark(#e7d8d4,#46302c);--red:light-dark(#8c1a2b,#5c1220);--deep:light-dark(#74121f,#4a0d18);
 --act:light-dark(#8c1a2b,#d8485c);--act-ink:#fff;--code:light-dark(#fbf5f3,#241816);--gold:#e58a2b;
 --top:env(safe-area-inset-top,0px);--bot:env(safe-area-inset-bottom,0px)}
+@supports not (color:light-dark(#000,#fff)){:root{color-scheme:light;--bg:#fff;--ink:#231613;--mute:#75605a;--tint:#f6ebe8;--line:#e7d8d4;--red:#8c1a2b;--deep:#74121f;--act:#8c1a2b;--code:#fbf5f3}}
 *{box-sizing:border-box;min-width:0}
 html,body{height:100%;margin:0}
 body{background:var(--bg);color:var(--ink);font:16px/1.7 Plex,system-ui,"Segoe UI",Tahoma,sans-serif;overflow:hidden;-webkit-text-size-adjust:100%;overscroll-behavior:none}
@@ -28,7 +29,7 @@ svg{display:block;width:20px;height:20px;fill:none;stroke:currentColor;stroke-wi
 .icon{width:44px;height:44px;border-radius:12px;display:grid;place-items:center;flex:none}
 @media(hover:hover){.icon:hover{background:var(--tint)}.btn:hover{filter:brightness(1.08)}}
 label.field{display:block;font-weight:600;font-size:15px}
-.field input,.field textarea{display:block;width:100%;margin-top:6px;padding:11px 14px;border:1px solid var(--line);border-radius:12px;background:var(--bg);font-weight:400;font-size:16px;min-height:48px}
+.field input,.field textarea,.field select{display:block;width:100%;margin-top:6px;padding:11px 14px;border:1px solid var(--line);border-radius:12px;background:var(--bg);font-weight:400;font-size:16px;min-height:48px}
 .field textarea{min-height:120px;resize:vertical;line-height:1.6}
 .field small,.hint{display:block;color:var(--mute);font-weight:400;font-size:14px;margin-top:4px}
 .err{color:light-dark(#b3192d,#ff8b98);margin:0;font-size:15px}
@@ -148,6 +149,7 @@ header h1{flex:1;font-size:17px;font-weight:500;line-height:2;overflow:hidden;wh
 .pend .busy{opacity:.55}
 .editing{display:flex;justify-content:space-between;align-items:center;padding:2px 6px 2px 12px;padding-inline:12px 6px;color:var(--mute);font-size:14px}
 .editing button{min-height:36px;padding:0 10px;color:var(--act);font-weight:600}
+.warn button{color:var(--act);font-weight:600;min-height:32px;text-decoration:underline;text-underline-offset:3px}
 .warn{background:var(--tint);padding:10px 16px;font-size:15px;text-align:center}
 .down{position:absolute;inset-inline:0;margin-inline:auto;bottom:140px;width:42px;height:42px;border-radius:50%;background:var(--bg);border:1px solid var(--line);display:grid;place-items:center;box-shadow:0 2px 10px #0003;z-index:2}
 .drop::after{content:"أفلت الملفات هنا";position:absolute;inset:10px;border:2px dashed var(--act);border-radius:18px;background:color-mix(in srgb,var(--bg) 88%,transparent);display:grid;place-items:center;font:600 22px Readex,Plex,sans-serif;z-index:5}

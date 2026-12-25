@@ -3,6 +3,8 @@
 (() => {
 const $ = (s, r = document) => r.querySelector(s);
 const app = $("#app");
+// في تطبيق الأندرويد يحل NadeemLocal محل الخادم: نفس الطلبات، والبيانات على الجهاز (android/local.js)
+const L = window.NadeemLocal || null;
 
 function h(tag, props = {}, ...kids) {
   const e = document.createElement(tag);
@@ -73,9 +75,11 @@ const SAY = {
   refused: "ما أقدر أساعد في هذا الطلب. عدّل رسالتك وحاول.",
   empty: "ما وصل رد. حاول مرة ثانية.",
 };
+Object.assign(SAY, L?.say);
 const say = (code) => SAY[code] || SAY.server;
 
 async function api(method, path, body, headers) {
+  if (L) return L.api(method, path, body, headers);
   let r;
   try {
     r = await fetch("/api/" + path, {
@@ -99,7 +103,7 @@ function toast(t) {
   toastT = setTimeout(() => e.classList.remove("on"), 3500);
 }
 async function copy(t) {
-  try { await navigator.clipboard.writeText(t); toast("انتسخ"); } catch { toast("ما قدرت أنسخ. حدّد النص وانسخه."); }
+  try { await (L ? L.copy(t) : navigator.clipboard.writeText(t)); toast("انتسخ"); } catch { toast("ما قدرت أنسخ. حدّد النص وانسخه."); }
 }
 
 /* ---- نوافذ ---- */
@@ -134,6 +138,8 @@ function onSubmit(err, fn) {
 }
 
 /* ================= الدخول ================= */
+const keyField = () => field("مفتاح Claude (اختياري)", { name: "key", type: "password", dir: "ltr", autocomplete: "off", placeholder: S.me?.ready ? "محفوظ. اكتب مفتاحًا جديدًا لتغييره" : "sk-ant-…", autocapitalize: "none", spellcheck: false },
+  "بدونه تجرّب التطبيق بردود تجريبية. تحصل عليه من platform.claude.com، ويُحفظ مشفرًا على جوالك.");
 const latin = { autocapitalize: "none", spellcheck: false, dir: "ltr" };
 const inviteToken = () => /^#join=([\w-]+)$/.exec(location.hash)?.[1];
 
@@ -149,6 +155,7 @@ async function auth(mode) {
     setup: ["أهلًا بك", "أنشئ حساب المالك. منه تدعو الناس وتحدد استخدامهم.", "إنشاء الحساب", "setup"],
     join: ["أهلًا " + (inv?.label || "بك"), "وصلتك دعوة لتطبيق نديم. أنشئ حسابك وابدأ.", "إنشاء الحساب", "join"],
     reset: ["كلمة مرور جديدة", "اختر كلمة مرور جديدة لحساب " + (inv?.username || "") + ".", "حفظ ودخول", "join"],
+    local: ["نديم", "كل محادثاتك تنحفظ على جوالك فقط.", "ابدأ", "local"],
   }[mode];
   const err = h("p", { class: "err", role: "alert" }, bad ? say(bad) : "");
   const fresh = mode !== "login";
@@ -160,9 +167,10 @@ async function auth(mode) {
     }) },
       h("h1", {}, T[0]), h("p", {}, T[1]),
       mode === "setup" && field("رمز الإعداد", { name: "code", required: true, autocomplete: "off", ...latin }, "مكتوب في سجل الخادم عند أول تشغيل، أو ما وضعته في SETUP_CODE."),
-      (mode === "setup" || mode === "join") && field("اسمك", { name: "name", required: true, autocomplete: "name", maxLength: 40, value: inv?.label || "" }),
-      mode !== "reset" && field("اسم المستخدم", { name: "username", required: true, autocomplete: "username", ...latin }, fresh && "حروف إنجليزية أو أرقام، مثل ahmad99"),
-      field("كلمة المرور", { name: "password", type: "password", required: true, autocomplete: fresh ? "new-password" : "current-password", ...latin }, fresh && "8 أحرف على الأقل"),
+      (mode === "setup" || mode === "join" || mode === "local") && field("اسمك", { name: "name", required: true, autocomplete: "name", maxLength: 40, value: inv?.label || "" }),
+      mode === "local" && keyField(),
+      mode !== "reset" && mode !== "local" && field("اسم المستخدم", { name: "username", required: true, autocomplete: "username", ...latin }, fresh && "حروف إنجليزية أو أرقام، مثل ahmad99"),
+      mode !== "local" && field("كلمة المرور", { name: "password", type: "password", required: true, autocomplete: fresh ? "new-password" : "current-password", ...latin }, fresh && "8 أحرف على الأقل"),
       err, h("button", { class: "btn", type: "submit" }, T[2]),
       mode === "login" && h("p", { class: "hint" }, "نسيت كلمة المرور؟ اطلب من صاحب التطبيق رابطًا جديدًا.")),
     h("div", { class: "sadu", role: "img", "aria-label": "نقشة سدو" })));
@@ -239,6 +247,7 @@ function drawMe() {
   const left = Math.max(0, S.me.limit - S.me.spent), pct = S.me.limit ? Math.round((left / S.me.limit) * 100) : 0;
   U.me.replaceChildren(h("i", {}, [...S.me.name][0]), h("span", {}, h("b", {}, S.me.name), h("small", {}, `باقي ${pct}٪ من استخدام الشهر`)));
   U.warn.hidden = S.me.ready;
+  if (L) return U.warn.replaceChildren("وضع التجربة: الردود مو حقيقية. ", h("button", { type: "button", onclick: settings }, "أضف مفتاحك"));
   U.warn.textContent = S.me.role === "owner" ? "باقي خطوة: أضف ANTHROPIC_API_KEY في إعدادات الخادم وأعد تشغيله عشان يرد نديم." : say("key");
 }
 const refreshMe = () => api("GET", "me").then((m) => { S.me = m; drawMe(); }, () => {});
@@ -338,7 +347,7 @@ async function loadChat() {
 /* الالتحاق بالرد الجاري. المتصفح يعيد الاتصال وحده، وأول حدث بعد العودة هو النص كاملًا. */
 function follow() {
   es?.close();
-  const n = seq, src = (es = new EventSource(`/api/chats/${S.id}/stream`));
+  const n = seq, src = (es = L ? L.follow(S.id) : new EventSource(`/api/chats/${S.id}/stream`));
   src.onmessage = (m) => {
     if (n !== seq) return src.close();
     const e = JSON.parse(m.data);
@@ -358,7 +367,7 @@ function follow() {
     }
     drawLive();
   };
-  src.onerror = () => { if (src.readyState === EventSource.CLOSED && n === seq) { S.live = null; loadChat(); } };
+  src.onerror = () => { if (src.readyState === 2 && n === seq) { S.live = null; loadChat(); } };
 }
 document.addEventListener("visibilitychange", () => {
   // جوالات كثيرة تجمّد الاتصال في الخلفية: نلتحق من جديد عند العودة
@@ -401,6 +410,12 @@ function paintCode(root) {
 
 const act = (icon, label, fn) => h("button", { type: "button", "aria-label": label, title: label, onclick: fn }, ic(icon));
 function attach(f) {
+  if (L) {
+    if (!f.type.startsWith("image/")) return h("span", { class: "chip" }, ic("file"), h("span", { dir: "auto" }, f.name));
+    const img = h("img", { alt: f.name, onload: () => near && toBottom() });
+    L.fileUrl(f.id).then((u) => { if (u) img.src = u; });
+    return img;
+  }
   if (f.type.startsWith("image/")) return h("a", { href: "/api/files/" + f.id, target: "_blank" }, h("img", { src: "/api/files/" + f.id, alt: f.name, onload: () => near && toBottom() }));
   return h("a", { class: "chip", href: "/api/files/" + f.id, target: "_blank" }, ic("file"), h("span", { dir: "auto" }, f.name));
 }
@@ -614,6 +629,13 @@ function drawPend() {
 
 /* ---- الكتابة بالصوت (خدمة المتصفح نفسه) ---- */
 function mic() {
+  if (L) return L.mic && h("button", { type: "button", class: "icon mic", "aria-label": "اكتب بصوتك", onclick: async () => {
+    const t = await L.mic();
+    if (t === null) return toast("الكتابة بالصوت غير متاحة على هذا الجهاز.");
+    if (!t) return;
+    U.text.value = (U.text.value ? U.text.value.replace(/\s*$/, " ") : "") + t;
+    U.text.dispatchEvent(new Event("input"));
+  } }, ic("mic"));
   const R = window.SpeechRecognition || window.webkitSpeechRecognition;
   if (!R) return null;
   let rec = null;
@@ -647,6 +669,7 @@ function meter(spent, limit) {
   return h("div", { class: "meter" }, i);
 }
 function settings() {
+  if (L) return localSettings();
   const err = h("p", { class: "err", role: "alert" }), err2 = h("p", { class: "err", role: "alert" });
   const d = sheet("الإعدادات",
     h("div", {}, h("b", {}, "استخدامك هذا الشهر"), h("small", { class: "hint" }, `${usd(S.me.spent)} من ${usd(S.me.limit)}`), meter(S.me.spent, S.me.limit)),
@@ -672,6 +695,26 @@ function settings() {
       auth("login");
     } }, "تسجيل الخروج"));
   d.querySelectorAll("form.in").forEach((f) => { f.style.padding = "0"; });
+}
+
+function localSettings() {
+  const err = h("p", { class: "err", role: "alert" });
+  const d = sheet("الإعدادات",
+    h("div", {}, h("b", {}, "استخدامك هذا الشهر"), h("small", { class: "hint" }, `${usd(S.me.spent)} من ${usd(S.me.limit)} (تقدير)`), meter(S.me.spent, S.me.limit)),
+    h("form", { class: "in", onsubmit: onSubmit(err, async (v) => { S.me = await api("PATCH", "me", v); drawMe(); toast("انحفظ"); d.close(); if (!S.id) draw(); }) },
+      keyField(),
+      field("حدك الشهري بالدولار", { name: "limit", type: "number", inputMode: "decimal", min: 0, step: "0.5", value: S.me.limit, required: true, dir: "ltr" }, "يوقف الإرسال إذا وصلته."),
+      h("label", { class: "field" }, "النموذج", h("select", { name: "model" }, L.models.map(([id, label]) => h("option", { value: id, selected: id === S.me.model }, label)))),
+      field("اسمك", { name: "name", value: S.me.name, required: true, maxLength: 40 }),
+      field("وش تبي نديم يعرف عنك؟", { name: "about", value: S.me.about, rows: 4, maxLength: 4000, placeholder: "مثال: أشتغل في إدارة عيادات، وأحب الردود مختصرة." }, "يراعيه في كل محادثة."),
+      err, h("button", { class: "btn", type: "submit" }, "حفظ")),
+    S.me.ready && h("button", { class: "btn soft", onclick: async () => { S.me = await api("DELETE", "key"); drawMe(); d.close(); toast("انحذف المفتاح من الجوال"); } }, "حذف المفتاح"),
+    h("button", { class: "btn soft", onclick: () => confirmBox("حذف كل شيء", "المحادثات والمرفقات والمفتاح بتنحذف نهائيًا من هذا الجوال.", "حذف", async () => {
+      await api("DELETE", "all");
+      localStorage.clear();
+      location.replace("/");
+    }) }, "حذف كل البيانات"));
+  d.querySelector("form.in").style.padding = "0";
 }
 
 async function members() {
@@ -720,15 +763,24 @@ function limitBox(m, done) {
 
 /* ================= البداية ================= */
 async function boot() {
-  if ("serviceWorker" in navigator) navigator.serviceWorker.register("/sw.js").catch(() => {});
+  if (!L && "serviceWorker" in navigator) navigator.serviceWorker.register("/sw.js").catch(() => {});
   if (inviteToken()) return auth("login");
   try {
     S.me = await api("GET", "me");
     shell();
   } catch (e) {
-    if (e.code === "login") return auth(e.setup ? "setup" : "login");
+    if (e.code === "login") return auth(L ? "local" : e.setup ? "setup" : "login");
     app.replaceChildren(h("div", { class: "auth" }, h("form", { onsubmit: (x) => { x.preventDefault(); boot(); } }, h("h1", {}, "نديم"), h("p", {}, say(e.code)), h("button", { class: "btn", type: "submit" }, "حاول مرة ثانية")), h("div", { class: "sadu" })));
   }
 }
+/* زر الرجوع في الأندرويد: يقفل النافذة أو القائمة قبل أن يرجع */
+window.NadeemBack = () => {
+  const d = [...document.querySelectorAll("dialog[open]")].at(-1), s = $(".shell.open");
+  if (d) d.close();
+  else if (s) s.classList.remove("open");
+  else if (S.me && S.id) go(null);
+  else return false;
+  return true;
+};
 boot();
 })();
