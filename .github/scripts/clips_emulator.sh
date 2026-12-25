@@ -131,9 +131,20 @@ for TAB in MATCHES CHANNELS NEWS SETTINGS; do
 done
 
 # المظهر الفاتح: كل تبويب مرة، ثم يعود للداكن لبقية الفحص
-for TAB in MATCHES CHANNELS NEWS SETTINGS; do
+N=0
+for TAB in MATCHES CHANNELS NEWS SETTINGS MATCHES; do
+  N=$((N + 1))
+  adb logcat -c
   adb shell am start -W -n "$ACT" --es KTStartTab "$TAB" --ez KTSkipIntro true --es KTTheme light
-  sleep 8; shot "0-light-$TAB"
+  sleep 8; shot "0-light-$N-$TAB"
+  PID=$(adb shell pidof "$PKG" | tr -d '\r')
+  if [ -z "$PID" ]; then
+    echo "::warning::المظهر الفاتح: التطبيق أُغلق في $TAB"
+    adb logcat -d -v time > "$OUT/logcat-light-$N-$TAB.txt" || true
+    grep -E "AndroidRuntime|FATAL|Exception|at com\.koratime|ActivityTaskManager.*koratime|ActivityManager.*koratime" "$OUT/logcat-light-$N-$TAB.txt" | head -60 || true
+  else
+    echo "المظهر الفاتح $TAB: شغّال"
+  fi
   adb shell am force-stop "$PKG"
 done
 adb shell am start -W -n "$ACT" --es KTStartTab MATCHES --ez KTSkipIntro true --es KTTheme dark

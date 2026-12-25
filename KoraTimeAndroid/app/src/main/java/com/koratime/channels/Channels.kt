@@ -41,6 +41,9 @@ import com.koratime.core.ktJson
 import com.koratime.core.Perf
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.async
+import kotlinx.coroutines.awaitAll
+import kotlinx.coroutines.withTimeoutOrNull
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlinx.serialization.Serializable
@@ -918,12 +921,20 @@ class ChannelsViewModel(
             .distinctBy { runCatching { java.net.URI(it.url).host }.getOrNull() }
             .take(12)
         if (hosts.isEmpty()) return
-        viewModelScope.launch(Dispatchers.IO) {
-            delay(1_500)
+        viewModelScope.launch {
+            // بعد أن تظهر قناة البداية (أو تتعثّر): لا يزاحمها على الشبكة
+            withTimeoutOrNull(10_000) { while (!wasReady && errorText == null) delay(250) }
             val started = SystemClock.elapsedRealtime()
             var ok = 0
-            hosts.forEach { channel ->
-                if (channel.id == currentId) return@forEach
+            // ثلاثة خوادم في المرة
+            hosts.filter { it.id != currentId }.chunked(3).forEach { batch ->
+                ok += batch.map { channel -> async(Dispatchers.IO) { warm(channel) } }.awaitAll().count { it }
+            }
+            Perf.log("channels warm $ok/${hosts.size} hosts ${SystemClock.elapsedRealtime() - started}ms")
+        }
+    }
+
+    private fun warm(channel: Channel): Boolean =
                 try {
                     val conn = java.net.URL(channel.url).openConnection() as java.net.HttpURLConnection
                     conn.connectTimeout = 4_000
@@ -940,13 +951,10 @@ class ChannelsViewModel(
                             total += read
                         }
                     }
-                    ok++
+                    true
                 } catch (_: Exception) {
+                    false
                 }
-            }
-            Perf.log("channels warm $ok/${hosts.size} hosts ${SystemClock.elapsedRealtime() - started}ms")
-        }
-    }
 
     private fun parsePlaylist(body: String, source: String): List<Channel> {
         val trimmed = body.trimStart()
