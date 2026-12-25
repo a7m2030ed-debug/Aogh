@@ -145,11 +145,14 @@
 
     <!-- Settings -->
     <string name="settings_title">Settings</string>
-    <string name="settings_subtitle">Data sources, your channels, and news feeds</string>
+    <string name="settings_subtitle">Language, appearance and your preferences</string>
     <string name="settings_display">Display</string>
     <string name="my_prefs">My preferences</string>
     <string name="my_prefs_hint">The leagues and teams you pick order the fixtures and build your news feeds.</string>
     <string name="edit_prefs">Edit leagues and teams</string>
+    <string name="theme_title">Appearance</string>
+    <string name="theme_dark">Dark</string>
+    <string name="theme_light">Light</string>
     <string name="group_language">Language</string>
     <string name="language_hint">The app opens in Arabic. Changing the language restarts the screen.</string>
     <string name="attribution_apifootball">Data from API-Football</string>

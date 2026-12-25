@@ -125,6 +125,15 @@ for TAB in MATCHES CHANNELS NEWS SETTINGS; do
   adb shell am force-stop "$PKG"
 done
 
+# المظهر الفاتح: كل تبويب مرة، ثم يعود للداكن لبقية الفحص
+for TAB in MATCHES CHANNELS NEWS SETTINGS; do
+  adb shell am start -W -n "$ACT" --es KTStartTab "$TAB" --ez KTSkipIntro true --es KTTheme light
+  sleep 8; shot "0-light-$TAB"
+  adb shell am force-stop "$PKG"
+done
+adb shell am start -W -n "$ACT" --es KTStartTab MATCHES --ez KTSkipIntro true --es KTTheme dark
+sleep 3; adb shell am force-stop "$PKG"
+
 # جدول المباريات: النزول للبطاقات، ثم «نتائجي» بفرق تجريبية، ثم التقويم.
 # النص بين علامتين مفردتين لأن adb يمرّره لصدفة الجهاز و«|» فيها أنبوب.
 adb shell am start -W -n "$ACT" --es KTStartTab MATCHES --ez KTSkipIntro true

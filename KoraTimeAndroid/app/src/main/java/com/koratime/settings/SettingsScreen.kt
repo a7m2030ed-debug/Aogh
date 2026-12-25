@@ -34,6 +34,7 @@ import com.koratime.channels.PlaylistEntry
 import com.koratime.ui.KT
 import com.koratime.ui.KTCard
 import com.koratime.ui.SectionTitle
+import com.koratime.ui.ThemeMode
 
 @Composable
 fun SettingsScreen(
@@ -43,18 +44,11 @@ fun SettingsScreen(
     onNewsChanged: () -> Unit,
     onMatchesChanged: () -> Unit
 ) {
+    // ما يحتاجه العميل فقط: اللغة وصوت الجماهير، والمفضّلة وبطولات الجدول،
+    // والمظهر. مفاتيح المصادر والقنوات التجريبية وروابط القوائم والأخبار أُزيلت.
     val lang = LangManager.current(settings)
-    var apiKey by remember { mutableStateOf(settings.apiFootballKey) }
-    var sportsKey by remember { mutableStateOf(settings.sportsDbKey) }
-    var arabicNames by remember { mutableStateOf(settings.arabicNames) }
-    var autoPlay by remember { mutableStateOf(settings.autoPlayOnOpen) }
     var splashSound by remember { mutableStateOf(settings.splashSound) }
-    var showDemo by remember { mutableStateOf(settings.showDemoChannels) }
-    var playlists by remember { mutableStateOf(settings.playlists) }
-    var feeds by remember { mutableStateOf(settings.feeds) }
-    var newPlaylist by remember { mutableStateOf("") }
-    var newPlaylistName by remember { mutableStateOf("") }
-    var newFeed by remember { mutableStateOf("") }
+    var darkTheme by remember { mutableStateOf(settings.darkTheme) }
 
     LazyColumn(
         contentPadding = PaddingValues(bottom = 24.dp),
@@ -130,138 +124,27 @@ fun SettingsScreen(
         }
 
         item {
-            Group(stringResource(R.string.matches_title)) {
-                OutlinedTextField(
-                    value = apiKey,
-                    onValueChange = {
-                        apiKey = it
-                        settings.apiFootballKey = it
-                        onMatchesChanged()
-                    },
-                    label = { Text(stringResource(R.string.apifootball_key)) },
-                    singleLine = true,
-                    modifier = Modifier.fillMaxWidth()
-                )
-                Text(stringResource(R.string.apifootball_hint), fontSize = 11.sp, color = KT.textFaint)
-
-                OutlinedTextField(
-                    value = sportsKey,
-                    onValueChange = {
-                        sportsKey = it
-                        settings.sportsDbKey = it
-                        onMatchesChanged()
-                    },
-                    label = { Text(stringResource(R.string.sportsdb_key)) },
-                    singleLine = true,
-                    modifier = Modifier.fillMaxWidth()
-                )
-                Text(
-                    stringResource(R.string.sportsdb_hint),
-                    fontSize = 11.sp,
-                    color = KT.textFaint
-                )
-                SwitchRow(stringResource(R.string.arabic_names), arabicNames) {
-                    arabicNames = it
-                    settings.arabicNames = it
-                    onMatchesChanged()
-                }
-            }
-        }
-
-        item {
-            Group(stringResource(R.string.channels_title)) {
-                SwitchRow(stringResource(R.string.autoplay), autoPlay) {
-                    autoPlay = it
-                    settings.autoPlayOnOpen = it
-                }
-                SwitchRow(stringResource(R.string.show_demo), showDemo) {
-                    showDemo = it
-                    settings.showDemoChannels = it
-                    onChannelsChanged()
-                }
-                Text(
-                    stringResource(R.string.channels_hint),
-                    fontSize = 11.sp,
-                    color = KT.textFaint
-                )
-                OutlinedTextField(
-                    value = newPlaylistName,
-                    onValueChange = { newPlaylistName = it },
-                    label = { Text(stringResource(R.string.channel_name_optional)) },
-                    singleLine = true,
-                    modifier = Modifier.fillMaxWidth()
-                )
-                AddRow(
-                    value = newPlaylist,
-                    label = stringResource(R.string.playlist_url),
-                    onValueChange = { newPlaylist = it },
-                    onAdd = {
-                        val url = newPlaylist.trim()
-                        if (url.startsWith("http")) {
-                            val entry = PlaylistEntry(newPlaylistName.trim().ifBlank { null }, url).encode()
-                            playlists = playlists.filterNot { PlaylistEntry.decode(it).url == url } + entry
-                            settings.playlists = playlists
-                            newPlaylist = ""
-                            newPlaylistName = ""
-                            onChannelsChanged()
-                        }
-                    }
-                )
-                playlists.forEach { raw ->
-                    RemovableRow(PlaylistEntry.decode(raw).label) {
-                        playlists = playlists - raw
-                        settings.playlists = playlists
-                        onChannelsChanged()
+            Group(stringResource(R.string.theme_title)) {
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    listOf(true to R.string.theme_dark, false to R.string.theme_light).forEach { (dark, label) ->
+                        val on = darkTheme == dark
+                        Text(
+                            stringResource(label),
+                            fontSize = 13.sp,
+                            fontWeight = if (on) FontWeight.Bold else FontWeight.Medium,
+                            color = if (on) KT.accent else KT.textSecondary,
+                            modifier = Modifier
+                                .clip(CircleShape)
+                                .background(if (on) KT.accent.copy(alpha = 0.16f) else KT.cardHigh)
+                                .clickable {
+                                    darkTheme = dark
+                                    settings.darkTheme = dark
+                                    ThemeMode.dark = dark
+                                }
+                                .padding(horizontal = 20.dp, vertical = 8.dp)
+                        )
                     }
                 }
-            }
-        }
-
-        item {
-            Group(stringResource(R.string.news_title)) {
-                AddRow(
-                    value = newFeed,
-                    label = stringResource(R.string.feed_url),
-                    onValueChange = { newFeed = it },
-                    onAdd = {
-                        val url = newFeed.trim()
-                        if (url.startsWith("http")) {
-                            feeds = feeds + url
-                            settings.feeds = feeds
-                            newFeed = ""
-                            onNewsChanged()
-                        }
-                    }
-                )
-                feeds.forEach { url ->
-                    RemovableRow(url) {
-                        feeds = feeds - url
-                        settings.feeds = feeds
-                        onNewsChanged()
-                    }
-                }
-                Text(
-                    stringResource(R.string.restore_feeds),
-                    fontSize = 13.sp,
-                    fontWeight = FontWeight.Bold,
-                    color = KT.gold,
-                    modifier = Modifier.clickable {
-                        feeds = Settings.defaultFeeds
-                        settings.feeds = feeds
-                        onNewsChanged()
-                    }
-                )
-            }
-        }
-
-        item {
-            Group(stringResource(R.string.about)) {
-                Text(stringResource(R.string.about_version), fontSize = 13.sp, color = KT.text)
-                Text(
-                    stringResource(R.string.about_desc),
-                    fontSize = 11.sp,
-                    color = KT.textFaint
-                )
             }
         }
     }

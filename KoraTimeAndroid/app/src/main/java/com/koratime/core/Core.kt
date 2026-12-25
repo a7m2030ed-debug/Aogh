@@ -357,8 +357,9 @@ class Settings(context: Context) {
         set(value) = prefs.edit().putString("sportsdb.key", value).apply()
 
     /** يتبع اللغة افتراضياً: أسماء عربية مع العربية، وإنجليزية مع الإنجليزية. */
+    /** الأسماء بالعربي مع العربية: الخيار أُزيل من الإعدادات فلا يبقى معطّلاً عند أحد. */
     var arabicNames: Boolean
-        get() = prefs.getBoolean("arabicNames", language == Lang.AR.code)
+        get() = language == Lang.AR.code
         set(value) = prefs.edit().putBoolean("arabicNames", value).apply()
 
     var autoPlayOnOpen: Boolean
@@ -370,9 +371,15 @@ class Settings(context: Context) {
         get() = prefs.getBoolean("splashSound", true)
         set(value) = prefs.edit().putBoolean("splashSound", value).apply()
 
+    /** القنوات التجريبية للاختبار فقط: لا تظهر للعميل، والخيار أُزيل. */
     var showDemoChannels: Boolean
-        get() = prefs.getBoolean("showDemo", true)
+        get() = false
         set(value) = prefs.edit().putBoolean("showDemo", value).apply()
+
+    /** المظهر: داكن (الأصل) أو فاتح. */
+    var darkTheme: Boolean
+        get() = prefs.getBoolean("darkTheme", true)
+        set(value) = prefs.edit().putBoolean("darkTheme", value).apply()
 
     var lastChannelId: String?
         get() = prefs.getString("lastChannel", null)

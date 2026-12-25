@@ -1546,7 +1546,7 @@ private fun StatsSection(detail: MatchDetail) {
                     )
                     if (share < 1f) Box(
                         Modifier.weight(1f - share).fillMaxSize()
-                            .background(if (!homeLeads || stat.homeValue == stat.awayValue) Color.White.copy(alpha = 0.75f) else Color.White.copy(alpha = 0.25f))
+                            .background(if (!homeLeads || stat.homeValue == stat.awayValue) MS.text.copy(alpha = 0.75f) else MS.text.copy(alpha = 0.25f))
                     )
                 }
             }

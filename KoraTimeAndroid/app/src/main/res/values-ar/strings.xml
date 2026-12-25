@@ -141,11 +141,14 @@
 
     <!-- الإعدادات -->
     <string name="settings_title">الإعدادات</string>
-    <string name="settings_subtitle">مصادر البيانات، قنواتك، وخلاصات الأخبار</string>
+    <string name="settings_subtitle">اللغة والمظهر وتفضيلاتك</string>
     <string name="settings_display">العرض</string>
     <string name="my_prefs">تفضيلاتي</string>
     <string name="my_prefs_hint">الدوريات والفرق التي اخترتها ترتّب جدول المباريات وتبني خلاصات الأخبار.</string>
     <string name="edit_prefs">تعديل الدوريات والفرق</string>
+    <string name="theme_title">المظهر</string>
+    <string name="theme_dark">داكن</string>
+    <string name="theme_light">فاتح</string>
     <string name="group_language">اللغة</string>
     <string name="language_hint">التطبيق يفتح بالعربية. تغيير اللغة يعيد بناء الشاشة.</string>
     <string name="attribution_apifootball">البيانات من API-Football</string>

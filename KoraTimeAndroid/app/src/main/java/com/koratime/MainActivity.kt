@@ -96,14 +96,13 @@ class MainActivity : AppCompatActivity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-        // التطبيق داكن دائماً، فأشرطة النظام داكنة بأيقونات فاتحة حتى لو كان
-        // الجوال على الوضع الفاتح. بدونها كان شريط الأزرار السفلي أبيض.
-        enableEdgeToEdge(
-            statusBarStyle = SystemBarStyle.dark(android.graphics.Color.TRANSPARENT),
-            navigationBarStyle = SystemBarStyle.dark(android.graphics.Color.TRANSPARENT)
-        )
-
         val settings = Settings(applicationContext)
+        // للفحص الآلي على المحاكي: يفتح بالمظهر الفاتح أو الداكن
+        intent.getStringExtra("KTTheme")?.let { settings.darkTheme = it != "light" }
+        // أشرطة النظام تتبع مظهر التطبيق لا مظهر الجوال: داكن بأيقونات فاتحة،
+        // أو فاتح بأيقونات داكنة. بدونها كان شريط الأزرار السفلي أبيض.
+        com.koratime.ui.ThemeMode.dark = settings.darkTheme
+        applySystemBars()
         AppText.init(applicationContext)
         AppConfig.init(applicationContext)
         com.koratime.matches.MatchesDiskCache.init(applicationContext)
@@ -129,6 +128,8 @@ class MainActivity : AppCompatActivity() {
         }
 
         setContent {
+            // تبديل المظهر من الإعدادات: أيقونات شريط الحالة تتبعه
+            LaunchedEffect(com.koratime.ui.ThemeMode.dark) { applySystemBars() }
             KoraTimeTheme {
                 // الاتجاه يتبع اللغة: يمين‑يسار للعربية ويسار‑يمين للإنجليزية،
                 // بدل فرض RTL على الاثنتين.
@@ -185,6 +186,13 @@ class MainActivity : AppCompatActivity() {
                 }
             }
         }
+    }
+
+    private fun applySystemBars() {
+        val transparent = android.graphics.Color.TRANSPARENT
+        val style = if (com.koratime.ui.ThemeMode.dark) SystemBarStyle.dark(transparent)
+        else SystemBarStyle.light(transparent, transparent)
+        enableEdgeToEdge(statusBarStyle = style, navigationBarStyle = style)
     }
 }
 
@@ -331,7 +339,7 @@ private fun RootScreen(
             // رفيع فوقه، المختار أبيض والبقية رمادية، بلا كبسولة تحت الأيقونة
             if (!fullscreen) Column {
                 Box(Modifier.fillMaxWidth().height(1.dp).background(MS.hairline))
-                NavigationBar(containerColor = Color.Black, tonalElevation = 0.dp) {
+                NavigationBar(containerColor = KT.nav, tonalElevation = 0.dp) {
                     // في الاتجاه من اليمين لليسار يظهر أول عنصر في أقصى اليمين
                     Tab.entries.forEach { entry ->
                         NavigationBarItem(
@@ -345,8 +353,8 @@ private fun RootScreen(
                             },
                             label = { Text(stringResource(entry.title), fontSize = 11.sp) },
                             colors = NavigationBarItemDefaults.colors(
-                                selectedIconColor = Color.White,
-                                selectedTextColor = Color.White,
+                                selectedIconColor = KT.text,
+                                selectedTextColor = KT.text,
                                 unselectedIconColor = KT.textSecondary,
                                 unselectedTextColor = KT.textSecondary,
                                 indicatorColor = Color.Transparent

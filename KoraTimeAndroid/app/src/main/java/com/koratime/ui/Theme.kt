@@ -16,7 +16,11 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.material3.darkColorScheme
+import androidx.compose.material3.lightColorScheme
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -33,36 +37,49 @@ import androidx.compose.ui.res.stringResource
  * لوحة ألوان التطبيق كله بأسلوب 365: خلفية سوداء وبطاقات رمادية وأزرق
  * للتحديد. مطابقة لنسخة الآيفون حرفياً، ولـ MS في تبويب المباريات.
  */
-object KT {
-    val bg = Color(0xFF000000)
-    val bgSoft = Color(0xFF141519)
-    val card = Color(0xFF1C1D22)
-    val cardHigh = Color(0xFF27282E)
-    val accent = Color(0xFF2D8CFF)
-    val accentDim = Color(0xFF1F5FB0)
-    val live = Color(0xFFFF4A55)
-    val gold = Color(0xFFFFC74B)
-    val text = Color(0xFFF2F2F2)
-    val textSecondary = Color(0xFFA2A3AA)
-    val textFaint = Color(0xFF6F7077)
-    val hairline = Color(0xFF2A2B31)
+/**
+ * المظهر المختار من الإعدادات: داكن (الأصل) أو فاتح. حالة Compose، فتغييره
+ * يعيد رسم كل ما يقرأ ألوان KT وMS فوراً بلا إعادة تشغيل.
+ */
+object ThemeMode {
+    var dark by mutableStateOf(true)
 }
 
-private val colorScheme = darkColorScheme(
-    primary = KT.accent,
-    onPrimary = Color.White,
-    background = KT.bg,
-    onBackground = KT.text,
-    surface = KT.card,
-    onSurface = KT.text,
-    surfaceVariant = KT.cardHigh,
-    onSurfaceVariant = KT.textSecondary,
-    error = KT.live,
-)
+private fun pick(dark: Long, light: Long) = Color(if (ThemeMode.dark) dark else light)
+
+object KT {
+    val bg: Color get() = pick(0xFF000000, 0xFFF2F3F5)
+    val bgSoft: Color get() = pick(0xFF141519, 0xFFE9EBEE)
+    val card: Color get() = pick(0xFF1C1D22, 0xFFFFFFFF)
+    val cardHigh: Color get() = pick(0xFF27282E, 0xFFECEEF1)
+    val accent: Color get() = pick(0xFF2D8CFF, 0xFF1877F2)
+    val accentDim: Color get() = pick(0xFF1F5FB0, 0xFF8DB8F3)
+    val live: Color get() = pick(0xFFFF4A55, 0xFFE5353F)
+    val gold: Color get() = pick(0xFFFFC74B, 0xFFC98A00)
+    val text: Color get() = pick(0xFFF2F2F2, 0xFF121317)
+    val textSecondary: Color get() = pick(0xFFA2A3AA, 0xFF5F626B)
+    val textFaint: Color get() = pick(0xFF6F7077, 0xFF8A8D95)
+    val hairline: Color get() = pick(0xFF2A2B31, 0xFFDFE1E6)
+    /** شريط التبويبات السفلي. */
+    val nav: Color get() = pick(0xFF000000, 0xFFFFFFFF)
+}
 
 @Composable
 fun KoraTimeTheme(content: @Composable () -> Unit) {
-    MaterialTheme(colorScheme = colorScheme, content = content)
+    val scheme = if (ThemeMode.dark) {
+        darkColorScheme(
+            primary = KT.accent, onPrimary = Color.White, background = KT.bg, onBackground = KT.text,
+            surface = KT.card, onSurface = KT.text, surfaceVariant = KT.cardHigh,
+            onSurfaceVariant = KT.textSecondary, error = KT.live
+        )
+    } else {
+        lightColorScheme(
+            primary = KT.accent, onPrimary = Color.White, background = KT.bg, onBackground = KT.text,
+            surface = KT.card, onSurface = KT.text, surfaceVariant = KT.cardHigh,
+            onSurfaceVariant = KT.textSecondary, error = KT.live
+        )
+    }
+    MaterialTheme(colorScheme = scheme, content = content)
 }
 
 /** خلفية موحّدة: تدرّج أخضر داكن مع وهج علوي خفيف. */
