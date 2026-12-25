@@ -25,8 +25,8 @@ object MS {
     val textFaint: Color get() = if (ThemeMode.dark) Color(0xFF6F7077) else Color(0xFF8A8D95)
     val hairline: Color get() = if (ThemeMode.dark) Color(0xFF2A2B31) else Color(0xFFDFE1E6)
     /** رأس صفحة المباراة: كحلي يذوب في الأسود. */
-    val headerTop = Color(0xFF1A2846)
-    val headerBottom = Color(0xFF0A0D14)
+    val headerTop: Color get() = if (ThemeMode.dark) Color(0xFF1A2846) else Color(0xFFD9E5F8)
+    val headerBottom: Color get() = if (ThemeMode.dark) Color(0xFF0A0D14) else Color(0xFFF2F3F5)
     val pitch = Color(0xFF2F7D3B)
     val pitchStripe = Color(0xFF358A42)
 }
