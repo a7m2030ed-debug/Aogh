@@ -49,6 +49,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -74,6 +75,7 @@ import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.repeatOnLifecycle
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
 import coil.compose.AsyncImage
 import com.koratime.R
 import com.koratime.core.KTDate
@@ -115,6 +117,9 @@ fun ClipsScreen(model: ClipsViewModel) {
     }
 }
 
+/** علامة التشغيل التي يرسمها يوتيوب مع بدء المقطع تتلاشى في ربع ثانية تقريباً. */
+private const val REVEAL_DELAY_MS = 350L
+
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 private fun ClipsFeed(model: ClipsViewModel, clips: List<Clip>, players: List<ClipPlayerView>) {
@@ -136,6 +141,10 @@ private fun ClipsFeed(model: ClipsViewModel, clips: List<Clip>, players: List<Cl
     var playing by remember { mutableStateOf(false) }
     // المقطع الذي بدأت صورته فعلاً — يمنع وميض آخر إطار من المقطع السابق
     var playingFor by remember { mutableStateOf<String?>(null) }
+    // المقطع الذي ظهرت صورته: بعد بدئه بلحظة، فلا تظهر علامة التشغيل التي
+    // يرسمها يوتيوب فوق الفيديو أوّل ما يبدأ ثم تتلاشى
+    var revealedFor by remember { mutableStateOf<String?>(null) }
+    val revealScope = rememberCoroutineScope()
     var paused by remember { mutableStateOf(false) }
     var position by remember { mutableFloatStateOf(0f) }
     var duration by remember { mutableFloatStateOf(0f) }
@@ -150,7 +159,12 @@ private fun ClipsFeed(model: ClipsViewModel, clips: List<Clip>, players: List<Cl
                 if (player === activePlayer()) {
                     if (!playing && requestedAt > 0) Perf.log("clip playing ${System.currentTimeMillis() - requestedAt}ms")
                     playing = true; paused = false
-                    playingFor = if (ClipsDebug.testVideo != null) currentId else player.currentVideo
+                    val id = if (ClipsDebug.testVideo != null) currentId else player.currentVideo
+                    playingFor = id
+                    if (revealedFor != id) revealScope.launch {
+                        delay(REVEAL_DELAY_MS)
+                        if (playing && playingFor == id) revealedFor = id
+                    }
                 }
             }
             player.onProgress = { now, total ->
@@ -178,6 +192,7 @@ private fun ClipsFeed(model: ClipsViewModel, clips: List<Clip>, players: List<Cl
     // صفحة جديدة استقرّت: يبدّل المشغّل الفيديو بدل أن يُعاد إنشاؤه
     LaunchedEffect(current?.id, youtubeOnly, stalled) {
         playing = false; paused = false; position = 0f; duration = 0f
+        revealedFor = null
         requestedAt = System.currentTimeMillis()
         val id = current?.id
         val test = ClipsDebug.testVideo
@@ -309,7 +324,7 @@ private fun ClipsFeed(model: ClipsViewModel, clips: List<Clip>, players: List<Cl
             Box(modifier = Modifier.fillMaxSize()) {
                 // المصغّرة تغطّي المشغّل حتى تبدأ الصورة فعلاً، فلا يظهر سواد
                 // ولا آخر إطار من المقطع السابق
-                val showing = (live && playing && playingFor == clip.id) || (live && ClipsDebug.reveal)
+                val showing = (live && playing && playingFor == clip.id && revealedFor == clip.id) || (live && ClipsDebug.reveal)
                 if (!showing) ClipThumbnail(clip)
                 if (live && !showing) {
                     CircularProgressIndicator(color = Color.White, modifier = Modifier.align(Alignment.Center))

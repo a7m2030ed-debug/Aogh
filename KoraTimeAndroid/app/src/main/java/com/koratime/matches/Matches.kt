@@ -800,7 +800,19 @@ class MatchesViewModel(private val settings: Settings) : ViewModel() {
         selectedDay = KTDate.startOfDay(day)
         errorMessage = null
         load()
+        prefetchAround(selectedDay)
     }
+
+    /** اليومان المجاوران في شريط الأيام يُجهَّزان، فالتنقّل بينها فوري. */
+    private fun prefetchAround(day: Date) {
+        neighborJob?.cancel()
+        neighborJob = viewModelScope.launch {
+            // بعد طلب اليوم المختار نفسه، لا قبله
+            loadJob?.join()
+            for (offset in listOf(1, -1, 2)) ensureDay(KTDate.adding(offset, day)).await()
+        }
+    }
+    private var neighborJob: Job? = null
 
     fun loadIfNeeded() {
         if (!fresh(KTDate.apiDay.format(selectedDay))) load()
@@ -836,6 +848,7 @@ class MatchesViewModel(private val settings: Settings) : ViewModel() {
                 lastUpdated = Date()
                 errorMessage = null
                 feedVersion++
+                if (showAllLeagues && neighborJob?.isActive != true) prefetchAround(day)
             } catch (error: CancellationException) {
                 throw error
             } catch (error: Exception) {
