@@ -191,8 +191,11 @@ sleep 18; shot 0-matches-mine
 adb shell input swipe 540 1900 540 900 300; sleep 2; shot 0-matches-mine-scrolled
 adb shell input swipe 900 1300 150 1300 250; sleep 3; shot 0-matches-mine-swipe-yesterday
 # السحب للأعلى في «نتائجي» يحمّل أياماً سابقة فوق أمس — بسرعة، ثانية بين كل سحبة
+adb shell dumpsys gfxinfo "$PKG" reset >/dev/null 2>&1 || true
 for n in 1 2 3 4 5; do adb shell input swipe 540 700 540 1900 200; sleep 1; done
 shot 0-matches-mine-past
+# سلاسة السحب للأعلى: الإطارات المتأخرة أثناء وصول الأيام السابقة
+adb shell dumpsys gfxinfo "$PKG" | grep -E "Total frames|Janky frames|50th|90th|99th" | sed 's/^/سحب الأيام السابقة: /' || true
 adb shell input swipe 540 700 540 1900 200; sleep 1; shot 0-matches-mine-past-more
 tap_text "اختر تاريخاً|Pick a date" "860 140"; sleep 2; shot 0-matches-calendar
 adb shell input keyevent KEYCODE_BACK; sleep 1
