@@ -385,7 +385,14 @@ class ChannelsViewModel(
             // أول قائمة مقاطع للقناة وصلت: نعرف الآن طول المقطع وأين الحافة
             if (!liveTuned && reason == Player.TIMELINE_CHANGE_REASON_SOURCE_UPDATE && player.isCurrentMediaItemLive) {
                 liveTuned = true
-                catchUpToLive(slackMs = 1_500, reason = "tune")
+                val segmentMs = (player.currentManifest as? HlsManifest)?.mediaPlaylist?.targetDurationUs?.div(1_000) ?: 0L
+                val known = currentId?.let { segmentOf(it) } ?: 0L
+                currentId?.let { if (segmentMs > 0) rememberSegment(it, segmentMs) }
+                // بدأ المشغّل عند المسافة المطلوبة نفسها (طول المقطع معروف من قبل):
+                // القفز الآن يلغي المقطع الذي يُنزَّل ويطلب غيره فيتأخر أول ظهور.
+                // فرق أقل من مقطع سببه بداية المقطع لا بُعد عن المباشر.
+                val slack = if (known > 0) known + 1_500 else 1_500
+                catchUpToLive(slackMs = slack, reason = "tune")
             }
         }
 
@@ -607,6 +614,12 @@ class ChannelsViewModel(
                 MediaItem.LiveConfiguration.Builder()
                     .setMinPlaybackSpeed(0.97f)
                     .setMaxPlaybackSpeed(1.03f)
+                    .apply {
+                        // طول مقطع القناة معروف (من تشغيل سابق أو من الاتصال المسبق):
+                        // يبدأ التحميل عند المسافة المطلوبة مباشرة بلا قفزة بعده
+                        val segment = segmentOf(channel.id)
+                        if (segment > 0) setTargetOffsetMs(maxOf(2 * segment + 1_500, 4_000))
+                    }
                     .build()
             )
         if (channel.url.substringBefore('?').endsWith(".m3u8", ignoreCase = true)) {
@@ -934,27 +947,65 @@ class ChannelsViewModel(
         }
     }
 
+    /** طول مقطع كل قناة كما رآه المشغّل آخر مرة (مللي ثانية)، صفر إن لم يُعرف. */
+    private val segmentPrefs by lazy { context.getSharedPreferences("koratime-live", Context.MODE_PRIVATE) }
+
+    private fun segmentOf(channelId: String): Long = segmentPrefs.getLong(channelId, 0L)
+
+    private fun rememberSegment(channelId: String, segmentMs: Long) {
+        if (segmentPrefs.getLong(channelId, 0L) != segmentMs) segmentPrefs.edit().putLong(channelId, segmentMs).apply()
+    }
+
+    /** يقرأ قائمة صغيرة كاملةً ويغلقها، فيعود الاتصال للمجمّع بدل أن يُهدم. */
+    private fun fetchSmall(url: java.net.URL, channel: Channel): Pair<java.net.URL, String> {
+        val conn = url.openConnection() as java.net.HttpURLConnection
+        conn.connectTimeout = 4_000
+        conn.readTimeout = 4_000
+        conn.setRequestProperty("User-Agent", channel.userAgent ?: DEFAULT_USER_AGENT)
+        channel.headers.forEach { (k, v) -> conn.setRequestProperty(k, v) }
+        val body = conn.inputStream.use { input ->
+            val out = java.io.ByteArrayOutputStream()
+            val buf = ByteArray(8_192)
+            while (out.size() < 131_072) {
+                val read = input.read(buf)
+                if (read < 0) break
+                out.write(buf, 0, read)
+            }
+            out.toString("UTF-8")
+        }
+        return conn.url to body
+    }
+
     private fun warm(channel: Channel): Boolean =
-                try {
-                    val conn = java.net.URL(channel.url).openConnection() as java.net.HttpURLConnection
-                    conn.connectTimeout = 4_000
-                    conn.readTimeout = 4_000
-                    conn.setRequestProperty("User-Agent", channel.userAgent ?: DEFAULT_USER_AGENT)
-                    channel.headers.forEach { (k, v) -> conn.setRequestProperty(k, v) }
-                    // يُقرأ كاملاً ويُغلق كي يعود الاتصال للمجمّع بدل أن يُهدم
-                    conn.inputStream.use { input ->
-                        val buf = ByteArray(8_192)
-                        var total = 0
-                        while (total < 65_536) {
-                            val read = input.read(buf)
-                            if (read < 0) break
-                            total += read
-                        }
-                    }
-                    true
-                } catch (_: Exception) {
-                    false
-                }
+        try {
+            val (finalUrl, body) = fetchSmall(java.net.URL(channel.url), channel)
+            if (segmentOf(channel.id) == 0L) {
+                // القائمة الرئيسية تسرد الجودات: أخفّها هي ما يبدأ به المشغّل،
+                // وقائمتها تعطي طول المقطع (وتفتح الاتصال بخادمها أيضاً)
+                val media = if (body.contains("#EXT-X-STREAM-INF")) {
+                    lightestVariant(body)?.let { fetchSmall(java.net.URL(finalUrl, it), channel).second }
+                } else body
+                Regex("#EXT-X-TARGETDURATION:(\\d+)").find(media.orEmpty())?.groupValues?.get(1)?.toLongOrNull()
+                    ?.takeIf { it in 1..20 }
+                    ?.let { rememberSegment(channel.id, it * 1_000) }
+            }
+            true
+        } catch (_: Exception) {
+            false
+        }
+
+    private fun lightestVariant(master: String): String? {
+        val lines = master.lines()
+        var best: String? = null
+        var bestRate = Long.MAX_VALUE
+        lines.forEachIndexed { index, line ->
+            if (!line.startsWith("#EXT-X-STREAM-INF")) return@forEachIndexed
+            val rate = Regex("BANDWIDTH=(\\d+)").find(line)?.groupValues?.get(1)?.toLongOrNull() ?: Long.MAX_VALUE - 1
+            val uri = lines.drop(index + 1).firstOrNull { it.isNotBlank() && !it.startsWith("#") }?.trim() ?: return@forEachIndexed
+            if (rate < bestRate) { bestRate = rate; best = uri }
+        }
+        return best
+    }
 
     private fun parsePlaylist(body: String, source: String): List<Channel> {
         val trimmed = body.trimStart()

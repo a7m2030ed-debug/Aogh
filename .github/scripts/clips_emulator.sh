@@ -114,6 +114,12 @@ for TAB in MATCHES CHANNELS NEWS SETTINGS; do
   adb logcat -c
   adb shell am start -W -n "$ACT" --es KTStartTab "$TAB" --ez KTSkipIntro true
   sleep 14; shot "0-tab-$TAB"
+  if [ "$TAB" = CHANNELS ]; then
+    # التبديل بين القنوات: زمن أول صورة لكل قناة يُسجَّل في KTPerf
+    adb shell input tap 930 735; sleep 7; shot 0-tab-CHANNELS-2
+    adb shell input tap 930 975; sleep 7; shot 0-tab-CHANNELS-3
+    adb shell input tap 930 735; sleep 7
+  fi
   PID=$(adb shell pidof "$PKG" | tr -d '\r')
   if [ -n "$PID" ]; then
     adb logcat -d -v time --pid="$PID" > "$OUT/logcat-tab-$TAB.txt" || true
@@ -124,7 +130,7 @@ for TAB in MATCHES CHANNELS NEWS SETTINGS; do
   adb logcat -d -v time -s AndroidRuntime:E >> "$OUT/logcat-tab-$TAB.txt" || true
   if [ "$TAB" = CHANNELS ]; then
     echo "::group::بدء القنوات (KTPerf)"
-    grep -E "KTPerf.*(channel first frame|channels warm)" "$OUT/logcat-tab-$TAB.txt" | sed 's/.*KTPerf[^:]*: //' || true
+    grep -E "KTPerf.*(channel first frame|channels warm)|KTLive.*tune" "$OUT/logcat-tab-$TAB.txt" | sed 's/.*KTPerf[^:]*: //' || true
     echo "::endgroup::"
   fi
   adb shell am force-stop "$PKG"

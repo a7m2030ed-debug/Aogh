@@ -89,6 +89,10 @@ object AppConfig {
     val cachedProxyBase: String?
         get() = info?.proxyBase ?: prefs?.getString(PROXY_KEY, null)?.takeIf { it.isNotBlank() }
 
+    /** هل نعرف حال الوسيط (منشوراً أو مطفأً) من تشغيل سابق، فلا داعي لانتظار الشبكة؟ */
+    val proxyKnown: Boolean
+        get() = info != null || prefs?.contains(PROXY_KEY) == true
+
     suspend fun load(): AppVersionInfo? {
         info?.let { return it }
         return mutex.withLock {

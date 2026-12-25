@@ -121,6 +121,12 @@ private const val MAX_PAST_DAYS = 365
 private const val SEASON_GAP_DAYS = 45
 /** أيام سابقة تُضاف معاً كلما وصل المستخدم لأعلى «نتائجي». */
 private const val PAST_BATCH = 7
+/** «نتائجي» تبدأ بأسبوع قادم، وتزيد أسبوعاً كلما وصل المستخدم لآخر القائمة. */
+private const val FUTURE_INITIAL = 7
+private const val FUTURE_BATCH = 7
+private const val MAX_FUTURE_DAYS = 120
+/** ثلاثة أسابيع متتالية بلا مباريات للمستخدم: انتهى الجدول المعلن. */
+private const val FUTURE_GAP_DAYS = 21
 
 object CompetitionPriority {
     private val ranked = listOf(
@@ -268,14 +274,14 @@ class SportsDbProvider(private val apiKey: String) {
             kickoff = kickoff,
             homeName = home,
             awayName = away,
-            homeBadge = event.str("strHomeTeamBadge"),
-            awayBadge = event.str("strAwayTeamBadge"),
+            homeBadge = SportsDbGate.small(event.str("strHomeTeamBadge")),
+            awayBadge = SportsDbGate.small(event.str("strAwayTeamBadge")),
             homeScore = event.str("intHomeScore")?.toIntOrNull(),
             awayScore = event.str("intAwayScore")?.toIntOrNull(),
             status = status,
             progress = progressText(raw, status),
             competition = event.str("strLeague") ?: AppText.get(R.string.other_competitions),
-            competitionBadge = event.str("strLeagueBadge"),
+            competitionBadge = SportsDbGate.small(event.str("strLeagueBadge")),
             venue = event.str("strVenue"),
             round = event.str("intRound")
         )
@@ -349,6 +355,13 @@ class MatchesViewModel(private val settings: Settings) : ViewModel() {
     private var emptyPastStreak = 0
     val canLoadPast: Boolean get() = pastDays < MAX_PAST_DAYS && emptyPastStreak < SEASON_GAP_DAYS
     private var pastJob: Job? = null
+    /** كم يوماً بعد اليوم في «نتائجي». */
+    private var futureDays by mutableIntStateOf(FUTURE_INITIAL)
+    var futureLoading by mutableStateOf(false)
+        private set
+    private var emptyFutureStreak = 0
+    val canLoadFuture: Boolean get() = futureDays < MAX_FUTURE_DAYS && emptyFutureStreak < FUTURE_GAP_DAYS
+    private var futureJob: Job? = null
 
     private val cache = HashMap<String, List<Match>>()
     /** أيام جاءت من الحفظ على الجهاز: تُعرض فوراً لكنها تُجلب من جديد. */
@@ -642,8 +655,44 @@ class MatchesViewModel(private val settings: Settings) : ViewModel() {
     private val feedDays: List<Date>
         get() {
             val today = KTDate.startOfDay(Date())
-            return (-pastDays..7).map { KTDate.adding(it, today) }
+            return (-pastDays..futureDays).map { KTDate.adding(it, today) }
         }
+
+    /** أسبوع قادم آخر في «نتائجي» حين يصل المستخدم لآخر القائمة. */
+    fun loadMoreFuture() {
+        if (futureLoading || !canLoadFuture) return
+        val today = KTDate.startOfDay(Date())
+        val from = futureDays + 1
+        val to = minOf(futureDays + FUTURE_BATCH, MAX_FUTURE_DAYS)
+        futureJob?.cancel()
+        futureLoading = true
+        futureJob = viewModelScope.launch {
+            val begin = System.currentTimeMillis()
+            try {
+                (from..to).map { ensureDay(KTDate.adding(it, today)) }.awaitAll()
+                for (offset in from..to) {
+                    val day = KTDate.adding(offset, today)
+                    futureDays = offset
+                    val dayMatches = cache[KTDate.apiDay.format(day)]?.let { withExtras(day, it) }.orEmpty()
+                    emptyFutureStreak = if (mineOf(dayMatches).isEmpty()) emptyFutureStreak + 1 else 0
+                    if (!canLoadFuture) break
+                }
+            } finally {
+                futureLoading = false
+                feedVersion++
+                Perf.log("matches future $from..$to ${System.currentTimeMillis() - begin}ms")
+            }
+            prefetchFuture()
+        }
+    }
+
+    /** الأسبوع التالي يُجهَّز في الخلفية قبل أن يصله المستخدم. */
+    private fun prefetchFuture() {
+        if (!canLoadFuture) return
+        val today = KTDate.startOfDay(Date())
+        val to = minOf(futureDays + FUTURE_BATCH, MAX_FUTURE_DAYS)
+        for (offset in futureDays + 1..to) ensureDay(KTDate.adding(offset, today))
+    }
 
     /**
      * ثلاثة أيام سابقة أخرى لـ«نتائجي»، الأقرب أولاً، حين يصل المستخدم لأعلى
@@ -813,8 +862,9 @@ class MatchesViewModel(private val settings: Settings) : ViewModel() {
         // ٤. المصدر القديم بحدوده — شبكة أمان حين يسقط ما قبله.
         val apiKey = settings.apiFootballKey.trim()
         var proxy = AppConfig.cachedProxyBase
-        if (proxy == null && apiKey.isBlank()) {
-            // أوّل تشغيل لم يصله الإعداد المنشور بعد
+        if (proxy == null && apiKey.isBlank() && !AppConfig.proxyKnown) {
+            // أوّل تشغيل لم يصله الإعداد المنشور بعد. بعده يُقرأ المحفوظ فوراً:
+            // كان كل فتح للتطبيق ينتظر ملف الإعداد من الشبكة قبل أول مباراة.
             proxy = AppConfig.load()?.proxyBase
         }
 
@@ -897,6 +947,8 @@ class MatchesViewModel(private val settings: Settings) : ViewModel() {
         val yesterday = yesterdayKey()
         cache.keys.retainAll { it < yesterday && it !in stale }
         stale.clear()
+        futureDays = FUTURE_INITIAL
+        emptyFutureStreak = 0
         showAllLeagues = settings.matchLeagues.isEmpty() && settings.favoriteTeams.isEmpty()
         load(force = true)
         loadFeed(force = true)

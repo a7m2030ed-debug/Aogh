@@ -782,7 +782,9 @@ class ClipPlayerView(context: Context) : WebView(context) {
             <link rel="preconnect" href="https://i.ytimg.com">
             <style>
               html, body { margin: 0; padding: 0; background: #000; height: 100%; width: 100%; overflow: hidden; position: fixed; }
-              #player { position: absolute; top: 0; left: 0; width: 100%; height: 100%; }
+              /* شريط يوتيوب العلوي (العنوان والقناة) وعلامته السفلية خارج الشاشة:
+                 الفيديو في الوسط والزيادة فوقه وتحته من الحواف السوداء */
+              #player { position: absolute; top: -64px; left: 0; width: 100%; height: calc(100% + 128px); }
             </style>
             </head><body>
             <div id="player"></div>

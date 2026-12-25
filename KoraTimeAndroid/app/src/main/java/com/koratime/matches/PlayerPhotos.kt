@@ -87,6 +87,9 @@ object PlayerPhotos {
         coil.ImageLoader.Builder(context)
             // صور الدوائر صغيرة: نصف الذاكرة لكل صورة وفكّ أسرع
             .allowRgb565(true)
+            // الشعارات والصور لا تتغيّر: المحفوظ على الجهاز يُعرض فوراً بلا سؤال
+            // الخادم إن تغيّر (بعض الخوادم تطلب التحقق مع كل عرض)
+            .respectCacheHeaders(false)
             .eventListener(object : coil.EventListener {
                 private val started = ConcurrentHashMap<coil.request.ImageRequest, Long>()
                 override fun onStart(request: coil.request.ImageRequest) {

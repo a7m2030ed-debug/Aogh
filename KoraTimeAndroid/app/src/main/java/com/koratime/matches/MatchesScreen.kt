@@ -342,6 +342,17 @@ private fun MyScores(model: MatchesViewModel, arabicNames: Boolean, onOpenMatch:
     LaunchedEffect(atTop, touched, model.pastLoading, feed.size) {
         if (atTop && touched && !model.pastLoading) model.loadMorePast()
     }
+    // وقرب آخرها: أسبوع قادم آخر يُضاف تحتها (المباريات المعلنة بعد الأسبوع)
+    val atBottom by remember {
+        derivedStateOf {
+            val info = state.layoutInfo
+            val last = info.visibleItemsInfo.lastOrNull()?.index ?: 0
+            info.totalItemsCount > 0 && last >= info.totalItemsCount - 4
+        }
+    }
+    LaunchedEffect(atBottom, touched, model.futureLoading, feed.size) {
+        if (atBottom && touched && !model.futureLoading) model.loadMoreFuture()
+    }
 
     // زرّ «البطولات المفضلة» مرة واحدة قبل أول بطاقات بطولة من اليوم فصاعداً
     val today = KTDate.startOfDay(Date())
@@ -387,6 +398,13 @@ private fun MyScores(model: MatchesViewModel, arabicNames: Boolean, onOpenMatch:
                 item(key = "fav-leagues") { FavoriteLeaguesPill(onEditLeagues) }
             }
             leagueCards(block.sections, "d$dayKey", arabicNames, onOpenMatch)
+        }
+        if (model.futureLoading) {
+            item(key = "future-loading") {
+                Box(Modifier.fillMaxWidth().padding(vertical = 14.dp), contentAlignment = Alignment.Center) {
+                    CircularProgressIndicator(color = MS.accent, strokeWidth = 2.dp, modifier = Modifier.size(22.dp))
+                }
+            }
         }
         item(key = "attribution") { Attribution(model.attribution) }
     }
