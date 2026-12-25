@@ -264,6 +264,18 @@ private fun RootScreen(
     // قائمة المقاطع تُجلب بعد ثوانٍ من البداية — بعد القنوات والمباريات —
     // فيفتح تبويبها جاهزاً بدل انتظار خلاصات يوتيوب كلها عند الضغط.
     val activityContext = androidx.compose.ui.platform.LocalContext.current
+    // أول فتح للقنوات كان يبني مشغّل الفيديو ويهيّئ إطار البثّ للتلفزيون
+    // لحظة اللمس (ثانيتان على المحاكي). يُجهَّزان هنا بعد ظهور المباريات
+    LaunchedEffect(Unit) {
+        delay(2_500)
+        runCatching { channels.initCast() }
+        withFrameNanos { }
+        runCatching {
+            androidx.media3.ui.PlayerView(activityContext)
+            androidx.mediarouter.app.MediaRouteButton(activityContext)
+        }
+        Perf.log("channels prewarm done")
+    }
     LaunchedEffect(Unit) {
         delay(4_000)
         clips.loadIfNeeded(activityContext.applicationContext)
