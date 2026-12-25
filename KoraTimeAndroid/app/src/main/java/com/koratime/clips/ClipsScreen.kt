@@ -14,6 +14,8 @@ import android.view.ViewGroup
 import android.webkit.JavascriptInterface
 import android.webkit.WebChromeClient
 import android.webkit.WebView
+import androidx.webkit.WebViewCompat
+import androidx.webkit.WebViewFeature
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.detectHorizontalDragGestures
@@ -161,7 +163,8 @@ private fun ClipsFeed(model: ClipsViewModel, clips: List<Clip>, players: List<Cl
                     playing = true; paused = false
                     val id = if (ClipsDebug.testVideo != null) currentId else player.currentVideo
                     playingFor = id
-                    if (revealedFor != id) revealScope.launch {
+                    if (player.hidesYoutubeSigns) revealedFor = id
+                    else if (revealedFor != id) revealScope.launch {
                         delay(REVEAL_DELAY_MS)
                         if (playing && playingFor == id) revealedFor = id
                     }
@@ -588,6 +591,9 @@ private fun SeekBar(position: Float, duration: Float, onSeek: (Float) -> Unit) {
  */
 @SuppressLint("SetJavaScriptEnabled", "ViewConstructor")
 class ClipPlayerView(context: Context) : WebView(context) {
+    /** هل تُخفى علامات يوتيوب داخل المشغّل نفسه (يتطلب WebView حديثاً)؟ */
+    var hidesYoutubeSigns = false
+        private set
 
     var onPlaying: () -> Unit = {}
     var onProgress: (Float, Float) -> Unit = { _, _ -> }
@@ -622,6 +628,13 @@ class ClipPlayerView(context: Context) : WebView(context) {
         isVerticalScrollBarEnabled = false
         isHorizontalScrollBarEnabled = false
         addJavascriptInterface(Bridge(), "KT")
+        // علامة التشغيل الكبيرة في وسط المقطع، وومضة التشغيل والإيقاف، وطبقة
+        // الإيقاف يرسمها مشغّل يوتيوب داخل إطاره هو؛ تُخفى بقاعدة تُحقن فيه
+        // قبل أن يُرسم (صفحتنا لا تصل لإطار يوتيوب بغير هذا)
+        hidesYoutubeSigns = WebViewFeature.isFeatureSupported(WebViewFeature.DOCUMENT_START_SCRIPT) &&
+            runCatching {
+                WebViewCompat.addDocumentStartJavaScript(this, HIDE_SIGNS_JS, YOUTUBE_ORIGINS)
+            }.isSuccess
         // صفحة المشغّل تُحمَّل مرة واحدة؛ الفيديوهات تتبدّل داخلها
         loadDataWithBaseURL(ORIGIN, HTML, "text/html", "utf-8", null)
     }
@@ -788,6 +801,22 @@ class ClipPlayerView(context: Context) : WebView(context) {
     private companion object {
         const val TAG = "KTClips"
         const val ORIGIN = "https://com.koratime"
+
+        val YOUTUBE_ORIGINS = setOf("https://www.youtube.com", "https://www.youtube-nocookie.com")
+
+        val HIDE_SIGNS_JS = """
+            (function () {
+              var css = '.ytp-large-play-button, .ytp-bezel, .ytp-bezel-text-wrapper, .ytp-pause-overlay,' +
+                ' .ytp-cued-thumbnail-overlay, .ytp-doubletap-ui-legacy, .ytp-overlay-icon' +
+                ' { display: none !important; opacity: 0 !important; }';
+              function add() {
+                var style = document.createElement('style');
+                style.textContent = css;
+                (document.head || document.documentElement).appendChild(style);
+              }
+              if (document.documentElement) add(); else document.addEventListener('DOMContentLoaded', add);
+            })();
+        """.trimIndent()
 
         val HTML = """
             <!DOCTYPE html>

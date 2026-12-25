@@ -127,6 +127,8 @@ private const val FUTURE_BATCH = 7
 private const val MAX_FUTURE_DAYS = 120
 /** ثلاثة أسابيع متتالية بلا مباريات للمستخدم: انتهى الجدول المعلن. */
 private const val FUTURE_GAP_DAYS = 21
+/** أيام تُجلب معاً في التحميل المسبق، فلا تزاحم ما يطلبه المستخدم الآن. */
+private const val PREFETCH_PARALLEL = 4
 
 object CompetitionPriority {
     private val ranked = listOf(
@@ -392,8 +394,11 @@ class MatchesViewModel(private val settings: Settings) : ViewModel() {
         cache[key] = list
         stale -= key
         scheduleSave()
-        if (isFinalPast(key, list)) savePastDay(key, list)
+        if (isFinalPast(key, list) || key > nearLastKey()) savePastDay(key, list)
     }
+
+    /** آخر يوم في الملف المشترك للأيام القريبة (أسبوع قادم). ما بعده يُحفظ يوماً يوماً. */
+    private fun nearLastKey(): String = KTDate.apiDay.format(KTDate.adding(FUTURE_INITIAL, KTDate.startOfDay(Date())))
 
     private fun yesterdayKey(): String = KTDate.apiDay.format(KTDate.adding(-1, KTDate.startOfDay(Date())))
 
@@ -418,16 +423,23 @@ class MatchesViewModel(private val settings: Settings) : ViewModel() {
         pending[key]?.takeIf { it.isActive }?.let { return it }
         val job = viewModelScope.async {
             if (fresh(key)) return@async
-            if (key < yesterdayKey()) {
+            if (!cache.containsKey(key)) {
                 val local = withContext(Dispatchers.IO) { MatchesDiskCache.readDay(key) }
                 if (local != null) {
                     cache[key] = local
-                    stale -= key
-                    return@async
+                    feedVersion++
+                    if (isFinalPast(key, local)) {
+                        stale -= key
+                        return@async
+                    }
+                    // محفوظ من قبل ولم ينتهِ (يوم قادم): يظهر الآن ويُحدَّث من الشبكة
+                    stale += key
                 }
             }
             try {
                 put(key, fetch(day))
+                // اليوم يظهر لحظة وصوله، لا بعد وصول أسبوعه كله
+                feedVersion++
             } catch (error: CancellationException) {
                 throw error
             } catch (_: Exception) {
@@ -658,7 +670,7 @@ class MatchesViewModel(private val settings: Settings) : ViewModel() {
             return (-pastDays..futureDays).map { KTDate.adding(it, today) }
         }
 
-    /** أسبوع قادم آخر في «نتائجي» حين يصل المستخدم لآخر القائمة. */
+    /** أسبوع قادم آخر في «نتائجي» حين يقترب المستخدم من آخر القائمة. */
     fun loadMoreFuture() {
         if (futureLoading || !canLoadFuture) return
         val today = KTDate.startOfDay(Date())
@@ -666,16 +678,18 @@ class MatchesViewModel(private val settings: Settings) : ViewModel() {
         val to = minOf(futureDays + FUTURE_BATCH, MAX_FUTURE_DAYS)
         futureJob?.cancel()
         futureLoading = true
+        // الأسبوع يدخل القائمة الآن: الجاهز من التحميل المسبق يظهر فوراً
+        // والباقي يوماً يوماً لحظة وصوله
+        futureDays = to
+        feedVersion++
         futureJob = viewModelScope.launch {
             val begin = System.currentTimeMillis()
             try {
                 (from..to).map { ensureDay(KTDate.adding(it, today)) }.awaitAll()
                 for (offset in from..to) {
                     val day = KTDate.adding(offset, today)
-                    futureDays = offset
                     val dayMatches = cache[KTDate.apiDay.format(day)]?.let { withExtras(day, it) }.orEmpty()
                     emptyFutureStreak = if (mineOf(dayMatches).isEmpty()) emptyFutureStreak + 1 else 0
-                    if (!canLoadFuture) break
                 }
             } finally {
                 futureLoading = false
@@ -686,12 +700,19 @@ class MatchesViewModel(private val settings: Settings) : ViewModel() {
         }
     }
 
-    /** الأسبوع التالي يُجهَّز في الخلفية قبل أن يصله المستخدم. */
+    private var futurePrefetch: Job? = null
+
+    /** الأسبوعان التاليان يُجهَّزان في الخلفية (أربعة أيام معاً) قبل أن يصلهما المستخدم. */
     private fun prefetchFuture() {
-        if (!canLoadFuture) return
+        if (!canLoadFuture || futurePrefetch?.isActive == true) return
         val today = KTDate.startOfDay(Date())
-        val to = minOf(futureDays + FUTURE_BATCH, MAX_FUTURE_DAYS)
-        for (offset in futureDays + 1..to) ensureDay(KTDate.adding(offset, today))
+        val to = minOf(futureDays + 2 * FUTURE_BATCH, MAX_FUTURE_DAYS)
+        val days = (futureDays + 1..to).toList()
+        futurePrefetch = viewModelScope.launch {
+            days.chunked(PREFETCH_PARALLEL).forEach { chunk ->
+                chunk.map { ensureDay(KTDate.adding(it, today)) }.awaitAll()
+            }
+        }
     }
 
     /**
@@ -705,6 +726,9 @@ class MatchesViewModel(private val settings: Settings) : ViewModel() {
         val to = minOf(pastDays + PAST_BATCH, MAX_PAST_DAYS)
         pastJob?.cancel()
         pastLoading = true
+        // الأيام تدخل القائمة الآن: الجاهز يظهر فوراً والباقي لحظة وصوله
+        pastDays = to
+        feedVersion++
         pastJob = viewModelScope.launch {
             val begin = System.currentTimeMillis()
             try {
@@ -712,11 +736,9 @@ class MatchesViewModel(private val settings: Settings) : ViewModel() {
                 (from..to).map { ensureDay(KTDate.adding(-it, today)) }.awaitAll()
                 for (offset in from..to) {
                     val day = KTDate.adding(-offset, today)
-                    pastDays = offset
                     val dayMatches = cache[KTDate.apiDay.format(day)]?.let { withExtras(day, it) }.orEmpty()
                     // «المباشرة» تُخفي المنتهية، فلا تُحسب أيامها فارغة
                     if (!liveOnly) emptyPastStreak = if (mineOf(dayMatches).isEmpty()) emptyPastStreak + 1 else 0
-                    if (!canLoadPast) break
                 }
             } finally {
                 pastLoading = false
@@ -727,12 +749,19 @@ class MatchesViewModel(private val settings: Settings) : ViewModel() {
         }
     }
 
-    /** الدفعة التالية من الأيام السابقة تُجهَّز في الخلفية قبل أن يصلها المستخدم. */
+    private var pastPrefetch: Job? = null
+
+    /** الدفعتان التاليتان من الأيام السابقة تُجهَّزان في الخلفية قبل أن يصلهما المستخدم. */
     private fun prefetchPast() {
-        if (!canLoadPast) return
+        if (!canLoadPast || pastPrefetch?.isActive == true) return
         val today = KTDate.startOfDay(Date())
-        val to = minOf(pastDays + PAST_BATCH, MAX_PAST_DAYS)
-        for (offset in pastDays + 1..to) ensureDay(KTDate.adding(-offset, today))
+        val to = minOf(pastDays + 2 * PAST_BATCH, MAX_PAST_DAYS)
+        val days = (pastDays + 1..to).toList()
+        pastPrefetch = viewModelScope.launch {
+            days.chunked(PREFETCH_PARALLEL).forEach { chunk ->
+                chunk.map { ensureDay(KTDate.adding(-it, today)) }.awaitAll()
+            }
+        }
     }
 
     /**
@@ -838,13 +867,17 @@ class MatchesViewModel(private val settings: Settings) : ViewModel() {
         loadJob = viewModelScope.launch {
             try {
                 // يوم سابق محفوظ على الجهاز يظهر فوراً ولا يحتاج الشبكة
-                if (!force && key < yesterdayKey()) {
+                if (!force && !cache.containsKey(key)) {
                     val local = withContext(Dispatchers.IO) { MatchesDiskCache.readDay(key) }
                     if (local != null) {
                         cache[key] = local
-                        stale -= key
                         feedVersion++
-                        return@launch
+                        if (isFinalPast(key, local)) {
+                            stale -= key
+                            return@launch
+                        }
+                        // يوم قادم محفوظ: يظهر الآن ويُحدَّث من الشبكة
+                        stale += key
                     }
                 }
                 val result = fetch(day)

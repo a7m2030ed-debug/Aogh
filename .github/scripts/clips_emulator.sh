@@ -156,6 +156,16 @@ done
 adb shell am start -W -n "$ACT" --es KTStartTab MATCHES --ez KTSkipIntro true --es KTTheme dark
 sleep 3; adb shell am force-stop "$PKG"
 
+# التنقّل باللمس بين التبويبات (من اليمين: المباريات، القنوات، مقاطع، الأخبار):
+# زمن كل لمسة حتى أول إطار للتبويب، مرتين لكل تبويب (الأولى بناء والثانية رجوع)
+adb logcat -c
+adb shell am start -W -n "$ACT" --es KTStartTab MATCHES --ez KTSkipIntro true
+sleep 8
+for X in 675 950 127 950 400 950 127 675 950; do adb shell input tap $X 2200; sleep 3; done
+shot 0-tabs-tapped
+adb logcat -d -v time -s KTPerf:I | sed 's/.*KTPerf[^:]*: //' | grep -E "^tab " | tee "$OUT/perf-tabs.txt" || true
+adb shell am force-stop "$PKG"
+
 # جدول المباريات: النزول للبطاقات، ثم «نتائجي» بفرق تجريبية، ثم التقويم.
 # النص بين علامتين مفردتين لأن adb يمرّره لصدفة الجهاز و«|» فيها أنبوب.
 adb shell am start -W -n "$ACT" --es KTStartTab MATCHES --ez KTSkipIntro true

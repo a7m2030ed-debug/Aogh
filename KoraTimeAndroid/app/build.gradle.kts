@@ -99,6 +99,7 @@ dependencies {
     implementation(libs.play.cast.framework)
     implementation(libs.androidx.mediarouter)
     implementation(libs.androidx.appcompat)
+    implementation(libs.androidx.webkit)
     implementation(libs.coil.compose)
     implementation(libs.kotlinx.serialization.json)
 }

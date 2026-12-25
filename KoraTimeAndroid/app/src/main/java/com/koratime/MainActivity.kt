@@ -3,6 +3,7 @@ package com.koratime
 import android.app.Activity
 import android.content.pm.ActivityInfo
 import android.os.Bundle
+import android.os.SystemClock
 import androidx.activity.SystemBarStyle
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.setContent
@@ -33,7 +34,10 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.SideEffect
+import androidx.compose.runtime.withFrameNanos
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
@@ -41,6 +45,7 @@ import androidx.compose.runtime.saveable.rememberSaveableStateHolder
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.layout.layout
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.graphics.Color
@@ -66,6 +71,7 @@ import com.koratime.core.AppText
 import com.koratime.core.ArabicNames
 import com.koratime.core.Lang
 import com.koratime.core.LangManager
+import com.koratime.core.Perf
 import com.koratime.core.Settings
 import com.koratime.core.UpdateViewModel
 import com.koratime.matches.Match
@@ -298,6 +304,18 @@ private fun RootScreen(
     }
     var fullscreen by remember { mutableStateOf(false) }
     val stateHolder = rememberSaveableStateHolder()
+    // التبويبات المبقاة التي فُتحت مرة: تبقى مبنيّة مخفية
+    var visitedTabs by remember { mutableStateOf(setOf<Tab>()) }
+    // زمن الاستجابة: من لمس التبويب إلى أول إطار مرسوم له (KTPerf)
+    var tabTapAt by remember { mutableStateOf(0L) }
+    LaunchedEffect(tab, showSettings) {
+        val tappedAt = tabTapAt
+        if (tappedAt == 0L) return@LaunchedEffect
+        withFrameNanos { }
+        Perf.log("tab ${if (showSettings) "SETTINGS" else tab.name} ${SystemClock.uptimeMillis() - tappedAt}ms")
+        tabTapAt = 0L
+    }
+    SideEffect { if (tab in KEPT_TABS && tab !in visitedTabs) visitedTabs = visitedTabs + tab }
 
     // ملء الشاشة يقلب الجهاز عرضياً ويخفي أشرطة النظام، ويرجع كل شيء
     // كما كان عند الخروج — حتى لو خرج المستخدم من التبويب وهو ممتلئ.
@@ -354,6 +372,7 @@ private fun RootScreen(
                         NavigationBarItem(
                             selected = tab == entry && !showSettings,
                             onClick = {
+                                if (tab != entry || showSettings) tabTapAt = SystemClock.uptimeMillis()
                                 tab = entry
                                 showSettings = false
                             },
@@ -402,8 +421,55 @@ private fun RootScreen(
                 )
 
                 // كل تبويب يحتفظ بموضع تمريره عند العودة إليه بدل أن يبدأ من أوّله
+                val tabContent: @Composable (Tab, Boolean) -> Unit = { entry, visible ->
+                    when (entry) {
+                        // الصفحة فوق الجدول لا مكانه: يبقى موضع التمرير عند الرجوع
+                        Tab.MATCHES -> Box(modifier = Modifier.fillMaxSize()) {
+                            MatchesScreen(
+                                model = matches,
+                                arabicNames = settings.arabicNames,
+                                onOpenMatch = { openMatch = it },
+                                onEditLeagues = { onEditFavorites(true) },
+                                visible = visible
+                            )
+                            // مخفية مع التبويب: زرّ الرجوع وتحديثها المباشر لها وحدها
+                            if (visible) openMatch?.let { match ->
+                                MatchDetailScreen(
+                                    match = match,
+                                    arabicNames = settings.arabicNames,
+                                    onBack = { openMatch = null }
+                                )
+                            }
+                        }
+
+                        Tab.CHANNELS -> ChannelsScreen(
+                            model = channels,
+                            autoPlay = settings.autoPlayOnOpen,
+                            isFullscreen = fullscreen,
+                            onToggleFullscreen = { fullscreen = !fullscreen },
+                            onOpenSettings = { showSettings = true }
+                        )
+
+                        Tab.CLIPS -> ClipsScreen(model = clips)
+
+                        Tab.NEWS -> NewsScreen(model = news, settings = settings)
+                    }
+                }
                 Box(modifier = Modifier.weight(1f)) {
-                    if (showSettings && !fullscreen) {
+                    val settingsShown = showSettings && !fullscreen
+                    // المباريات والأخبار قوائم ثقيلة البناء: تبقى مبنيّة بعد أول فتح
+                    // وتُخفى فقط، فالرجوع إليها فوري بدل إعادة بناء القائمة وصورها
+                    for (kept in KEPT_TABS) {
+                        if (kept != tab && kept !in visitedTabs) continue
+                        val shown = kept == tab && !settingsShown
+                        // بمفتاحه: فتح تبويب مبقى آخر لا يُعيد بناء الأول
+                        key(kept) {
+                            KeptTab(shown) {
+                                stateHolder.SaveableStateProvider(kept.name) { tabContent(kept, shown) }
+                            }
+                        }
+                    }
+                    if (settingsShown) {
                         SettingsScreen(
                             settings = settings,
                             onEditFavorites = onEditFavorites,
@@ -417,37 +483,8 @@ private fun RootScreen(
                             },
                             onMatchesChanged = { matches.invalidate() }
                         )
-                    } else stateHolder.SaveableStateProvider(tab.name) {
-                        when (tab) {
-                            // الصفحة فوق الجدول لا مكانه: يبقى موضع التمرير عند الرجوع
-                            Tab.MATCHES -> Box(modifier = Modifier.fillMaxSize()) {
-                                MatchesScreen(
-                                    model = matches,
-                                    arabicNames = settings.arabicNames,
-                                    onOpenMatch = { openMatch = it },
-                                    onEditLeagues = { onEditFavorites(true) }
-                                )
-                                openMatch?.let { match ->
-                                    MatchDetailScreen(
-                                        match = match,
-                                        arabicNames = settings.arabicNames,
-                                        onBack = { openMatch = null }
-                                    )
-                                }
-                            }
-
-                            Tab.CHANNELS -> ChannelsScreen(
-                                model = channels,
-                                autoPlay = settings.autoPlayOnOpen,
-                                isFullscreen = fullscreen,
-                                onToggleFullscreen = { fullscreen = !fullscreen },
-                                onOpenSettings = { showSettings = true }
-                            )
-
-                            Tab.CLIPS -> ClipsScreen(model = clips)
-
-                            Tab.NEWS -> NewsScreen(model = news, settings = settings)
-                        }
+                    } else if (tab !in KEPT_TABS) {
+                        stateHolder.SaveableStateProvider(tab.name) { tabContent(tab, true) }
                     }
                 }
             }
@@ -489,4 +526,23 @@ private fun TopBar(
             actions?.invoke()
         }
     }
+}
+
+/** تبويبات تبقى مبنيّة بعد أول فتح (قوائم ثقيلة بلا مشغّل فيديو). */
+private val KEPT_TABS = listOf(Tab.MATCHES, Tab.NEWS)
+
+/**
+ * يُبقي التبويب مركّباً بحالته ومواضع تمريره وصوره، ويخفيه حين لا يكون
+ * المختار: لا يُقاس ولا يُرسم ولا يستقبل لمسات.
+ */
+@Composable
+private fun KeptTab(shown: Boolean, content: @Composable () -> Unit) {
+    Box(
+        modifier = Modifier
+            .fillMaxSize()
+            .then(
+                if (shown) Modifier
+                else Modifier.layout { _, constraints -> layout(constraints.minWidth, constraints.minHeight) {} }
+            )
+    ) { content() }
 }

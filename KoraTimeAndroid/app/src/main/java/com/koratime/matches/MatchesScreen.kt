@@ -101,20 +101,28 @@ fun MatchesScreen(
     model: MatchesViewModel,
     arabicNames: Boolean,
     onOpenMatch: (Match) -> Unit,
-    onEditLeagues: () -> Unit = {}
+    onEditLeagues: () -> Unit = {},
+    // التبويب يبقى مبنيّاً مخفياً في التبويبات الأخرى: لا تحديث وهو مخفي
+    visible: Boolean = true
 ) {
-    LaunchedEffect(Unit) {
+    val lifecycle = LocalLifecycleOwner.current.lifecycle
+    val isVisible by rememberUpdatedState(visible)
+    LaunchedEffect(visible) {
+        if (!visible) {
+            model.stopLiveUpdates()
+            return@LaunchedEffect
+        }
         model.loadIfNeeded()
         model.loadFeed()
+        if (lifecycle.currentState.isAtLeast(Lifecycle.State.STARTED)) model.startLiveUpdates()
     }
 
     // التحديث كل دقيقة ما دامت الشاشة ظاهرة فقط: كان يستمر في تبويب آخر
     // والتطبيق في الخلفية، فيستهلك النت والبطارية بلا فائدة.
-    val lifecycle = LocalLifecycleOwner.current.lifecycle
     DisposableEffect(lifecycle) {
         val observer = LifecycleEventObserver { _, event ->
             when (event) {
-                Lifecycle.Event.ON_START -> model.startLiveUpdates()
+                Lifecycle.Event.ON_START -> if (isVisible) model.startLiveUpdates()
                 Lifecycle.Event.ON_STOP -> model.stopLiveUpdates()
                 else -> Unit
             }
@@ -338,7 +346,7 @@ private fun MyScores(model: MatchesViewModel, arabicNames: Boolean, onOpenMatch:
     // أعلى القائمة بعد أن سحبها المستخدم: نحمّل أياماً سابقة فتظهر فوقه
     // (القائمة تثبت على ما يراه، فيسحب للأعلى ليصلها)، ونكرّر ما دامت فارغة
     // قرب الأعلى لا عنده: الأيام تُضاف قبل أن يصل المستخدم فلا ينتظر
-    val atTop by remember { derivedStateOf { state.firstVisibleItemIndex <= 3 } }
+    val atTop by remember { derivedStateOf { state.firstVisibleItemIndex <= 10 } }
     LaunchedEffect(atTop, touched, model.pastLoading, feed.size) {
         if (atTop && touched && !model.pastLoading) model.loadMorePast()
     }
@@ -347,7 +355,7 @@ private fun MyScores(model: MatchesViewModel, arabicNames: Boolean, onOpenMatch:
         derivedStateOf {
             val info = state.layoutInfo
             val last = info.visibleItemsInfo.lastOrNull()?.index ?: 0
-            info.totalItemsCount > 0 && last >= info.totalItemsCount - 4
+            info.totalItemsCount > 0 && last >= info.totalItemsCount - 12
         }
     }
     LaunchedEffect(atBottom, touched, model.futureLoading, feed.size) {
