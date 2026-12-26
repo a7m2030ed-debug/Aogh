@@ -72,8 +72,11 @@ object TvRelay {
             channel = channel,
             mediaUrl = probe.url,
             seconds = probe.averageSeconds,
-            // يبدأ قبل المباشر بمقطعين، والتلفزيون يطلب الباقي بالترتيب
-            base = probe.segments.last().sequence - 1,
+            // يبدأ قبل المباشر بعشرين ثانية تقريباً (٣ مقاطع على الأقل): التلفزيون
+            // يملأ مخزونه منها فوراً، ثم يبقى طلبه دائماً لمقطع صدر فعلاً. كان يبدأ
+            // قبل المباشر بمقطعين فينتظر كل طلب حتى طول مقطع كامل، ومشغّلات كثيرة
+            // تستسلم بعد ٨ ثوانٍ انتظار («يتعذر عرض مورد الوسائط» بعد ثوانٍ)
+            base = probe.segments.last().sequence - (startBack(probe) - 1),
             root = base,
             generation = generation
         ).also { it.playlist = probe; it.fetchedAt = System.currentTimeMillis() }
@@ -341,6 +344,10 @@ object TvRelay {
     }
 
     @Volatile private var vod: Vod? = null
+
+    /** كم مقطعاً قبل المباشر يبدأ التلفزيون: ~٢٠ ثانية، ٣ على الأقل، وفي حدود المتاح. */
+    private fun startBack(media: Media): Int =
+        kotlin.math.ceil(20.0 / media.averageSeconds).toInt().coerceAtLeast(3).coerceAtMost(media.segments.size)
 
     private fun serveVod(path: String, head: Boolean, range: String?, out: OutputStream) {
         val v = vod

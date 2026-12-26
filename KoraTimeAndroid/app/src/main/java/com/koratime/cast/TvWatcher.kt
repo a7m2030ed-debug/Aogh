@@ -109,9 +109,6 @@ object TvWatcher {
             var windowStart = SystemClock.elapsedRealtime()
             var stoppedChecks = 0
             var silentSince = 0L
-            var lastPosition: Long? = null
-            var positionMoved = false
-            var frozenChecks = 0
             while (true) {
                 delay(3_000)
                 val state = Dlna.state(target)
@@ -129,30 +126,16 @@ object TvWatcher {
                 silentSince = 0L
                 var failed = when (state) {
                     Dlna.TvState.ERROR -> true
-                    Dlna.TvState.STOPPED -> ++stoppedChecks >= 2
+                    // ٣ فحوص متتالية (٩ ثوانٍ): بعض التلفزيونات تعلن STOPPED لحظة التحميل
+                    Dlna.TvState.STOPPED -> ++stoppedChecks >= 3
                     Dlna.TvState.LOADING -> false
                     Dlna.TvState.PLAYING -> false
                 }
                 if (state != Dlna.TvState.STOPPED) stoppedChecks = 0
-                if (state == Dlna.TvState.PLAYING) {
-                    val position = Dlna.position(target)
-                    if (position != null && lastPosition != null) {
-                        if (position != lastPosition) {
-                            positionMoved = true
-                            frozenChecks = 0
-                        } else if (positionMoved && ++frozenChecks >= 10) {
-                            // كان يتقدّم ثم وقف نصف دقيقة وحاله «يعرض»: علِق على خطأ.
-                            // أقل من هذا قطع على تلفزيونات تحدّث موضعها ببطء
-                            failed = true
-                        }
-                    }
-                    lastPosition = position
-                }
+                // لا حكم من موضع التشغيل: تلفزيونات كثيرة لا تحدّثه في البثّ الحيّ،
+                // فكان المراقب يحسبها عالقة ويوقفها ويعيدها («يشبك ويفصل»)
                 if (!failed) continue
                 stoppedChecks = 0
-                frozenChecks = 0
-                positionMoved = false
-                lastPosition = null
                 if (now - windowStart > 15 * 60_000) {
                     windowStart = now
                     restarts = 0
