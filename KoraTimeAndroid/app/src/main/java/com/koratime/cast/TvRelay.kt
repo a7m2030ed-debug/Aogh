@@ -68,25 +68,21 @@ object TvRelay {
         generation++
         val base = "http://${local.hostAddress}:${socket.localPort}"
         if (!hls) return "$base/live/$generation.ts"
-        vod = Vod(
-            channel = channel,
-            mediaUrl = probe.url,
-            seconds = probe.averageSeconds,
-            // يبدأ قبل المباشر بعشرين ثانية تقريباً (٣ مقاطع على الأقل): التلفزيون
-            // يملأ مخزونه منها فوراً، ثم يبقى طلبه دائماً لمقطع صدر فعلاً. كان يبدأ
-            // قبل المباشر بمقطعين فينتظر كل طلب حتى طول مقطع كامل، ومشغّلات كثيرة
-            // تستسلم بعد ٨ ثوانٍ انتظار («يتعذر عرض مورد الوسائط» بعد ثوانٍ)
-            base = probe.segments.last().sequence - (startBack(probe) - 1),
-            root = base,
-            generation = generation
-        ).also { it.playlist = probe; it.fetchedAt = System.currentTimeMillis() }
-        TvLog.add("relay: ${probe.segments.size} seg × ${"%.1f".format(Locale.US, probe.averageSeconds)}s")
-        return "$base/live/$generation.m3u8"
+        // رابط جديد في كل إرسال: تلفزيونات تتذكّر موضع آخر رابط فتقفز إليه
+        val root = "$base/tv/$generation/${(System.nanoTime() and 0xffffff).toString(16)}"
+        live = Live(channel, probe.url, root, generation, probe.targetSeconds).also { v ->
+            synchronized(v) {
+                append(v, probe)
+                v.refreshedAt = System.currentTimeMillis()
+            }
+        }
+        TvLog.add("relay: live ${probe.segments.size} seg × ${"%.1f".format(Locale.US, probe.averageSeconds)}s")
+        return "$root/index.m3u8"
     }
 
     fun stop() {
         source = null
-        vod = null
+        live = null
         generation++
         runCatching { server?.close() }
         server = null
@@ -115,17 +111,19 @@ object TvRelay {
                 val reader = BufferedReader(InputStreamReader(connection.getInputStream()))
                 val requestLine = reader.readLine() ?: return
                 var range: String? = null
+                var agent: String? = null
                 while (true) {
                     val line = reader.readLine() ?: break
                     if (line.isEmpty()) break
                     if (line.startsWith("Range:", ignoreCase = true)) range = line.substringAfter(':').trim()
+                    if (line.startsWith("User-Agent:", ignoreCase = true)) agent = line.substringAfter(':').trim()
                 }
                 val method = requestLine.substringBefore(' ')
                 val path = requestLine.substringAfter(' ').substringBefore(' ')
                 val out = connection.getOutputStream()
                 val head = method.equals("HEAD", ignoreCase = true)
-                if (path.endsWith(".m3u8") || path.startsWith("/seg/")) {
-                    serveVod(path, head, range, out)
+                if (path.startsWith("/tv/")) {
+                    serveLive(path, head, range, agent, out)
                     return
                 }
                 val wanted = path.substringAfter("/live/").substringBefore(".ts").toIntOrNull()
@@ -153,7 +151,7 @@ object TvRelay {
 
     // ————— قراءة HLS —————
 
-    private class Segment(val url: String, val sequence: Long, val key: Key?)
+    private class Segment(val url: String, val sequence: Long, val key: Key?, val seconds: Double = 0.0)
     private class Key(val uri: String, val iv: ByteArray?)
     private class Media(
         val url: String,
@@ -197,6 +195,7 @@ object TvRelay {
         var key: Key? = null
         val segments = mutableListOf<Segment>()
         var pendingSegment = false
+        var pendingSeconds = 0.0
         var total = 0.0
         for (raw in body.lines()) {
             val line = raw.trim()
@@ -210,10 +209,11 @@ object TvRelay {
                 }
                 line.startsWith("#EXTINF") -> {
                     pendingSegment = true
-                    total += line.substringAfter(':').substringBefore(',').toDoubleOrNull() ?: target.toDouble()
+                    pendingSeconds = line.substringAfter(':').substringBefore(',').toDoubleOrNull() ?: target.toDouble()
+                    total += pendingSeconds
                 }
                 line.isNotEmpty() && !line.startsWith("#") && pendingSegment -> {
-                    segments += Segment(URL(URL(url), line).toString(), sequence++, key)
+                    segments += Segment(URL(URL(url), line).toString(), sequence++, key, pendingSeconds)
                     pendingSegment = false
                 }
             }
@@ -321,151 +321,211 @@ object TvRelay {
         }
     }
 
-    // ————— قائمة طويلة ثابتة (HLS) —————
+    // ————— قائمة بثّ حيّ من الجوال (HLS) —————
     //
-    // مشغّلات التلفزيونات تعرض HLS جيداً لكنها لا تعيد قراءة قائمة البثّ الحيّ،
-    // فتقف حين تنتهي المقاطع التي قرأتها أول مرة (٦ دقائق تقريباً). هنا تُعطى
-    // قائمة «مسجّلة» طولها ست ساعات لا تحتاج تجديداً، وكل مقطع فيها يجلبه
-    // الجوال من البثّ الحيّ لحظة يطلبه التلفزيون: المقطع n هو المقطع الحيّ
-    // base+n. الجوال هو من يجدّد القائمة ويتابع الروابط وتشفيرها.
+    // التلفزيون يعرض رابط القناة الأصلي دقائق ثم يقف («يتعذر عرض مورد الوسائط»):
+    // تنتهي صلاحية الرابط، أو يتعثّر الخادم مرة، أو يطلب ترويسات لا يرسلها.
+    // هنا يأخذ التلفزيون قائمة حيّة عادية مثل الأصلية تماماً، لكنها من الجوال:
+    // الجوال يجدّد القائمة الأصلية ويتابع تغيّر روابطها وتشفيرها ويرسل ترويساتها،
+    // ويجهّز آخر المقاطع قبل أن تُطلب. إن تعثّر المصدر بقيت القائمة كما هي
+    // ولم يرَ التلفزيون خطأً، وإن تغيّر ترقيم المصدر استمرّ ترقيم الجوال
+    // بعلامة انقطاع (DISCONTINUITY) كما تفعل القنوات نفسها.
 
-    private class Vod(
+    private class Entry(val number: Long, val segment: Segment, val discontinuity: Boolean)
+
+    private class Live(
         val channel: Source,
         @Volatile var mediaUrl: String?,
-        val seconds: Double,
-        @Volatile var base: Long,
         val root: String,
-        val generation: Int
+        val generation: Int,
+        val target: Int
     ) {
-        @Volatile var playlist: Media? = null
-        @Volatile var fetchedAt = 0L
+        val entries = ArrayDeque<Entry>()
+        var lastSource = -1L
+        var next = 0L
+        var removedDiscontinuities = 0L
+        @Volatile var refreshedAt = 0L
         val cache = LinkedHashMap<Long, ByteArray>()
         val keys = HashMap<String, ByteArray>()
+        val download = Any()
     }
 
-    @Volatile private var vod: Vod? = null
+    @Volatile private var live: Live? = null
 
-    /** كم مقطعاً قبل المباشر يبدأ التلفزيون: ~٢٠ ثانية، ٣ على الأقل، وفي حدود المتاح. */
-    private fun startBack(media: Media): Int =
-        kotlin.math.ceil(20.0 / media.averageSeconds).toInt().coerceAtLeast(3).coerceAtMost(media.segments.size)
+    private const val WINDOW = 10
 
-    private fun serveVod(path: String, head: Boolean, range: String?, out: OutputStream) {
-        val v = vod
-        val gen = path.removePrefix("/live/").removePrefix("/seg/").substringBefore('/').substringBefore('.').toIntOrNull()
-        if (v == null || gen != v.generation) {
+    /** يضيف المقاطع الجديدة من قائمة المصدر إلى قائمة الجوال (داخل synchronized(v)). */
+    private fun append(v: Live, media: Media) {
+        val segments = media.segments
+        if (segments.isEmpty()) return
+        val first = segments.first().sequence
+        val newest = segments.last().sequence
+        val continuous = v.lastSource >= 0 && v.lastSource in (first - 1)..newest
+        val fresh = when {
+            v.lastSource < 0 -> segments.takeLast(6)
+            continuous -> segments.filter { it.sequence > v.lastSource }
+            // ترقيم جديد أو فجوة: من قرب المباشر، بعلامة انقطاع
+            else -> segments.takeLast(3)
+        }
+        fresh.forEachIndexed { i, segment ->
+            v.entries.addLast(Entry(v.next++, segment, discontinuity = i == 0 && v.lastSource >= 0 && !continuous))
+        }
+        if (fresh.isNotEmpty() && v.lastSource >= 0 && !continuous) TvLog.add("source renumbered → continue")
+        v.lastSource = newest
+        while (v.entries.size > WINDOW) {
+            if (v.entries.removeFirst().discontinuity) v.removedDiscontinuities++
+        }
+    }
+
+    /** يجدّد قائمة المصدر إن مضى عليها نصف مقطع، ومن رابط القناة إن تعثّر رابطها. */
+    private fun refresh(v: Live, force: Boolean = false) {
+        synchronized(v) {
+            val now = System.currentTimeMillis()
+            if (!force && now - v.refreshedAt < maxOf(1_000L, v.target * 500L)) return
+            v.refreshedAt = now
+            val fresh = try {
+                val url = v.mediaUrl
+                if (url == null) resolve(v.channel).also { v.mediaUrl = it.url }
+                else get(url, v.channel).let { (finalUrl, body) -> media(finalUrl, body) }
+            } catch (error: Exception) {
+                TvLog.add("source: ${error.message}")
+                null
+            }
+            if (fresh == null || fresh.segments.isEmpty()) {
+                v.mediaUrl = null
+                return
+            }
+            append(v, fresh)
+        }
+    }
+
+    private fun serveLive(path: String, head: Boolean, range: String?, agent: String?, out: OutputStream) {
+        val v = live
+        val parts = path.removePrefix("/tv/").split('/')
+        if (v == null || parts.size != 3 || "${v.root.substringAfter("/tv/")}" != "${parts[0]}/${parts[1]}") {
             out.write("HTTP/1.1 404 Not Found\r\nContent-Length: 0\r\nConnection: close\r\n\r\n".toByteArray())
             return
         }
-        if (path.endsWith(".m3u8")) {
-            val body = vodPlaylist(v).toByteArray()
-            TvLog.add("TV ← playlist${if (head) " (HEAD)" else ""}")
-            out.write(headers("application/vnd.apple.mpegurl", body.size.toLong()))
-            if (!head) out.write(body)
-            out.flush()
+        val file = parts[2]
+        if (file.endsWith(".m3u8")) {
+            refresh(v)
+            val deadline = System.currentTimeMillis() + 10_000
+            while (synchronized(v) { v.entries.isEmpty() } && System.currentTimeMillis() < deadline && live === v) {
+                Thread.sleep(500)
+                refresh(v, force = true)
+            }
+            val body = livePlaylist(v)
+            if (body == null) {
+                TvLog.add("playlist: source not answering")
+                out.write("HTTP/1.1 503 Service Unavailable\r\nContent-Length: 0\r\nConnection: close\r\n\r\n".toByteArray())
+                return
+            }
+            if (v.cache.isEmpty()) TvLog.add("TV ← playlist${agent?.let { " · ${it.take(40)}" }.orEmpty()}")
+            send(out, "application/vnd.apple.mpegurl", body.toByteArray(), head, range)
+            // يجهّز آخر مقطعين قبل أن يطلبهما التلفزيون
+            synchronized(v) { v.entries.takeLast(2).map { it.number } }.forEach { number ->
+                pool.execute { runCatching { liveSegment(v, number) } }
+            }
             return
         }
-        val index = path.substringAfterLast('/').substringBefore(".ts").toIntOrNull() ?: return
-        if (head) {
-            out.write(headers(MIME, null))
-            out.flush()
-            return
-        }
+        val number = file.substringBefore(".ts").toLongOrNull() ?: return
         val started = System.currentTimeMillis()
-        val bytes = vodSegment(v, index)
+        val bytes = liveSegment(v, number)
         if (bytes == null) {
-            TvLog.add("seg $index: no data")
-            out.write("HTTP/1.1 503 Service Unavailable\r\nContent-Length: 0\r\nConnection: close\r\n\r\n".toByteArray())
+            TvLog.add("seg $number: no data")
+            out.write("HTTP/1.1 404 Not Found\r\nContent-Length: 0\r\nConnection: close\r\n\r\n".toByteArray())
             return
         }
-        TvLog.add("TV ← seg $index ${bytes.size / 1024}KB ${System.currentTimeMillis() - started}ms${range?.let { " [$it]" }.orEmpty()}")
-        out.write(headers(MIME, bytes.size.toLong()))
-        out.write(bytes)
+        val took = System.currentTimeMillis() - started
+        if (took > 1_500 || range != null && !range.startsWith("bytes=0-")) {
+            TvLog.add("TV ← seg $number ${bytes.size / 1024}KB ${took}ms${range?.let { " [$it]" }.orEmpty()}")
+        }
+        send(out, MIME, bytes, head, range)
+    }
+
+    /** يردّ بالملف كله، أو بالجزء المطلوب (206) إن طلب التلفزيون مدى بايتات. */
+    private fun send(out: OutputStream, type: String, body: ByteArray, head: Boolean, range: String?) {
+        var from = 0
+        var to = body.size - 1
+        val wanted = range?.takeIf { it.startsWith("bytes=") && !it.contains(',') }?.removePrefix("bytes=")
+        if (wanted != null) {
+            val a = wanted.substringBefore('-').trim()
+            val b = wanted.substringAfter('-').trim()
+            if (a.isEmpty()) {
+                b.toIntOrNull()?.let { from = (body.size - it).coerceAtLeast(0) }
+            } else {
+                from = a.toIntOrNull() ?: 0
+                b.toIntOrNull()?.let { to = minOf(it, body.size - 1) }
+            }
+            if (from >= body.size || from > to) {
+                out.write("HTTP/1.1 416 Range Not Satisfiable\r\nContent-Range: bytes */${body.size}\r\nContent-Length: 0\r\nConnection: close\r\n\r\n".toByteArray())
+                return
+            }
+        }
+        val partial = wanted != null && (from > 0 || to < body.size - 1)
+        out.write(
+            ((if (partial) "HTTP/1.1 206 Partial Content\r\n" else "HTTP/1.1 200 OK\r\n") +
+                "Content-Type: $type\r\n" +
+                "Content-Length: ${to - from + 1}\r\n" +
+                (if (partial) "Content-Range: bytes $from-$to/${body.size}\r\n" else "") +
+                "Accept-Ranges: bytes\r\n" +
+                "Connection: close\r\n" +
+                "Cache-Control: no-cache\r\n" +
+                "Server: KoraTime\r\n\r\n").toByteArray()
+        )
+        if (!head) out.write(body, from, to - from + 1)
         out.flush()
     }
 
-    private fun headers(type: String, length: Long?): ByteArray =
-        ("HTTP/1.1 200 OK\r\n" +
-            "Content-Type: $type\r\n" +
-            (length?.let { "Content-Length: $it\r\n" } ?: "") +
-            "Connection: close\r\n" +
-            "Cache-Control: no-cache\r\n" +
-            "Server: KoraTime\r\n\r\n").toByteArray()
-
-    private fun vodPlaylist(v: Vod): String {
-        val count = (6 * 3600 / v.seconds).toInt().coerceIn(200, 8000)
-        val duration = String.format(Locale.US, "%.3f", v.seconds)
-        return buildString {
+    private fun livePlaylist(v: Live): String? = synchronized(v) {
+        if (v.entries.isEmpty()) return@synchronized null
+        val target = maxOf(v.target, v.entries.maxOf { kotlin.math.ceil(it.segment.seconds).toInt() })
+        buildString {
             append("#EXTM3U\n#EXT-X-VERSION:3\n")
-            append("#EXT-X-TARGETDURATION:").append(kotlin.math.ceil(v.seconds).toInt()).append('\n')
-            append("#EXT-X-MEDIA-SEQUENCE:0\n#EXT-X-PLAYLIST-TYPE:VOD\n")
-            for (i in 0 until count) {
-                append("#EXTINF:").append(duration).append(",\n")
-                append(v.root).append("/seg/").append(v.generation).append('/').append(i).append(".ts\n")
+            append("#EXT-X-TARGETDURATION:").append(target).append('\n')
+            append("#EXT-X-MEDIA-SEQUENCE:").append(v.entries.first().number).append('\n')
+            append("#EXT-X-DISCONTINUITY-SEQUENCE:").append(v.removedDiscontinuities).append('\n')
+            for (entry in v.entries) {
+                if (entry.discontinuity) append("#EXT-X-DISCONTINUITY\n")
+                val seconds = if (entry.segment.seconds > 0) entry.segment.seconds else v.target.toDouble()
+                append("#EXTINF:").append(String.format(Locale.US, "%.3f", seconds)).append(",\n")
+                append(v.root).append('/').append(entry.number).append(".ts\n")
             }
-            append("#EXT-X-ENDLIST\n")
         }
     }
 
-    /** المقطع n من القائمة الطويلة: ينتظره حتى يصدر في البثّ الحيّ (دقيقة ونصف على الأكثر). */
-    private fun vodSegment(v: Vod, index: Int): ByteArray? {
-        val deadline = System.currentTimeMillis() + 90_000
-        while (System.currentTimeMillis() < deadline && vod === v) {
-            val target = v.base + index
-            synchronized(v.cache) { v.cache[target] }?.let { return it }
-            val playlist = freshPlaylist(v)
-            val segments = playlist?.segments.orEmpty()
-            if (segments.isNotEmpty()) {
-                val first = segments.first().sequence
-                if (target < first) {
-                    // تأخّر التلفزيون (توقّف مؤقّت طويل): يُزاح الربط فيكمل من أقدم المتاح
-                    v.base = first + 1 - index
-                    TvLog.add("seg $index: behind live, skip ahead")
-                    continue
-                }
-                val segment = segments.firstOrNull { it.sequence == target }
-                if (segment != null) {
-                    val bytes = try {
-                        synchronized(v.keys) { download(segment, v.channel, v.keys) }
-                    } catch (error: Exception) {
-                        TvLog.add("seg $index: ${error.message}")
-                        v.mediaUrl = null
-                        null
-                    }
-                    if (bytes != null) {
-                        synchronized(v.cache) {
-                            v.cache[target] = bytes
-                            while (v.cache.size > 8) v.cache.remove(v.cache.keys.first())
-                        }
-                        return bytes
-                    }
-                }
+    /** المقطع رقم [number] من قائمة الجوال، من الذاكرة أو من المصدر (مرة واحدة لكل مقطع). */
+    private fun liveSegment(v: Live, number: Long): ByteArray? {
+        synchronized(v.cache) { v.cache[number] }?.let { return it }
+        // مقطع لم يصدر بعد (تلفزيون يسبق): ينتظره حتى مقطعين
+        val deadline = System.currentTimeMillis() + (v.target * 2_000L).coerceIn(4_000, 20_000)
+        var entry = synchronized(v) { v.entries.firstOrNull { it.number == number } }
+        while (entry == null && live === v && System.currentTimeMillis() < deadline &&
+            number > synchronized(v) { v.next - 1 }
+        ) {
+            Thread.sleep(400)
+            refresh(v)
+            entry = synchronized(v) { v.entries.firstOrNull { it.number == number } }
+        }
+        val found = entry ?: return null
+        synchronized(v.download) {
+            synchronized(v.cache) { v.cache[number] }?.let { return it }
+            val bytes = try {
+                download(found.segment, v.channel, v.keys)
+            } catch (error: Exception) {
+                // رابط المقطع انتهت صلاحيته: نفس المقطع برابط جديد من القائمة المجدّدة
+                TvLog.add("seg $number: ${error.message}, retry")
+                v.mediaUrl = null
+                val renewed = runCatching { resolve(v.channel) }.getOrNull()
+                    ?.also { v.mediaUrl = it.url }
+                    ?.segments?.firstOrNull { it.sequence == found.segment.sequence }
+                renewed?.let { runCatching { download(it, v.channel, v.keys) }.getOrNull() }
+            } ?: return null
+            synchronized(v.cache) {
+                v.cache[number] = bytes
+                while (v.cache.size > WINDOW + 2) v.cache.remove(v.cache.keys.first())
             }
-            Thread.sleep(500)
-        }
-        return null
-    }
-
-    /** قائمة المقاطع الحيّة، تُجدَّد كل نصف مقطع على الأكثر، ومن رابط القناة إن انتهت صلاحيتها. */
-    private fun freshPlaylist(v: Vod): Media? {
-        synchronized(v) {
-        val now = System.currentTimeMillis()
-        val current = v.playlist
-        if (current != null && now - v.fetchedAt < maxOf(1_000L, (v.seconds * 500).toLong())) return current
-        val fresh = try {
-            val url = v.mediaUrl
-            if (url == null) resolve(v.channel).also { v.mediaUrl = it.url }
-            else get(url, v.channel).let { (finalUrl, body) -> media(finalUrl, body) }
-        } catch (error: Exception) {
-            TvLog.add("playlist: ${error.message}")
-            null
-        }
-        if (fresh == null || fresh.segments.isEmpty()) {
-            v.mediaUrl = null
-            return current
-        }
-        v.playlist = fresh
-        v.fetchedAt = now
-        return fresh
+            return bytes
         }
     }
 
