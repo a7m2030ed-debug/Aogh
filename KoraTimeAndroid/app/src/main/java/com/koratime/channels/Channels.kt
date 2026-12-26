@@ -366,6 +366,7 @@ class ChannelsViewModel(
             if (state == Player.STATE_READY) {
                 retries = 0
                 errorText = null
+                if (!wasReady) settleLater()
                 wasReady = true
                 if (stalled) {
                     // تعثّر أثناء المشاهدة: النت لا يحتمل هذا القرب، فنبتعد ثانية
@@ -491,8 +492,26 @@ class ChannelsViewModel(
         return window.durationMs - player.currentPosition
     }
 
-    /** يقفز للأمام إن زاد التأخير عن المسافة المطلوبة بأكثر من [slackMs]. */
-    private fun catchUpToLive(slackMs: Long, reason: String) {
+    private var settleJob: Job? = null
+
+    /**
+     * بعد ظهور الصورة بثوانٍ: إن بدأ المشغّل أبعد من المسافة المطلوبة (قنوات
+     * مقاطعها ١٠ ثوانٍ كانت تبقى ٣٠ ثانية خلف المباشر بدل ٢١)، يقفز إليها —
+     * داخل المحمَّل فقط، فلا تحميل ولا توقّف يراه المشاهد.
+     */
+    private fun settleLater() {
+        settleJob?.cancel()
+        settleJob = viewModelScope.launch {
+            delay(6_000)
+            if (player.isPlaying) catchUpToLive(slackMs = 1_500, reason = "settle", instantOnly = true)
+        }
+    }
+
+    /**
+     * يقفز للأمام إن زاد التأخير عن المسافة المطلوبة بأكثر من [slackMs].
+     * مع [instantOnly] لا يقفز إلا إن كانت النقطة الجديدة محمَّلة فعلاً.
+     */
+    private fun catchUpToLive(slackMs: Long, reason: String, instantOnly: Boolean = false) {
         if (!lazyPlayer.isInitialized() || isCasting) return
         val behind = liveBehindMs() ?: return
         val target = liveTargetMs()
@@ -511,9 +530,14 @@ class ChannelsViewModel(
             return
         }
         val window = currentWindow() ?: return
+        val seekTo = window.durationMs - target
+        if (instantOnly && player.bufferedPosition < seekTo + 1_000) {
+            Log.d(LIVE_TAG, "$reason: behind=${behind}ms — not buffered that far")
+            return
+        }
         Log.d(LIVE_TAG, "$reason: behind=${behind}ms → ${target}ms")
         lastLiveSeekAt = SystemClock.elapsedRealtime()
-        player.seekTo(window.durationMs - target)
+        player.seekTo(seekTo)
     }
 
     /** للفحص على المحاكي: يسجّل التأخير كل ٥ ثوانٍ. */

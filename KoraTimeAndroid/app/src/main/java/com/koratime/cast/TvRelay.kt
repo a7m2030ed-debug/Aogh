@@ -213,8 +213,9 @@ object TvRelay {
                 continue
             }
             val fresh = if (last < 0) {
-                // البداية: قرب المباشر (آخر ثلاثة مقاطع) لا أول القائمة
-                playlist.segments.takeLast(3)
+                // البداية: قرب المباشر (آخر مقطعين) لا أول القائمة؛ التلفزيون
+                // يخزّن ثوانيَ من عنده فوقها
+                playlist.segments.takeLast(2)
             } else {
                 playlist.segments.filter { it.sequence > last }
             }
