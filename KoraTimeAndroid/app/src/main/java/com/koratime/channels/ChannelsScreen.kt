@@ -467,11 +467,52 @@ private fun DlnaDialog(model: ChannelsViewModel, channel: Channel, onDismiss: ()
         searching = false
     }
 
+    // أجهزة Chromecast وGoogle TV في القائمة نفسها: التلفزيون يشغّل القناة
+    // بمشغّل غوغل، وهو أثبت بكثير من مشغّل DLNA في التلفزيون (كان يقطع بعد
+    // دقائق برسالة «يتعذر عرض مورد الوسائط»)
+    val router = remember { androidx.mediarouter.media.MediaRouter.getInstance(context) }
+    val selector = remember { model.castSelector() }
+    var castRoutes by remember { mutableStateOf<List<androidx.mediarouter.media.MediaRouter.RouteInfo>>(emptyList()) }
+    DisposableEffect(selector) {
+        if (selector == null) return@DisposableEffect onDispose { }
+        fun refresh() {
+            castRoutes = router.routes.filter { !it.isDefault && it.isEnabled && it.matchesSelector(selector) }
+        }
+        val callback = object : androidx.mediarouter.media.MediaRouter.Callback() {
+            override fun onRouteAdded(r: androidx.mediarouter.media.MediaRouter, route: androidx.mediarouter.media.MediaRouter.RouteInfo) { refresh() }
+            override fun onRouteRemoved(r: androidx.mediarouter.media.MediaRouter, route: androidx.mediarouter.media.MediaRouter.RouteInfo) { refresh() }
+            override fun onRouteChanged(r: androidx.mediarouter.media.MediaRouter, route: androidx.mediarouter.media.MediaRouter.RouteInfo) { refresh() }
+        }
+        router.addCallback(selector, callback, androidx.mediarouter.media.MediaRouter.CALLBACK_FLAG_PERFORM_ACTIVE_SCAN)
+        refresh()
+        onDispose { router.removeCallback(callback) }
+    }
+
     AlertDialog(
         onDismissRequest = onDismiss,
         title = { Text(stringResource(R.string.dlna_title)) },
         text = {
             Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                if (!sending && failedOn == null) castRoutes.forEach { route ->
+                    Column(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .clip(RoundedCornerShape(10.dp))
+                            .clickable {
+                                model.castTo(route)
+                                Toast.makeText(
+                                    context,
+                                    context.getString(R.string.dlna_sent, route.name),
+                                    Toast.LENGTH_LONG
+                                ).show()
+                                onDismiss()
+                            }
+                            .padding(vertical = 10.dp, horizontal = 6.dp)
+                    ) {
+                        Text(route.name, fontSize = 15.sp, fontWeight = FontWeight.Bold, color = KT.accent)
+                        Text(stringResource(R.string.cast_route_hint), fontSize = 11.sp, color = KT.textSecondary)
+                    }
+                }
                 when {
                     searching || sending -> Row(
                         verticalAlignment = Alignment.CenterVertically,
@@ -491,7 +532,7 @@ private fun DlnaDialog(model: ChannelsViewModel, channel: Channel, onDismiss: ()
                         stringResource(R.string.dlna_failed, failedOn.orEmpty()),
                         fontSize = 13.sp
                     )
-                    renderers.isEmpty() -> Text(stringResource(R.string.dlna_none), fontSize = 13.sp)
+                    renderers.isEmpty() -> if (castRoutes.isEmpty()) Text(stringResource(R.string.dlna_none), fontSize = 13.sp)
                     else -> renderers.forEach { renderer ->
                         Text(
                             renderer.name,

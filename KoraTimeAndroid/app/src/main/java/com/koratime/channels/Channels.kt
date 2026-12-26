@@ -610,6 +610,21 @@ class ChannelsViewModel(
         castPlayer = caster
     }
 
+    /** محدِّد أجهزة Chromecast وGoogle TV للبحث عنها، أو null بلا خدمات Play. */
+    fun castSelector(): androidx.mediarouter.media.MediaRouteSelector? {
+        initCast()
+        return castContext?.mergedSelector
+    }
+
+    /**
+     * يرسل القناة نفسها إلى جهاز Chromecast أو Google TV مختار (لا صورة الجوال):
+     * اختيار الجهاز يبدأ جلسة البثّ، ومستمع الجلسة يرسل له القناة الحالية.
+     */
+    fun castTo(route: MediaRouter.RouteInfo) {
+        if (com.koratime.cast.TvWatcher.tvName != null) com.koratime.cast.TvWatcher.stop(context, stopTv = true)
+        runCatching { MediaRouter.getInstance(context).selectRoute(route) }
+    }
+
     /**
      * هل في الشبكة الآن جهاز Chromecast أو Google TV؟ زرّ Cast المخفي يُبقي
      * البحث شغّالاً ما دامت القناة مفتوحة، فالجواب هنا لحظي بلا انتظار.
