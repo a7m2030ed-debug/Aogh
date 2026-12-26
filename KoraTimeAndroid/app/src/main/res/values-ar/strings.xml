@@ -121,6 +121,8 @@
     <string name="dlna_retrying">التلفزيون ما شغّلها، نعيد المحاولة (%1$d من %2$d)…</string>
     <string name="dlna_failed">%1$s ما قدر يشغّل القناة بعد عدة محاولات. جرّب عكس الشاشة.</string>
     <string name="dlna_try_again">حاول مرة ثانية</string>
+    <string name="tv_back_to_phone">رجّعها للجوال</string>
+    <string name="dlna_dropped">%1$s أوقف القناة أكثر من مرة. جرّب زر Cast أو عكس الشاشة.</string>
     <string name="search_again">إعادة البحث</string>
     <string name="close">إغلاق</string>
     <string name="fullscreen">ملء الشاشة</string>

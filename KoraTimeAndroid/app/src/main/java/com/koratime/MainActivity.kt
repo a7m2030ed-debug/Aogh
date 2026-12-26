@@ -376,6 +376,9 @@ private fun RootScreen(
         if (tab == Tab.CLIPS && !showSettings) channels.stopForClips()
     }
 
+    // عكس الشاشة: القناة بملء شاشة التلفزيون بدل صورة الجوال المصغّرة
+    TvScreenHost(model = channels, channelsVisible = tab == Tab.CHANNELS && !showSettings)
+
     // الحجب لا يقع إلا إن رُفع أدنى إصدار مقبول عمداً لعطل حقيقي.
     val blocking = updates.info
     if (updates.isBlocking && blocking != null) {
@@ -580,4 +583,54 @@ private fun KeptTab(shown: Boolean, content: @Composable () -> Unit) {
                 else Modifier.layout { _, constraints -> layout(constraints.minWidth, constraints.minHeight) {} }
             )
     ) { content() }
+}
+
+/**
+ * يراقب شاشات العرض (Smart View وMiracast وغيرها). حين تتصل شاشة والمستخدم
+ * في تبويب القنوات تُعرض القناة عليها بملئها، وتبقى معروضة ولو انتقل لتبويب
+ * آخر، حتى تنفصل الشاشة أو يضغط «رجّعها للجوال».
+ */
+@Composable
+private fun TvScreenHost(model: ChannelsViewModel, channelsVisible: Boolean) {
+    val activity = LocalContext.current as? Activity ?: return
+    var display by remember { mutableStateOf<android.view.Display?>(null) }
+    DisposableEffect(activity) {
+        val manager = activity.getSystemService(android.hardware.display.DisplayManager::class.java)
+        fun refresh() {
+            display = runCatching {
+                manager?.getDisplays(android.hardware.display.DisplayManager.DISPLAY_CATEGORY_PRESENTATION)?.firstOrNull()
+            }.getOrNull()
+        }
+        val listener = object : android.hardware.display.DisplayManager.DisplayListener {
+            override fun onDisplayAdded(displayId: Int) {
+                model.presentationEnabled = true
+                refresh()
+            }
+            override fun onDisplayRemoved(displayId: Int) = refresh()
+            override fun onDisplayChanged(displayId: Int) = refresh()
+        }
+        refresh()
+        manager?.registerDisplayListener(listener, android.os.Handler(android.os.Looper.getMainLooper()))
+        onDispose { manager?.unregisterDisplayListener(listener) }
+    }
+    val target = display
+    val wanted = target != null && model.presentationEnabled && model.current != null &&
+        !model.isCasting && model.tvName == null && (channelsVisible || model.presentingOn != null)
+    DisposableEffect(target, wanted) {
+        if (!wanted || target == null) return@DisposableEffect onDispose { }
+        val presentation = com.koratime.cast.TvPresentation(activity, target, model.viewPlayer)
+        val shown = runCatching { presentation.show() }.isSuccess
+        if (shown) {
+            model.presentingOn = target.name
+            model.resumePlayback()
+            // قفل الجوال يوقف التطبيق، فيقف العرض على التلفزيون معه
+            activity.window.addFlags(android.view.WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
+            Perf.log("tv presentation on ${target.name}")
+        }
+        onDispose {
+            runCatching { presentation.dismiss() }
+            activity.window.clearFlags(android.view.WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
+            model.presentingOn = null
+        }
+    }
 }

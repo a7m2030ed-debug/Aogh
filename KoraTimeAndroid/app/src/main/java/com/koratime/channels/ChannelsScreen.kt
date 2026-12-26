@@ -251,6 +251,22 @@ private fun PlayerSurface(
         modifier = modifier.background(Color.Black).onSizeChanged { surfaceSize = it },
         contentAlignment = Alignment.Center
     ) {
+        // القناة على التلفزيون (نقل أو عكس بملء شاشته): لا صورة على الجوال،
+        // وسطر باسم التلفزيون وزرّ يرجعها للجوال
+        val tvShowing = model.tvName ?: model.presentingOn
+        if (tvShowing != null && !model.isCasting) {
+            Column(
+                horizontalAlignment = Alignment.CenterHorizontally,
+                verticalArrangement = Arrangement.spacedBy(8.dp)
+            ) {
+                Text(stringResource(R.string.casting_to), fontSize = 14.sp, fontWeight = FontWeight.Bold, color = KT.accent)
+                Text(tvShowing, fontSize = 12.sp, color = Color.White.copy(alpha = 0.8f))
+                TextButton(onClick = {
+                    if (model.tvName != null) model.backToPhone() else model.presentationEnabled = false
+                }) { Text(stringResource(R.string.tv_back_to_phone), color = Color.White) }
+            }
+            return@Box
+        }
         AndroidView(
             factory = { viewContext ->
                 val pinch = ScaleGestureDetector(
@@ -494,6 +510,8 @@ private fun DlnaDialog(model: ChannelsViewModel, channel: Channel, onDismiss: ()
                                         val ok = Dlna.play(renderer, channel.url, channel.name) { attempt = it }
                                         sending = false
                                         if (ok) {
+                                            // يتابع التلفزيون ويعيد القناة إن وقفت بعد دقائق
+                                            model.watchTv(renderer, channel)
                                             Toast.makeText(
                                                 context,
                                                 context.getString(R.string.dlna_sent, renderer.name),

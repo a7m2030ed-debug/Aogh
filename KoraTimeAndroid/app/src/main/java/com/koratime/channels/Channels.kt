@@ -671,6 +671,7 @@ class ChannelsViewModel(
         retries = 0
         errorText = null
         onTv = false
+        stopWatchingTv()
 
         // متصل بشاشة؟ الشاشة هي التي تعرض، والجوال يصمت
         castPlayer?.takeIf { isCasting }?.let { caster ->
@@ -773,6 +774,92 @@ class ChannelsViewModel(
         current?.let { play(it) }
     }
 
+    /** اسم التلفزيون الذي نُقلت إليه القناة (DLNA) ما دام المراقب يتابعه. */
+    var tvName by mutableStateOf<String?>(null)
+        private set
+    private var tvWatch: Job? = null
+    private var tvRenderer: com.koratime.cast.Dlna.Renderer? = null
+
+    /**
+     * يراقب التلفزيون بعد نقل القناة ويعيدها إليه إن توقّف.
+     *
+     * مشغّلات التلفزيونات تتعامل مع البثّ الحيّ كملف منتهٍ أحياناً، أو تتعثّر
+     * في تجديد قائمة المقاطع، فتقف بعد دقائق برسالة «تعذّر» وكان المستخدم يعيد
+     * النقل بيده كل مرة. الآن يُسأل التلفزيون عن حاله كل ٥ ثوانٍ، وإن وقف
+     * (مرتين متتاليتين، أو بخطأ صريح) تُرسل القناة له من جديد. حدّ ٦ إعادات
+     * في ربع ساعة حتى لا يدور بلا نهاية على قناة ميتة.
+     */
+    fun watchTv(renderer: com.koratime.cast.Dlna.Renderer, channel: Channel) {
+        tvWatch?.cancel()
+        tvRenderer = renderer
+        tvName = renderer.name
+        tvWatch = viewModelScope.launch {
+            var restarts = 0
+            var windowStart = SystemClock.elapsedRealtime()
+            var stoppedChecks = 0
+            var silentSince = 0L
+            while (onTv) {
+                delay(5_000)
+                if (!onTv) break
+                val state = com.koratime.cast.Dlna.state(renderer)
+                val now = SystemClock.elapsedRealtime()
+                if (state == null) {
+                    // التلفزيون لا يجيب (أُطفئ أو نام): نتوقف بعد ١٠ دقائق صمت
+                    if (silentSince == 0L) silentSince = now
+                    if (now - silentSince > 10 * 60_000) break
+                    continue
+                }
+                silentSince = 0L
+                if (state == com.koratime.cast.Dlna.TvState.PLAYING || state == com.koratime.cast.Dlna.TvState.LOADING) {
+                    stoppedChecks = 0
+                    continue
+                }
+                if (state == com.koratime.cast.Dlna.TvState.STOPPED && ++stoppedChecks < 2) continue
+                stoppedChecks = 0
+                if (now - windowStart > 15 * 60_000) {
+                    windowStart = now
+                    restarts = 0
+                }
+                if (++restarts > 6) {
+                    android.widget.Toast.makeText(
+                        context, AppText.get(R.string.dlna_dropped, renderer.name), android.widget.Toast.LENGTH_LONG
+                    ).show()
+                    break
+                }
+                Perf.log("dlna restart $restarts on ${renderer.name}")
+                com.koratime.cast.Dlna.play(renderer, channel.url, channel.name)
+            }
+            if (tvRenderer == renderer) {
+                tvName = null
+                tvRenderer = null
+            }
+        }
+    }
+
+    private fun stopWatchingTv() {
+        tvWatch?.cancel()
+        tvWatch = null
+        tvName = null
+        tvRenderer = null
+    }
+
+    /** زرّ «رجّعها للجوال»: التلفزيون يقف والقناة تعود للجوال. */
+    fun backToPhone() {
+        val renderer = tvRenderer
+        stopWatchingTv()
+        if (renderer != null) viewModelScope.launch { com.koratime.cast.Dlna.stop(renderer) }
+        current?.let { play(it) }
+    }
+
+    /**
+     * اسم شاشة التلفزيون التي تعرض القناة بملئها أثناء عكس الشاشة، أو null.
+     * يضبطه مضيف العرض في MainActivity.
+     */
+    var presentingOn by mutableStateOf<String?>(null)
+
+    /** المستخدم أوقف عرض القناة على شاشة العكس؛ يعود عند اتصال شاشة جديدة. */
+    var presentationEnabled by mutableStateOf(true)
+
     /** تُستدعى عند ظهور تبويب القنوات: المخزون جاهز، فيبدأ الصوت فوراً. */
     fun resumePlayback() {
         if (isCasting || onTv || !lazyPlayer.isInitialized()) return
@@ -791,7 +878,8 @@ class ChannelsViewModel(
      * النت ما تحتاجه المقاطع — وهذا كان يقطّعها.
      */
     fun stopForClips() {
-        if (isCasting || !lazyPlayer.isInitialized()) return
+        // القناة معروضة على التلفزيون (عكس الشاشة): المستخدم يشاهدها هناك
+        if (isCasting || presentingOn != null || !lazyPlayer.isInitialized()) return
         player.stop()
         stoppedForClips = true
     }

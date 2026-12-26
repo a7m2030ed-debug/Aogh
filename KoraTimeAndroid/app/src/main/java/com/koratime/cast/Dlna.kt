@@ -213,6 +213,25 @@ object Dlna {
         return Outcome.UNKNOWN   // ما زال يحمّل بعد ربع دقيقة: لا نقطع عليه
     }
 
+    /** حال التلفزيون كما يراها المراقب بعد بدء القناة. */
+    enum class TvState { PLAYING, LOADING, STOPPED, ERROR }
+
+    /** null إن لم يجب التلفزيون (مطفأ، نائم، أو خرج من الشبكة). */
+    suspend fun state(renderer: Renderer): TvState? {
+        val info = transportInfo(renderer) ?: return null
+        return when {
+            info.status == "ERROR_OCCURRED" -> TvState.ERROR
+            info.state == "PLAYING" || info.state == "PAUSED_PLAYBACK" -> TvState.PLAYING
+            info.state == "TRANSITIONING" -> TvState.LOADING
+            else -> TvState.STOPPED
+        }
+    }
+
+    /** يوقف التلفزيون (زرّ «رجّعها للجوال»). */
+    suspend fun stop(renderer: Renderer) {
+        io { runCatching { soap(renderer, "Stop", "<InstanceID>0</InstanceID>") } }
+    }
+
     private data class TransportInfo(val state: String?, val status: String?)
 
     /** حال التلفزيون الآن، أو null إن لم يجب عن السؤال. */
