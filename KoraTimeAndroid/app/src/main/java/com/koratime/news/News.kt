@@ -187,7 +187,62 @@ object FeedParser {
     }
 }
 
-class NewsViewModel(private val settings: Settings) : ViewModel() {
+class NewsViewModel(private val settings: Settings, context: android.content.Context) : ViewModel() {
+
+    /**
+     * آخر أخبار ظهرت، محفوظة على الجهاز: تظهر لحظة فتح التبويب بدل شاشة
+     * انتظار حتى تردّ كل الخلاصات، ثم تُستبدل بالجديدة حين تصل.
+     */
+    private val cacheFile = java.io.File(context.applicationContext.filesDir, "news-cache.json")
+
+    init {
+        viewModelScope.launch {
+            val saved = withContext(Dispatchers.IO) { readCache() }
+            if (saved.isNotEmpty() && items.isEmpty()) items = saved
+        }
+    }
+
+    private fun readCache(): List<NewsItem> = try {
+        if (!cacheFile.exists()) emptyList() else {
+            val array = org.json.JSONArray(cacheFile.readText())
+            List(array.length()) { i ->
+                val o = array.getJSONObject(i)
+                NewsItem(
+                    id = o.getString("id"),
+                    title = o.getString("title"),
+                    summary = o.optString("summary"),
+                    link = o.optString("link").ifEmpty { null },
+                    imageUrl = o.optString("image").ifEmpty { null },
+                    source = o.optString("source"),
+                    date = o.optLong("date", 0L).takeIf { it > 0 }?.let { Date(it) },
+                    favorite = o.optBoolean("favorite")
+                )
+            }
+        }
+    } catch (_: Exception) {
+        emptyList()
+    }
+
+    private fun writeCache(list: List<NewsItem>) {
+        runCatching {
+            val array = org.json.JSONArray()
+            list.forEach { item ->
+                array.put(org.json.JSONObject().apply {
+                    put("id", item.id)
+                    put("title", item.title)
+                    put("summary", item.summary)
+                    put("link", item.link.orEmpty())
+                    put("image", item.imageUrl.orEmpty())
+                    put("source", item.source)
+                    put("date", item.date?.time ?: 0L)
+                    put("favorite", item.favorite)
+                })
+            }
+            val temp = java.io.File(cacheFile.path + ".tmp")
+            temp.writeText(array.toString())
+            temp.renameTo(cacheFile)
+        }
+    }
 
     var items by mutableStateOf<List<NewsItem>>(emptyList())
         private set
@@ -251,24 +306,24 @@ class NewsViewModel(private val settings: Settings) : ViewModel() {
             val favorites = FavoriteTeams(if (isSearching) emptyList() else settings.favoriteTeams)
             val teamFeeds = favorites.teams.map { Settings.googleNews(it.ar) }.toSet()
 
+            // الشاشة فارغة (أول مرة أو بحث جديد): أول خلاصة تصل تظهر فوراً، فلا
+            // تنتظر أبطأ مصدر. وإن كانت الأخبار السابقة ظاهرة تُستبدل مرة واحدة
+            // في النهاية، فلا تقفز القائمة تحت إصبع القارئ.
+            if (isSearching) items = emptyList()
+            val progressive = items.isEmpty()
+            val arrived = mutableListOf<NewsItem>()
             // كل خلاصة تُعيد نتيجتها وخطأها معاً بدل الكتابة في قائمة مشتركة
             val outcomes = coroutineScope {
                 sources.map { source ->
-                    async(Dispatchers.IO) {
-                        val label = source.substringAfter("//").substringBefore('/')
-                        try {
-                            val parsed = FeedParser.parse(Http.text(source, maxAgeSeconds = 300), label)
-                            val fromTeamFeed = source in teamFeeds
-                            parsed.map { item ->
-                                if (fromTeamFeed || favorites.mentionedIn(item.title)) {
-                                    item.copy(favorite = true)
-                                } else {
-                                    item
-                                }
-                            } to null
-                        } catch (error: Exception) {
-                            emptyList<NewsItem>() to AppText.get(R.string.news_feed_error, label, error.message.orEmpty())
+                    async {
+                        val outcome = withContext(Dispatchers.IO) { fetchFeed(source, teamFeeds, favorites) }
+                        if (progressive && outcome.first.isNotEmpty()) {
+                            arrived += outcome.first
+                            val snapshot = arrived.toList()
+                            items = withContext(Dispatchers.Default) { merge(snapshot) }
+                            isLoading = false
                         }
+                        outcome
                     }
                 }.awaitAll()
             }
@@ -276,10 +331,31 @@ class NewsViewModel(private val settings: Settings) : ViewModel() {
             val collected = outcomes.flatMap { it.first }
             val failures = outcomes.mapNotNull { it.second }
 
-            items = withContext(Dispatchers.Default) { merge(collected) }
+            val merged = withContext(Dispatchers.Default) { merge(collected) }
+            if (merged.isNotEmpty() || items.isEmpty() || isSearching) items = merged
             errors = if (items.isEmpty()) failures else emptyList()
             lastUpdated = Date()
             isLoading = false
+            if (!isSearching && merged.isNotEmpty()) withContext(Dispatchers.IO) { writeCache(merged) }
+        }
+    }
+
+    private suspend fun fetchFeed(
+        source: String,
+        teamFeeds: Set<String>,
+        favorites: FavoriteTeams
+    ): Pair<List<NewsItem>, String?> {
+        val label = source.substringAfter("//").substringBefore('/')
+        return try {
+            val parsed = FeedParser.parse(Http.text(source, maxAgeSeconds = 300), label)
+            val fromTeamFeed = source in teamFeeds
+            parsed.map { item ->
+                if (fromTeamFeed || favorites.mentionedIn(item.title)) item.copy(favorite = true) else item
+            } to null
+        } catch (error: kotlinx.coroutines.CancellationException) {
+            throw error
+        } catch (error: Exception) {
+            emptyList<NewsItem>() to AppText.get(R.string.news_feed_error, label, error.message.orEmpty())
         }
     }
 

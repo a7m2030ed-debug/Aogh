@@ -104,8 +104,15 @@ import androidx.compose.runtime.snapshotFlow
 // قائمة الأجهزة عبر FragmentManager، وسمة AppCompat شرط لتنسيقه.
 class MainActivity : AppCompatActivity() {
 
+    override fun dispatchTouchEvent(ev: android.view.MotionEvent): Boolean {
+        com.koratime.core.UserIdle.lastTouch = android.os.SystemClock.uptimeMillis()
+        return super.dispatchTouchEvent(ev)
+    }
+
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        // الفحص الآلي يفتح التطبيق بهذه العلامة: سجلّ الصور والطلبات له وحده
+        Perf.verbose = intent.hasExtra("KTSkipIntro")
         val settings = Settings(applicationContext)
         // للفحص الآلي على المحاكي: يفتح بالمظهر الفاتح أو الداكن
         intent.getStringExtra("KTTheme")?.let { settings.darkTheme = it != "light" }
@@ -120,7 +127,9 @@ class MainActivity : AppCompatActivity() {
         LangManager.apply(settings)
         ArabicNames.load(applicationContext)
         // أسماء بقية الفرق بالعربية (من الجهاز إن حُفظت، وإلا من الشبكة)
-        lifecycleScope.launch {
+        // آلاف الأسماء تُجهَّز بعيداً عن الخيط الرئيسي: كانت تُبنى ومفاتيحها
+        // تُحسب عليه لحظة فتح التطبيق فتتأخر أول شاشة
+        lifecycleScope.launch(kotlinx.coroutines.Dispatchers.Default) {
             ArabicNames.setPublished(com.koratime.matches.PlayerPhotos.teamNames())
         }
 
@@ -227,7 +236,7 @@ private class KTViewModelFactory(
         modelClass.isAssignableFrom(ChannelsViewModel::class.java) ->
             ChannelsViewModel(settings, context) as T
         modelClass.isAssignableFrom(NewsViewModel::class.java) ->
-            NewsViewModel(settings) as T
+            NewsViewModel(settings, context) as T
         modelClass.isAssignableFrom(ClipsViewModel::class.java) ->
             ClipsViewModel() as T
         modelClass.isAssignableFrom(UpdateViewModel::class.java) ->
@@ -269,19 +278,28 @@ private fun RootScreen(
     // لحظة اللمس (ثانيتان على المحاكي). يُجهَّزان هنا بعد ظهور المباريات
     LaunchedEffect(Unit) {
         delay(2_500)
+        com.koratime.core.UserIdle.await()
         runCatching { channels.initCast() }
         withFrameNanos { }
+        com.koratime.core.UserIdle.await()
         runCatching {
             androidx.media3.ui.PlayerView(activityContext)
             androidx.mediarouter.app.MediaRouteButton(activityContext)
         }
         Perf.log("channels prewarm done")
     }
+    // الأخبار تُجلب في الخلفية بعد ظهور المباريات، فيفتح تبويبها جاهزاً
+    LaunchedEffect(Unit) {
+        delay(3_000)
+        news.loadIfNeeded()
+    }
     LaunchedEffect(Unit) {
         delay(4_000)
         clips.loadIfNeeded(activityContext.applicationContext)
         // مشغّل يوتيوب يُجهَّز معها: صفحته ومكتبته فقط، بلا أي مقطع ولا صوت،
-        // فلا ينتظر أول مقطع تحميل المشغّل نفسه عند فتح التبويب
+        // فلا ينتظر أول مقطع تحميل المشغّل نفسه عند فتح التبويب. أول WebView
+        // يحمّل محرّك المتصفح على الخيط الرئيسي، فينتظر توقّف التمرير
+        com.koratime.core.UserIdle.await()
         clips.players(activityContext)
         // والمقطع الأول يُجهَّز فيه بعد وصول القائمة (المحفوظة أو الجديدة)
         withTimeoutOrNull(20_000) {

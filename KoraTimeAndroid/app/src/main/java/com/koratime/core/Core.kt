@@ -41,6 +41,9 @@ val ktJson = Json {
  * فحص المحاكي ليقارن قبل التعديل وبعده.
  */
 object Perf {
+    /** سجلّ مفصّل (كل صورة وكل طلب) للفحص الآلي على المحاكي وحده. */
+    @Volatile var verbose = false
+
     fun log(message: String) {
         android.util.Log.i("KTPerf", message)
     }
@@ -49,6 +52,23 @@ object Perf {
     fun short(url: String): String {
         val plain = url.substringBefore("?utm_")
         return if (plain.length > 110) plain.take(60) + "…" + plain.takeLast(45) else plain
+    }
+}
+
+/**
+ * آخر لمسة للشاشة. التجهيز الثقيل على الخيط الرئيسي (مشغّل الفيديو ومشغّل
+ * يوتيوب) ينتظر هدوء الإصبع، فلا يجمّد تمريراً بدأه المستخدم.
+ */
+object UserIdle {
+    @Volatile var lastTouch = 0L
+
+    suspend fun await(quietMs: Long = 1_200, maxWaitMs: Long = 20_000) {
+        val start = android.os.SystemClock.uptimeMillis()
+        while (true) {
+            val now = android.os.SystemClock.uptimeMillis()
+            if (now - lastTouch >= quietMs || now - start >= maxWaitMs) return
+            kotlinx.coroutines.delay(200)
+        }
     }
 }
 

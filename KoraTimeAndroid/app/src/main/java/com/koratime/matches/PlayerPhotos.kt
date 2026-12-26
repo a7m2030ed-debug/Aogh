@@ -91,7 +91,34 @@ object PlayerPhotos {
             // الشعارات والصور لا تتغيّر: المحفوظ على الجهاز يُعرض فوراً بلا سؤال
             // الخادم إن تغيّر (بعض الخوادم تطلب التحقق مع كل عرض)
             .respectCacheHeaders(false)
-            .eventListener(object : coil.EventListener {
+            // سجلّ كل صورة للفحص الآلي وحده: عند المستخدم مئات الأسطر بلا فائدة
+            .apply { if (Perf.verbose) eventListener(imageTimer()) }
+            .okHttpClient {
+                okhttp3.OkHttpClient.Builder()
+                    // التشكيلة ٣٠–٤٠ صورة أغلبها من خادم واحد: الافتراضي ٥ في وقت واحد
+                    .dispatcher(okhttp3.Dispatcher().apply { maxRequestsPerHost = 24 })
+                    .apply {
+                        if (Perf.verbose) addNetworkInterceptor { chain ->
+                            val begin = System.currentTimeMillis()
+                            val response = chain.proceed(chain.request())
+                            Perf.log("net ${response.code} ${response.body?.contentLength() ?: -1}B ${System.currentTimeMillis() - begin}ms ${Perf.short(chain.request().url.toString())}")
+                            response
+                        }
+                    }
+                    .addInterceptor { chain ->
+                        val request = chain.request()
+                        val wiki = request.url.host.let { it == "wikimedia.org" || it.endsWith(".wikimedia.org") }
+                        chain.proceed(
+                            if (wiki) request.newBuilder().header("User-Agent", "KoraTime/1.0 (Android; football app)").build()
+                            else request
+                        )
+                    }
+                    .build()
+            }
+            .build()
+
+    private fun imageTimer(): coil.EventListener =
+            object : coil.EventListener {
                 private val started = ConcurrentHashMap<coil.request.ImageRequest, Long>()
                 override fun onStart(request: coil.request.ImageRequest) {
                     started[request] = System.currentTimeMillis()
@@ -108,28 +135,7 @@ object PlayerPhotos {
                 override fun onCancel(request: coil.request.ImageRequest) {
                     started.remove(request)
                 }
-            })
-            .okHttpClient {
-                okhttp3.OkHttpClient.Builder()
-                    // التشكيلة ٣٠–٤٠ صورة أغلبها من خادم واحد: الافتراضي ٥ في وقت واحد
-                    .dispatcher(okhttp3.Dispatcher().apply { maxRequestsPerHost = 24 })
-                    .addNetworkInterceptor { chain ->
-                        val begin = System.currentTimeMillis()
-                        val response = chain.proceed(chain.request())
-                        Perf.log("net ${response.code} ${response.body?.contentLength() ?: -1}B ${System.currentTimeMillis() - begin}ms ${Perf.short(chain.request().url.toString())}")
-                        response
-                    }
-                    .addInterceptor { chain ->
-                        val request = chain.request()
-                        val wiki = request.url.host.let { it == "wikimedia.org" || it.endsWith(".wikimedia.org") }
-                        chain.proceed(
-                            if (wiki) request.newBuilder().header("User-Agent", "KoraTime/1.0 (Android; football app)").build()
-                            else request
-                        )
-                    }
-                    .build()
             }
-            .build()
 
     fun cached(player: LineupPlayer): PlayerInfo? = cache[player.id]
 

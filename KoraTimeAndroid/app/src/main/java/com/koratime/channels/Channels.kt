@@ -704,6 +704,35 @@ class ChannelsViewModel(
      * بالتتابع بعد الضغط. تشغيلها مسبقاً يلغي الانتظار كلّه عند فتح
      * التبويب. بلا صوت: playWhenReady تبقى false حتى تظهر الشاشة.
      */
+    private val createdAt = SystemClock.elapsedRealtime()
+    private var preloadJob: kotlinx.coroutines.Job? = null
+    private var preloadWanted = false
+
+    /**
+     * قناة البداية تُجهَّز بعد ظهور المباريات لا معها: بناء المشغّل على الخيط
+     * الرئيسي وتنزيل البثّ كانا يزاحمان أول شاشة وشعاراتها لحظة فتح التطبيق.
+     */
+    private fun schedulePreload() {
+        val wait = 2_500 - (SystemClock.elapsedRealtime() - createdAt)
+        if (preloadWanted || wait <= 0) {
+            preload()
+            return
+        }
+        if (preloadJob?.isActive == true) return
+        preloadJob = viewModelScope.launch {
+            delay(wait)
+            com.koratime.core.UserIdle.await()
+            preload()
+        }
+    }
+
+    /** تبويب القنوات فُتح: لا انتظار. */
+    fun preloadNow() {
+        preloadWanted = true
+        preloadJob?.cancel()
+        preload()
+    }
+
     private fun preload() {
         if (!settings.autoPlayOnOpen || isCasting) return
         if (currentId != null) return
@@ -950,7 +979,7 @@ class ChannelsViewModel(
         channels = collected.distinctBy { it.id }.filter { it.isPlayable }
         loadErrors = errors
         isLoading = false
-        preload()
+        schedulePreload()
     }
 
     /**
