@@ -507,12 +507,10 @@ private fun DlnaDialog(model: ChannelsViewModel, channel: Channel, onDismiss: ()
                                     // الجوال يسكت قبل الإرسال لا بعده، حتى لا ينافس التلفزيون
                                     model.stopForTv()
                                     scope.launch {
-                                        val ok = Dlna.play(renderer, channel.url, channel.name) { attempt = it }
+                                        val ok = model.sendToTv(renderer, channel) { attempt = it }
                                         sending = false
                                         if (ok) {
-                                            // يتابع التلفزيون ويعيد القناة إن وقفت بعد دقائق،
-                                            // وإشعاره (زرّ الإيقاف) يحتاج الإذن على أندرويد ١٣+
-                                            model.watchTv(renderer, channel)
+                                            // إشعار النقل (زرّ الإيقاف) يحتاج الإذن على أندرويد ١٣+
                                             (context as? android.app.Activity)?.let { activity ->
                                                 if (android.os.Build.VERSION.SDK_INT >= 33 &&
                                                     androidx.core.content.ContextCompat.checkSelfPermission(

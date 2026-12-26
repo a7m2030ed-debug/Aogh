@@ -35,6 +35,11 @@ object Dlna {
     /** كم مرة نعيد الإرسال إن رفض التلفزيون القناة قبل أن نستسلم. */
     const val ATTEMPTS = 3
 
+    const val HLS_MIME = "application/vnd.apple.mpegurl"
+
+    /** بثّ متّصل لا يُقدَّم ولا يُرجَّع (من الجوال، TvRelay). */
+    const val TS_FEATURES = "DLNA.ORG_OP=00;DLNA.ORG_CI=0;DLNA.ORG_FLAGS=01700000000000000000000000000000"
+
     private val searchTargets = listOf(
         AV_TRANSPORT,
         "urn:schemas-upnp-org:device:MediaRenderer:1"
@@ -130,14 +135,16 @@ object Dlna {
         renderer: Renderer,
         url: String,
         title: String,
+        mime: String = HLS_MIME,
+        attempts: Int = ATTEMPTS,
         onAttempt: (Int) -> Unit = {}
     ): Boolean {
-        for (attempt in 1..ATTEMPTS) {
+        for (attempt in 1..attempts) {
             onAttempt(attempt)
-            when (playOnce(renderer, url, title)) {
+            when (playOnce(renderer, url, title, mime)) {
                 Outcome.PLAYING, Outcome.UNKNOWN -> return true
                 Outcome.REJECTED -> return false
-                Outcome.FAILED -> if (attempt < ATTEMPTS) delay(1_500)
+                Outcome.FAILED -> if (attempt < attempts) delay(1_500)
             }
         }
         return false
@@ -154,7 +161,8 @@ object Dlna {
         REJECTED
     }
 
-    private suspend fun playOnce(renderer: Renderer, url: String, title: String): Outcome {
+    private suspend fun playOnce(renderer: Renderer, url: String, title: String, mime: String): Outcome {
+        val protocol = if (mime == HLS_MIME) "http-get:*:$mime:*" else "http-get:*:$mime:$TS_FEATURES"
         // تلفزيونات كثيرة ترفض رابطاً جديداً وهي تعرض القديم أو عالقة على خطأ
         io { runCatching { soap(renderer, "Stop", "<InstanceID>0</InstanceID>") } }
 
@@ -164,7 +172,7 @@ object Dlna {
             "<item id=\"0\" parentID=\"-1\" restricted=\"1\">" +
             "<dc:title>${escape(title)}</dc:title>" +
             "<upnp:class>object.item.videoItem.videoBroadcast</upnp:class>" +
-            "<res protocolInfo=\"http-get:*:application/vnd.apple.mpegurl:*\">${escape(url)}</res>" +
+            "<res protocolInfo=\"$protocol\">${escape(url)}</res>" +
             "</item></DIDL-Lite>"
 
         val accepted = io {

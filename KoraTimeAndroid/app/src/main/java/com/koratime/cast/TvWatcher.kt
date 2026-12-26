@@ -41,15 +41,50 @@ object TvWatcher {
         private set
     private var renderer: Dlna.Renderer? = null
 
-    fun start(context: Context, target: Dlna.Renderer, url: String, title: String) {
+    /**
+     * يرسل القناة للتلفزيون ويبدأ متابعته. الأفضل أن يقدّمها الجوال بثّاً متّصلاً
+     * (TvRelay)؛ إن لم تكن من النوع المناسب أو رفضها التلفزيون تُرسل كما هي.
+     */
+    suspend fun send(
+        context: Context,
+        target: Dlna.Renderer,
+        source: TvRelay.Source,
+        title: String,
+        onAttempt: (Int) -> Unit
+    ): Boolean {
         val app = context.applicationContext
+        stop(app, stopTv = false)
+        // الخدمة قبل التجهيز: هي ما يُبقي الجوال صاحياً ليقدّم البثّ
+        renderer = target
+        tvName = target.name
+        channelName = title
+        runCatching { ContextCompat.startForegroundService(app, Intent(app, TvCastService::class.java)) }
+        val tvHost = runCatching { java.net.URL(target.controlUrl).host }.getOrNull()
+        val relayUrl = tvHost?.let {
+            kotlinx.coroutines.withContext(Dispatchers.IO) { TvRelay.prepare(it, source) }
+        }
+        if (relayUrl != null) {
+            Perf.log("dlna via relay $relayUrl")
+            if (Dlna.play(target, relayUrl, title, TvRelay.MIME, attempts = 2, onAttempt = onAttempt)) {
+                watch(app, target, relayUrl, title, TvRelay.MIME)
+                return true
+            }
+            TvRelay.stop()
+        }
+        Perf.log("dlna direct")
+        if (Dlna.play(target, source.url, title, onAttempt = onAttempt)) {
+            watch(app, target, source.url, title, Dlna.HLS_MIME)
+            return true
+        }
+        clear(app)
+        return false
+    }
+
+    private fun watch(app: Context, target: Dlna.Renderer, url: String, title: String, mime: String) {
         job?.cancel()
         renderer = target
         tvName = target.name
         channelName = title
-        runCatching {
-            ContextCompat.startForegroundService(app, Intent(app, TvCastService::class.java))
-        }
         job = scope.launch {
             var restarts = 0
             var windowStart = SystemClock.elapsedRealtime()
@@ -103,7 +138,7 @@ object TvWatcher {
                     break
                 }
                 Perf.log("dlna restart $restarts on ${target.name} ($state)")
-                Dlna.play(target, url, title)
+                Dlna.play(target, url, title, mime)
             }
             if (renderer == target) clear(app)
         }
@@ -119,6 +154,7 @@ object TvWatcher {
     }
 
     private fun clear(app: Context) {
+        TvRelay.stop()
         renderer = null
         tvName = null
         channelName = null

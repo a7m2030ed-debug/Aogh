@@ -777,10 +777,21 @@ class ChannelsViewModel(
     /** اسم التلفزيون الذي نُقلت إليه القناة (DLNA) ما دام المراقب يتابعه. */
     val tvName: String? get() = com.koratime.cast.TvWatcher.tvName
 
-    /** يتابع التلفزيون بعد نقل القناة ويعيدها إليه إن وقفت (انظر TvWatcher). */
-    fun watchTv(renderer: com.koratime.cast.Dlna.Renderer, channel: Channel) {
-        com.koratime.cast.TvWatcher.start(context, renderer, channel.url, channel.name)
-    }
+    /**
+     * ينقل القناة للتلفزيون: الجوال يقدّمها بثّاً متّصلاً إن أمكن، ثم يتابع
+     * التلفزيون ويعيدها إن وقفت (انظر TvWatcher وTvRelay).
+     */
+    suspend fun sendToTv(
+        renderer: com.koratime.cast.Dlna.Renderer,
+        channel: Channel,
+        onAttempt: (Int) -> Unit
+    ): Boolean = com.koratime.cast.TvWatcher.send(
+        context,
+        renderer,
+        com.koratime.cast.TvRelay.Source(channel.url, channel.headers, channel.userAgent ?: DEFAULT_USER_AGENT),
+        channel.name,
+        onAttempt
+    )
 
     private fun stopWatchingTv() {
         if (com.koratime.cast.TvWatcher.tvName != null) com.koratime.cast.TvWatcher.stop(context, stopTv = false)
