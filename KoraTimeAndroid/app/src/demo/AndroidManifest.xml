@@ -1,0 +1,19 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  نسخة العرض وحدها: مزوّد يبدأ قبل أي شاشة فيركّب الحارس، وشاشة القفل.
+  النسخة الأساسية لا تحمل شيئاً من هذا المجلد.
+-->
+<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+    <application>
+        <provider
+            android:name="com.koratime.demo.DemoGuard"
+            android:authorities="${applicationId}.demoguard"
+            android:exported="false" />
+
+        <activity
+            android:name="com.koratime.demo.DemoLockedActivity"
+            android:exported="false"
+            android:excludeFromRecents="false"
+            android:theme="@style/Theme.KoraTime" />
+    </application>
+</manifest>

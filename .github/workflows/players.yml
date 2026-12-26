@@ -1,0 +1,106 @@
+name: صور اللاعبين للتشكيلة
+
+# التشكيلة تحتاج صور أربعين لاعباً دفعة واحدة، ومصدر الصور المجاني لا يقبل
+# أكثر من نحو ثلاثين طلباً في الدقيقة. فتُجمع الصور هنا مسبقاً، على جهاز
+# واحد وبطلب كل ٢٫٢ ثانية تحت حدّه، وتُنشر ملفاً واحداً على وسم data يحمّله
+# التطبيق بطلب واحد. ما يُجمع مرة يبقى، وكل جولة تضيف الجدد.
+#
+# الجدولة لا تعمل إلا من الفرع الافتراضي، فبدلها: يعمل مع كل دفعة للتطبيق،
+# وإذا بقي لاعبون لم يُفحصوا يشغّل نفسه جولة أخرى (حتى ٣٠ جولة متتالية)، فيمرّ
+# على كل فريق في كل بطولة ويجهّز صور لاعبيه قبل أن يلعب، جولة تلو جولة على جهاز واحد.
+
+on:
+  push:
+    branches: [claude/kora-time-ios-app-q9dalt]
+    paths:
+      - ".github/scripts/player_photos.py"
+      - ".github/scripts/team_data.py"
+      - ".github/scripts/shards.py"
+      - ".github/scripts/arabic_names.py"
+      - ".github/workflows/players.yml"
+      - "KoraTime/**"
+      - "KoraTimeAndroid/**"
+  workflow_dispatch:
+    inputs:
+      round:
+        description: رقم الجولة المتتالية
+        required: false
+        default: "1"
+
+concurrency:
+  group: players
+  cancel-in-progress: false
+
+env:
+  PLAYERS_URL: https://github.com/${{ github.repository }}/releases/download/data/players.json
+
+jobs:
+  collect:
+    name: جمع الصور ونشرها
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    permissions:
+      contents: write
+      actions: write
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: الملف المنشور حالياً
+        run: |
+          curl -fsSL -o base.json "$PLAYERS_URL" || echo '{}' > base.json
+          python3 -c "import json; json.load(open('base.json'))" || echo '{}' > base.json
+
+      # المدربون والملاعب والأسماء العربية والقنوات (ما لا يرسله ESPN)
+      - name: المدربون والملاعب والأسماء العربية
+        env:
+          BUDGET_MINUTES: "12"
+        run: python3 .github/scripts/team_data.py base.json teams.json || cp base.json teams.json
+
+      - name: البحث عن صور من لم تُعرف صورته
+        env:
+          BUDGET_MINUTES: "33"
+        run: python3 .github/scripts/player_photos.py teams.json players.json
+
+      # لا ننشر ملفاً أصغر من المنشور: جولة فاشلة لا تمحو ما جُمع
+      - name: التحقّق قبل النشر
+        run: |
+          set -euo pipefail
+          python3 - <<'PY'
+          import json, os, sys
+          old = (json.load(open("base.json")) or {}).get("players") or {}
+          new = json.load(open("players.json"))["players"]
+          photos = sum(1 for v in new.values() if v[0])
+          names = sum(1 for v in new.values() if len(v) > 6 and v[6])
+          doc = json.load(open("players.json"))
+          coaches = sum(1 for v in (doc.get("coaches") or {}).values() if v[0] or v[1])
+          line = f"قبل: {len(old)} | بعد: {len(new)} | بصورة: {photos} | بأسماء عربية: {names} | مدربون: {coaches}"
+          print(line)
+          with open(os.environ["GITHUB_STEP_SUMMARY"], "a") as summary:
+              summary.write(line + "\n")
+          if len(new) < len(old):
+              sys.exit("الملف الجديد أصغر من المنشور")
+          PY
+
+      - name: النشر على وسم data
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          # ملفات التطبيق المقسّمة على الفرق، ثم الملف الكامل (حالة هذه المهمة)
+          python3 .github/scripts/shards.py players.json shards
+          gh release upload data shards/*.json --clobber
+          gh release upload data players.json --clobber
+          CODE=$(curl -sSL -o /tmp/check.json -w '%{http_code}' "$PLAYERS_URL")
+          [ "$CODE" = "200" ] || { echo "::error::الرابط ردّ بـ HTTP $CODE"; exit 1; }
+          python3 -c "import json; json.load(open('/tmp/check.json'))"
+
+      - name: جولة أخرى إن بقي لاعبون
+        env:
+          GH_TOKEN: ${{ github.token }}
+          ROUND: ${{ github.event.inputs.round || '1' }}
+        run: |
+          LEFT=$(cat players.json.left 2>/dev/null || echo 0)
+          echo "بقي: $LEFT لاعباً بعد الجولة $ROUND" | tee -a "$GITHUB_STEP_SUMMARY"
+          if [ "$LEFT" -gt 0 ] && [ "$ROUND" -lt 30 ]; then
+            gh workflow run players.yml --ref "${{ github.ref_name }}" -f round=$((ROUND + 1))
+          fi

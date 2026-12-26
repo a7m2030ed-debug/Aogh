@@ -1,0 +1,44 @@
+name: فحص صور API-Football
+
+# فحص تغطية الصور في كل الدوريات بالحساب المجاني قبل الاعتماد على المصدر:
+# عيّنة لاعبين من كل دوري، والحصة اليومية (١٠٠ طلب) لا تكفي كل الدوريات في
+# يوم، فيُشغَّل مرة يومياً بعد تجدّد الحصة ويكمل من حيث توقف (apif-check.json
+# على وسم data). الجدولة لا تعمل إلا من الفرع الافتراضي، فالتشغيل اليومي
+# بطلب (workflow_dispatch). يحتاج سرّ المستودع APIFOOTBALL_KEY، وبدونه ينتهي فوراً.
+on:
+  workflow_dispatch:
+  push:
+    branches: [claude/kora-time-ios-app-q9dalt]
+    paths:
+      - .github/scripts/apif_check.py
+      - .github/workflows/apif-check.yml
+
+concurrency:
+  group: apif-check
+  cancel-in-progress: false
+
+jobs:
+  check:
+    name: تغطية الصور في كل الدوريات
+    runs-on: ubuntu-latest
+    timeout-minutes: 50
+    permissions:
+      contents: write
+    env:
+      APIFOOTBALL_KEY: ${{ secrets.APIFOOTBALL_KEY }}
+      GH_TOKEN: ${{ github.token }}
+    steps:
+      - uses: actions/checkout@v4
+      - name: حالة الفحص السابقة
+        if: env.APIFOOTBALL_KEY != ''
+        run: |
+          gh release download data -p apif-check.json -O apif-check.json 2>/dev/null || echo '{}' > apif-check.json
+          python3 -c "import json; json.load(open('apif-check.json'))" || echo '{}' > apif-check.json
+      - name: الفحص
+        run: python3 .github/scripts/apif_check.py apif-check.json
+      - name: حفظ الحالة
+        if: always() && env.APIFOOTBALL_KEY != ''
+        run: |
+          python3 -c "import json; json.load(open('apif-check.json'))"
+          gh release upload data apif-check.json --clobber
+          echo "دوريات باقية: $(cat apif-check.json.left 2>/dev/null || echo ?)" | tee -a "$GITHUB_STEP_SUMMARY"
