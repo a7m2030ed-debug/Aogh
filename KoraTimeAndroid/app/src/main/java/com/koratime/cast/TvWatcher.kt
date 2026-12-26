@@ -41,6 +41,9 @@ object TvWatcher {
         private set
     private var renderer: Dlna.Renderer? = null
 
+    /** تلفزيونات رفضت البثّ المتّصل من الجوال في هذا التشغيل للتطبيق. */
+    private val relayRefused = mutableSetOf<String>()
+
     /**
      * يرسل القناة للتلفزيون ويبدأ متابعته. الأفضل أن يقدّمها الجوال بثّاً متّصلاً
      * (TvRelay)؛ إن لم تكن من النوع المناسب أو رفضها التلفزيون تُرسل كما هي.
@@ -60,13 +63,14 @@ object TvWatcher {
         channelName = title
         runCatching { ContextCompat.startForegroundService(app, Intent(app, TvCastService::class.java)) }
         val tvHost = runCatching { java.net.URL(target.controlUrl).host }.getOrNull()
+            ?.takeIf { target.controlUrl !in relayRefused }
         val relayUrl = tvHost?.let {
             kotlinx.coroutines.withContext(Dispatchers.IO) { TvRelay.prepare(it, source) }
         }
         if (relayUrl != null) {
             Perf.log("dlna via relay $relayUrl")
             if (Dlna.play(target, relayUrl, title, TvRelay.MIME, attempts = 2, onAttempt = onAttempt)) {
-                watch(app, target, relayUrl, title, TvRelay.MIME)
+                watch(app, target, relayUrl, title, TvRelay.MIME, fallbackUrl = source.url)
                 return true
             }
             TvRelay.stop()
@@ -80,12 +84,22 @@ object TvWatcher {
         return false
     }
 
-    private fun watch(app: Context, target: Dlna.Renderer, url: String, title: String, mime: String) {
+    private fun watch(
+        app: Context,
+        target: Dlna.Renderer,
+        firstUrl: String,
+        title: String,
+        firstMime: String,
+        fallbackUrl: String? = null
+    ) {
         job?.cancel()
         renderer = target
         tvName = target.name
         channelName = title
         job = scope.launch {
+            var url = firstUrl
+            var mime = firstMime
+            val startedAt = SystemClock.elapsedRealtime()
             var restarts = 0
             var windowStart = SystemClock.elapsedRealtime()
             var stoppedChecks = 0
@@ -137,6 +151,15 @@ object TvWatcher {
                 if (++restarts > 8) {
                     Toast.makeText(app, AppText.get(R.string.dlna_dropped, target.name), Toast.LENGTH_LONG).show()
                     break
+                }
+                // تلفزيون يرفض البثّ المتّصل من الجوال (يقف بعد ثوانٍ): يرجع للرابط
+                // الأصلي الذي يعرضه دقائق، ولا يُجرَّب البثّ من الجوال معه ثانية
+                if (mime == TvRelay.MIME && fallbackUrl != null && now - startedAt < 90_000) {
+                    Perf.log("dlna relay refused by ${target.name}, direct link")
+                    TvRelay.stop()
+                    relayRefused += target.controlUrl
+                    url = fallbackUrl
+                    mime = Dlna.HLS_MIME
                 }
                 Perf.log("dlna restart $restarts on ${target.name} ($state)")
                 Dlna.play(target, url, title, mime)
