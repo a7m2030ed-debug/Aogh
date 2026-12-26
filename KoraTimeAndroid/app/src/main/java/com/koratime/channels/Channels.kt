@@ -587,6 +587,31 @@ class ChannelsViewModel(
         // caster لا player: الأخير اسم مشغّل الجوال في هذا الصنف، وخلطهما
         // هنا يعني إسكات الشاشة بدل الجوال عند بدء البثّ.
         val caster = CastPlayer(shared)
+        // ما يحدث مع الجلسة يظهر للمستخدم: كان الفشل صامتاً فلا يُعرف أين يقف
+        shared.sessionManager.addSessionManagerListener(
+            object : com.google.android.gms.cast.framework.SessionManagerListener<com.google.android.gms.cast.framework.CastSession> {
+                private fun say(text: String) {
+                    Perf.log("cast $text")
+                    android.widget.Toast.makeText(context, text, android.widget.Toast.LENGTH_LONG).show()
+                }
+                private fun name(session: com.google.android.gms.cast.framework.CastSession) =
+                    session.castDevice?.friendlyName ?: AppText.get(R.string.cast_device)
+                override fun onSessionStarting(session: com.google.android.gms.cast.framework.CastSession) =
+                    say(AppText.get(R.string.cast_connecting, name(session)))
+                override fun onSessionStartFailed(session: com.google.android.gms.cast.framework.CastSession, error: Int) =
+                    say(AppText.get(R.string.cast_failed, name(session), com.google.android.gms.cast.CastStatusCodes.getStatusCodeString(error)))
+                override fun onSessionStarted(session: com.google.android.gms.cast.framework.CastSession, sessionId: String) = Unit
+                override fun onSessionEnding(session: com.google.android.gms.cast.framework.CastSession) = Unit
+                override fun onSessionEnded(session: com.google.android.gms.cast.framework.CastSession, error: Int) {
+                    if (error != 0) say(AppText.get(R.string.cast_failed, name(session), com.google.android.gms.cast.CastStatusCodes.getStatusCodeString(error)))
+                }
+                override fun onSessionResuming(session: com.google.android.gms.cast.framework.CastSession, sessionId: String) = Unit
+                override fun onSessionResumed(session: com.google.android.gms.cast.framework.CastSession, wasSuspended: Boolean) = Unit
+                override fun onSessionResumeFailed(session: com.google.android.gms.cast.framework.CastSession, error: Int) = Unit
+                override fun onSessionSuspended(session: com.google.android.gms.cast.framework.CastSession, reason: Int) = Unit
+            },
+            com.google.android.gms.cast.framework.CastSession::class.java
+        )
         caster.setSessionAvailabilityListener(object : SessionAvailabilityListener {
             override fun onCastSessionAvailable() {
                 isCasting = true

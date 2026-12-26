@@ -34,3 +34,12 @@
 -keep class androidx.media3.** { *; }
 -dontwarn com.google.android.gms.**
 -dontwarn androidx.media3.**
+
+# خدمات Google Play كلها كما هي: إطار Cast يحمّل جزءاً من شيفرته من تطبيق
+# الخدمات نفسه (Dynamite) وينادي صنفاتنا وصنفات المكتبة بطرق لا يراها R8.
+# منذ تشغيل R8 لم يعد التطبيق يرى تلفزيون Google TV كجهاز Chromecast.
+-keep class com.google.android.gms.** { *; }
+-keep interface com.google.android.gms.** { *; }
+-keep class com.google.android.datatransport.** { *; }
+-keep class androidx.appcompat.app.** { *; }
+-keep class androidx.fragment.app.** { *; }

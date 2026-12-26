@@ -124,6 +124,11 @@
     <string name="tv_back_to_phone">رجّعها للجوال</string>
     <string name="dlna_dropped">%1$s أوقف القناة أكثر من مرة. جرّب زر Cast أو عكس الشاشة.</string>
     <string name="cast_route_hint">Chromecast · الأثبت</string>
+    <string name="cast_connecting">جارٍ الاتصال بـ %1$s…</string>
+    <string name="cast_failed">تعذّر البث إلى %1$s (%2$s)</string>
+    <string name="cast_no_services">Chromecast: خدمات Google Play غير متاحة</string>
+    <string name="cast_searching">Chromecast: جارٍ البحث…</string>
+    <string name="cast_none">Chromecast: ما ظهر جهاز على هذه الشبكة</string>
     <string name="tv_notify_title">القناة على %1$s</string>
     <string name="tv_notify_stop">إيقاف</string>
     <string name="tv_notify_channel">القناة على التلفزيون</string>

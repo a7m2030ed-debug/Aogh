@@ -117,8 +117,9 @@ object TvWatcher {
                         if (position != lastPosition) {
                             positionMoved = true
                             frozenChecks = 0
-                        } else if (positionMoved && ++frozenChecks >= 5) {
-                            // كان يتقدّم ثم وقف ربع دقيقة وحاله «يعرض»: علِق على خطأ
+                        } else if (positionMoved && ++frozenChecks >= 10) {
+                            // كان يتقدّم ثم وقف نصف دقيقة وحاله «يعرض»: علِق على خطأ.
+                            // أقل من هذا قطع على تلفزيونات تحدّث موضعها ببطء
                             failed = true
                         }
                     }

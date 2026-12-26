@@ -128,6 +128,11 @@
     <string name="tv_back_to_phone">Back to phone</string>
     <string name="dlna_dropped">%1$s stopped the channel several times. Try the Cast button or screen mirroring.</string>
     <string name="cast_route_hint">Chromecast · most stable</string>
+    <string name="cast_connecting">Connecting to %1$s…</string>
+    <string name="cast_failed">Couldn\'t cast to %1$s (%2$s)</string>
+    <string name="cast_no_services">Chromecast: Google Play services unavailable</string>
+    <string name="cast_searching">Chromecast: searching…</string>
+    <string name="cast_none">Chromecast: no device found on this network</string>
     <string name="tv_notify_title">Channel on %1$s</string>
     <string name="tv_notify_stop">Stop</string>
     <string name="tv_notify_channel">Channel on TV</string>

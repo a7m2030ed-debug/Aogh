@@ -487,6 +487,12 @@ private fun DlnaDialog(model: ChannelsViewModel, channel: Channel, onDismiss: ()
         refresh()
         onDispose { router.removeCallback(callback) }
     }
+    // سطر حال بحث Chromecast: يبيّن من لقطة شاشة أين يقف البحث
+    var castSearchDone by remember { mutableStateOf(false) }
+    LaunchedEffect(Unit) {
+        kotlinx.coroutines.delay(6_000)
+        castSearchDone = true
+    }
 
     AlertDialog(
         onDismissRequest = onDismiss,
@@ -512,6 +518,17 @@ private fun DlnaDialog(model: ChannelsViewModel, channel: Channel, onDismiss: ()
                         Text(route.name, fontSize = 15.sp, fontWeight = FontWeight.Bold, color = KT.accent)
                         Text(stringResource(R.string.cast_route_hint), fontSize = 11.sp, color = KT.textSecondary)
                     }
+                }
+                if (!sending && failedOn == null && castRoutes.isEmpty()) {
+                    Text(
+                        when {
+                            selector == null -> stringResource(R.string.cast_no_services)
+                            !castSearchDone -> stringResource(R.string.cast_searching)
+                            else -> stringResource(R.string.cast_none)
+                        },
+                        fontSize = 11.sp,
+                        color = KT.textSecondary
+                    )
                 }
                 when {
                     searching || sending -> Row(
