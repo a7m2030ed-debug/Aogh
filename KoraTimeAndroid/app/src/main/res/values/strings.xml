@@ -127,6 +127,9 @@
     <string name="dlna_try_again">Try again</string>
     <string name="tv_back_to_phone">Back to phone</string>
     <string name="dlna_dropped">%1$s stopped the channel several times. Try the Cast button or screen mirroring.</string>
+    <string name="tv_notify_title">Channel on %1$s</string>
+    <string name="tv_notify_stop">Stop</string>
+    <string name="tv_notify_channel">Channel on TV</string>
     <string name="search_again">Search again</string>
     <string name="close">Close</string>
     <string name="fullscreen">Full screen</string>

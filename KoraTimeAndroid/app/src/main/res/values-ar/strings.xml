@@ -123,6 +123,9 @@
     <string name="dlna_try_again">حاول مرة ثانية</string>
     <string name="tv_back_to_phone">رجّعها للجوال</string>
     <string name="dlna_dropped">%1$s أوقف القناة أكثر من مرة. جرّب زر Cast أو عكس الشاشة.</string>
+    <string name="tv_notify_title">القناة على %1$s</string>
+    <string name="tv_notify_stop">إيقاف</string>
+    <string name="tv_notify_channel">القناة على التلفزيون</string>
     <string name="search_again">إعادة البحث</string>
     <string name="close">إغلاق</string>
     <string name="fullscreen">ملء الشاشة</string>

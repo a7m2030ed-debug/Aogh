@@ -227,6 +227,19 @@ object Dlna {
         }
     }
 
+    /**
+     * موضع التشغيل بالثواني كما يعلنه التلفزيون، أو null إن لم يعلنه. بعض
+     * التلفزيونات تُظهر «تعذّر» وحالها ما زال PLAYING، فالموضع الواقف هو الدليل.
+     */
+    suspend fun position(renderer: Renderer): Long? = io {
+        runCatching {
+            val reply = soap(renderer, "GetPositionInfo", "<InstanceID>0</InstanceID>")
+            val parts = tag(reply, "RelTime")?.substringBefore('.')?.split(':') ?: return@runCatching null
+            if (parts.size != 3) return@runCatching null
+            parts[0].toLong() * 3600 + parts[1].toLong() * 60 + parts[2].toLong()
+        }.getOrNull()
+    }
+
     /** يوقف التلفزيون (زرّ «رجّعها للجوال»). */
     suspend fun stop(renderer: Renderer) {
         io { runCatching { soap(renderer, "Stop", "<InstanceID>0</InstanceID>") } }

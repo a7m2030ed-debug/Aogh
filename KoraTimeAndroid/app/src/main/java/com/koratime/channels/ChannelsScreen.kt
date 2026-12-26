@@ -510,8 +510,20 @@ private fun DlnaDialog(model: ChannelsViewModel, channel: Channel, onDismiss: ()
                                         val ok = Dlna.play(renderer, channel.url, channel.name) { attempt = it }
                                         sending = false
                                         if (ok) {
-                                            // يتابع التلفزيون ويعيد القناة إن وقفت بعد دقائق
+                                            // يتابع التلفزيون ويعيد القناة إن وقفت بعد دقائق،
+                                            // وإشعاره (زرّ الإيقاف) يحتاج الإذن على أندرويد ١٣+
                                             model.watchTv(renderer, channel)
+                                            (context as? android.app.Activity)?.let { activity ->
+                                                if (android.os.Build.VERSION.SDK_INT >= 33 &&
+                                                    androidx.core.content.ContextCompat.checkSelfPermission(
+                                                        activity, android.Manifest.permission.POST_NOTIFICATIONS
+                                                    ) != android.content.pm.PackageManager.PERMISSION_GRANTED
+                                                ) {
+                                                    androidx.core.app.ActivityCompat.requestPermissions(
+                                                        activity, arrayOf(android.Manifest.permission.POST_NOTIFICATIONS), 41
+                                                    )
+                                                }
+                                            }
                                             Toast.makeText(
                                                 context,
                                                 context.getString(R.string.dlna_sent, renderer.name),
