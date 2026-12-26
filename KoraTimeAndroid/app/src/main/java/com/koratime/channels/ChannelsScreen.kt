@@ -264,6 +264,12 @@ private fun PlayerSurface(
                 TextButton(onClick = {
                     if (model.tvName != null) model.backToPhone() else model.presentationEnabled = false
                 }) { Text(stringResource(R.string.tv_back_to_phone), color = Color.White) }
+                // سجلّ النقل: لقطة شاشة منه تبيّن أين وقف التلفزيون
+                if (model.tvName != null) {
+                    com.koratime.cast.TvLog.lines.takeLast(7).forEach { line ->
+                        Text(line, fontSize = 10.sp, color = Color.White.copy(alpha = 0.55f), maxLines = 1)
+                    }
+                }
             }
             return@Box
         }

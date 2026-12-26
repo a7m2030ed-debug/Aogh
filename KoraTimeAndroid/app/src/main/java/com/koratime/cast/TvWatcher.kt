@@ -64,19 +64,23 @@ object TvWatcher {
         runCatching { ContextCompat.startForegroundService(app, Intent(app, TvCastService::class.java)) }
         val tvHost = runCatching { java.net.URL(target.controlUrl).host }.getOrNull()
             ?.takeIf { target.controlUrl !in relayRefused }
+        TvLog.clear()
         val relayUrl = tvHost?.let {
-            kotlinx.coroutines.withContext(Dispatchers.IO) { TvRelay.prepare(it, source) }
+            kotlinx.coroutines.withContext(Dispatchers.IO) { TvRelay.prepare(it, source, hls = true) }
         }
         if (relayUrl != null) {
-            Perf.log("dlna via relay $relayUrl")
-            if (Dlna.play(target, relayUrl, title, TvRelay.MIME, attempts = 2, onAttempt = onAttempt)) {
-                watch(app, target, relayUrl, title, TvRelay.MIME, fallbackUrl = source.url)
+            TvLog.add("send via phone → ${target.name}")
+            if (Dlna.play(target, relayUrl, title, Dlna.HLS_MIME, attempts = 2, onAttempt = onAttempt)) {
+                TvLog.add("TV playing (via phone)")
+                watch(app, target, relayUrl, title, Dlna.HLS_MIME, fallbackUrl = source.url)
                 return true
             }
+            TvLog.add("TV refused the phone stream")
             TvRelay.stop()
         }
-        Perf.log("dlna direct")
+        TvLog.add("send direct link → ${target.name}")
         if (Dlna.play(target, source.url, title, onAttempt = onAttempt)) {
+            TvLog.add("TV playing (direct)")
             watch(app, target, source.url, title, Dlna.HLS_MIME)
             return true
         }
@@ -100,6 +104,7 @@ object TvWatcher {
             var url = firstUrl
             var mime = firstMime
             val startedAt = SystemClock.elapsedRealtime()
+            var lastState: Dlna.TvState? = Dlna.TvState.PLAYING
             var restarts = 0
             var windowStart = SystemClock.elapsedRealtime()
             var stoppedChecks = 0
@@ -111,6 +116,10 @@ object TvWatcher {
                 delay(3_000)
                 val state = Dlna.state(target)
                 val now = SystemClock.elapsedRealtime()
+                if (state != lastState) {
+                    TvLog.add("TV state: ${state ?: "no answer"}")
+                    lastState = state
+                }
                 if (state == null) {
                     // التلفزيون لا يجيب (أُطفئ أو نام): نتوقف بعد ١٠ دقائق صمت
                     if (silentSince == 0L) silentSince = now
@@ -154,14 +163,14 @@ object TvWatcher {
                 }
                 // تلفزيون يرفض البثّ المتّصل من الجوال (يقف بعد ثوانٍ): يرجع للرابط
                 // الأصلي الذي يعرضه دقائق، ولا يُجرَّب البثّ من الجوال معه ثانية
-                if (mime == TvRelay.MIME && fallbackUrl != null && now - startedAt < 90_000) {
-                    Perf.log("dlna relay refused by ${target.name}, direct link")
+                if (url != fallbackUrl && fallbackUrl != null && now - startedAt < 90_000) {
+                    TvLog.add("phone stream failed early → direct link")
                     TvRelay.stop()
                     relayRefused += target.controlUrl
                     url = fallbackUrl
                     mime = Dlna.HLS_MIME
                 }
-                Perf.log("dlna restart $restarts on ${target.name} ($state)")
+                TvLog.add("TV $state → resend #$restarts")
                 Dlna.play(target, url, title, mime)
             }
             if (renderer == target) clear(app)
