@@ -408,9 +408,14 @@ private fun PlayerSurface(
                         onClick = {
                             tvMenuOpen = false
                             val cast = castButton
-                            if (cast != null && (model.isCasting || model.castRouteAvailable())) {
+                            if (cast != null && model.isCasting) {
                                 cast.performClick()
                             } else {
+                                // عكس القناة: الجوال يشغّلها كما هي (مشغّله الذي لا يتقطّع)
+                                // بملء شاشته عرضياً، والتلفزيون يعكس شاشة الجوال، فلا يظهر
+                                // عليه إلا القناة. لا روابط تُرسل ولا مشغّل للتلفزيون يتدخّل:
+                                // قفل الجوال يوقفها، وهذا المتوقّع
+                                if (!isFullscreen) onToggleFullscreen()
                                 val opened = ScreenMirroring.open(context)
                                 Toast.makeText(
                                     context,

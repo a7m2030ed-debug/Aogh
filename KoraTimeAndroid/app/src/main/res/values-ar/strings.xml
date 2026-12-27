@@ -108,11 +108,11 @@
     <string name="fit_video">الصورة كاملة</string>
     <string name="minimize">تصغير</string>
     <string name="show_on_tv">عرض على التلفزيون</string>
-    <string name="mirror_hint">اختر التلفزيون من القائمة، ثم ارجع للتطبيق واضغط ملء الشاشة.</string>
+    <string name="mirror_hint">اختر التلفزيون من القائمة ثم ارجع للتطبيق: القناة جاهزة بملء الشاشة.</string>
     <string name="mirror_manual">اسحب من أعلى الشاشة واختر «Smart View» أو «عرض الشاشة» أو «Cast»، ثم اختر التلفزيون.</string>
     <string name="dlna_option">نقل القناة إلى التلفزيون</string>
     <string name="dlna_title">اختر التلفزيون</string>
-    <string name="mirror_screen">عكس الشاشة</string>
+    <string name="mirror_screen">عكس القناة</string>
     <string name="tv_cast_manage">التحكم في البث أو إيقافه</string>
     <string name="dlna_searching">جارٍ البحث عن التلفزيونات على شبكتك…</string>
     <string name="dlna_none">لم يُعثر على تلفزيون. تأكّد أن الجوال والتلفزيون على شبكة الواي فاي نفسها وأن التلفزيون يعمل، ثم أعد البحث.</string>
