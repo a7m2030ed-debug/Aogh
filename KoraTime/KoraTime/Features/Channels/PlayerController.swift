@@ -1,6 +1,7 @@
 import AVFoundation
 import Foundation
 import Observation
+import UIKit
 
 /// مشغّل البث المباشر: قناة واحدة في كل وقت، مع حالات التحميل والخطأ.
 ///
@@ -20,6 +21,14 @@ final class PlayerController {
     private(set) var errorText: String?
     /// البثّ معروض الآن على شاشة خارجية عبر AirPlay.
     private(set) var isCasting = false
+    /// أثناء «دبلجة الشاشة» (AirPlay أو كيبل): القناة وحدها على التلفزيون
+    /// بملء شاشته، يشغّلها الجوال نفسه (ExternalDisplaySceneDelegate).
+    var presentingOnTV = false
+    /// يزيد حين تُغلق شاشة التلفزيون، فتعيد طبقة الجوال ربط المشغّل وتظهر الصورة.
+    private(set) var surfaceGeneration = 0
+
+    /// للمشهد الخارجي، فالنظام ينشئه بنفسه خارج شجرة SwiftUI.
+    static weak var shared: PlayerController?
 
     var isMuted = false {
         didSet { player.isMuted = isMuted }
@@ -57,8 +66,12 @@ final class PlayerController {
         // في بثّ مباشر البداية أهمّ، والمخزن القصير يعوّض.
         player.automaticallyWaitsToMinimizeStalling = false
         player.allowsExternalPlayback = true
-        player.usesExternalPlaybackWhileExternalScreenIsActive = true
+        // دبلجة الشاشة لا تحوّل التشغيل إلى رابط يفتحه التلفزيون بنفسه (يفشل مع
+        // القنوات التي تطلب ترويسات): الجوال يشغّل القناة كما هي، والتلفزيون
+        // يعرض صورتها وحدها. زرّ AirPlay يبقى ينقل الرابط لمن يريده.
+        player.usesExternalPlaybackWhileExternalScreenIsActive = false
         observePlayer()
+        PlayerController.shared = self
     }
 
     deinit {
@@ -344,5 +357,60 @@ final class PlayerController {
             // الصوت قد لا يعمل، لكن الصورة تكمل — لا داعي لإيقاف كل شيء.
             audioSessionReady = false
         }
+    }
+}
+
+extension PlayerController {
+    func externalScreenEnded() {
+        presentingOnTV = false
+        surfaceGeneration += 1
+    }
+}
+
+// MARK: - شاشة التلفزيون أثناء دبلجة الشاشة
+
+/// حين يدبلج المستخدم شاشة الآيفون أو الآيباد على التلفزيون (مركز التحكم ←
+/// دبلجة الشاشة)، يطلب النظام مشهداً للشاشة الخارجية (Info.plist:
+/// UIWindowSceneSessionRoleExternalDisplayNonInteractive). نعطيه القناة وحدها
+/// بملء الشاشة بدل صورة الجوال كاملاً، والجوال يعرض «على التلفزيون».
+@objc(ExternalDisplaySceneDelegate)
+final class ExternalDisplaySceneDelegate: UIResponder, UIWindowSceneDelegate {
+    var window: UIWindow?
+
+    func scene(_ scene: UIScene, willConnectTo session: UISceneSession, options connectionOptions: UIScene.ConnectionOptions) {
+        guard let windowScene = scene as? UIWindowScene, let controller = PlayerController.shared else { return }
+        let window = UIWindow(windowScene: windowScene)
+        window.rootViewController = ExternalPlayerViewController(player: controller.player)
+        window.isHidden = false
+        self.window = window
+        controller.presentingOnTV = true
+    }
+
+    func sceneDidDisconnect(_ scene: UIScene) {
+        window = nil
+        PlayerController.shared?.externalScreenEnded()
+    }
+}
+
+private final class ExternalPlayerViewController: UIViewController {
+    private let playerLayer: AVPlayerLayer
+
+    init(player: AVPlayer) {
+        playerLayer = AVPlayerLayer(player: player)
+        super.init(nibName: nil, bundle: nil)
+    }
+
+    required init?(coder: NSCoder) { nil }
+
+    override func viewDidLoad() {
+        super.viewDidLoad()
+        view.backgroundColor = .black
+        playerLayer.videoGravity = .resizeAspect
+        view.layer.addSublayer(playerLayer)
+    }
+
+    override func viewDidLayoutSubviews() {
+        super.viewDidLayoutSubviews()
+        playerLayer.frame = view.bounds
     }
 }

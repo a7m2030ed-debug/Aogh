@@ -121,6 +121,14 @@ struct VideoSurface: UIViewRepresentable {
     let player: AVPlayer
     var mode: VideoMode
     var videoAspect: CGFloat?
+    /// يتغيّر حين تُغلق شاشة التلفزيون: تُربط الطبقة من جديد فتعود الصورة للجوال.
+    var generation: Int = 0
+
+    final class Coordinator {
+        var generation = 0
+    }
+
+    func makeCoordinator() -> Coordinator { Coordinator() }
 
     func makeUIView(context: Context) -> PlayerLayerView {
         let view = PlayerLayerView()
@@ -128,10 +136,15 @@ struct VideoSurface: UIViewRepresentable {
         view.playerLayer.player = player
         view.videoAspect = videoAspect
         view.mode = mode
+        context.coordinator.generation = generation
         return view
     }
 
     func updateUIView(_ uiView: PlayerLayerView, context: Context) {
+        if context.coordinator.generation != generation {
+            context.coordinator.generation = generation
+            uiView.playerLayer.player = nil
+        }
         if uiView.playerLayer.player !== player {
             uiView.playerLayer.player = player
         }

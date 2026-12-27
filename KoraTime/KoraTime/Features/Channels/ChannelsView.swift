@@ -98,14 +98,15 @@ struct ChannelsView: View {
             VideoSurface(
                 player: player.player,
                 mode: player.videoMode,
-                videoAspect: player.videoAspect
+                videoAspect: player.videoAspect,
+                generation: player.surfaceGeneration
             )
 
             if player.channel == nil {
                 idlePlaceholder
             }
 
-            if player.isCasting {
+            if player.isCasting || player.presentingOnTV {
                 castingOverlay
             }
 
