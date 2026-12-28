@@ -334,4 +334,5 @@
     <string name="match_tab_predicted">التشكيل المتوقع</string>
     <string name="match_wins_many">انتصارات</string>
     <string name="match_draws_many">تعادلات</string>
+    <string name="tv_share_log">إرسال سجل التلفزيون</string>
 </resources>

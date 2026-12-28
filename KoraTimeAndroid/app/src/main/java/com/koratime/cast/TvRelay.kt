@@ -49,7 +49,12 @@ object TvRelay {
      * فتُرسل كما هي.
      */
     fun prepare(tvHost: String, channel: Source, hls: Boolean = true): String? {
-        val probe = runCatching { resolve(channel) }.getOrNull() ?: return null
+        val probe = try {
+            resolve(channel)
+        } catch (error: Exception) {
+            TvLog.add("relay: channel link ${error.message}")
+            return null
+        }
         if (!probe.supported) {
             TvLog.add("relay: ${probe.reason}")
             return null
@@ -352,6 +357,10 @@ object TvRelay {
 
     @Volatile private var live: Live? = null
 
+    /** آخر مرة طلب فيها التلفزيون شيئاً من الجوال (للمراقب: ما زال يعرض). */
+    @Volatile var lastTvRequestAt = 0L
+        private set
+
     private const val WINDOW = 10
 
     /** يضيف المقاطع الجديدة من قائمة المصدر إلى قائمة الجوال (داخل synchronized(v)). */
@@ -407,6 +416,7 @@ object TvRelay {
             return
         }
         val file = parts[2]
+        lastTvRequestAt = android.os.SystemClock.elapsedRealtime()
         if (file.endsWith(".m3u8")) {
             refresh(v)
             val deadline = System.currentTimeMillis() + 10_000

@@ -266,8 +266,11 @@ private fun PlayerSurface(
                 }) { Text(stringResource(R.string.tv_back_to_phone), color = Color.White) }
                 // سجلّ النقل: لقطة شاشة منه تبيّن أين وقف التلفزيون
                 if (model.tvName != null) {
-                    com.koratime.cast.TvLog.lines.takeLast(7).forEach { line ->
+                    com.koratime.cast.TvLog.lines.takeLast(5).forEach { line ->
                         Text(line, fontSize = 10.sp, color = Color.White.copy(alpha = 0.55f), maxLines = 1)
+                    }
+                    TextButton(onClick = { shareTvLog(context) }) {
+                        Text(stringResource(R.string.tv_share_log), fontSize = 12.sp, color = Color.White.copy(alpha = 0.8f))
                     }
                 }
             }
@@ -607,6 +610,12 @@ private fun DlnaDialog(model: ChannelsViewModel, channel: Channel, onDismiss: ()
                         )
                     }
                 }
+                // بعد نقل سابق: سجلّه يُرسل بضغطة، ولو وقف التلفزيون وأُغلق النقل
+                if (!sending && com.koratime.cast.TvLog.lines.isNotEmpty()) {
+                    TextButton(onClick = { shareTvLog(context) }) {
+                        Text(stringResource(R.string.tv_share_log), fontSize = 12.sp, color = KT.textSecondary)
+                    }
+                }
             }
         },
         confirmButton = {
@@ -766,5 +775,17 @@ fun ChannelLogo(name: String, url: String?, size: Int) {
                 maxLines = 1
             )
         }
+    }
+}
+
+/** يرسل سجلّ النقل للتلفزيون نصاً (واتساب، أو نسخ، أو تطبيق Claude). */
+private fun shareTvLog(context: android.content.Context) {
+    val send = android.content.Intent(android.content.Intent.ACTION_SEND)
+        .setType("text/plain")
+        .putExtra(android.content.Intent.EXTRA_TEXT, "KoraTime TV log\n" + com.koratime.cast.TvLog.text())
+    runCatching {
+        context.startActivity(
+            android.content.Intent.createChooser(send, null).addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK)
+        )
     }
 }

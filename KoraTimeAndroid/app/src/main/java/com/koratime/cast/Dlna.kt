@@ -26,7 +26,7 @@ import java.net.URL
  */
 object Dlna {
 
-    data class Renderer(val name: String, val controlUrl: String)
+    data class Renderer(val name: String, val controlUrl: String, val model: String = "")
 
     private const val SSDP_HOST = "239.255.255.250"
     private const val SSDP_PORT = 1900
@@ -116,7 +116,9 @@ object Dlna {
         val base = tag(xml, "URLBase")?.takeIf { it.startsWith("http") } ?: location
         Renderer(
             name = tag(xml, "friendlyName")?.let(::unescape) ?: URL(location).host,
-            controlUrl = URL(URL(base), control).toString()
+            controlUrl = URL(URL(base), control).toString(),
+            model = listOfNotNull(tag(xml, "manufacturer"), tag(xml, "modelName"), tag(xml, "modelNumber"))
+                .map(::unescape).distinct().joinToString(" ")
         )
     }.getOrNull()
 

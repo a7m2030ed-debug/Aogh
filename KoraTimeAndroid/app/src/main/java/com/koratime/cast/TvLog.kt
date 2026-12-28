@@ -22,9 +22,12 @@ object TvLog {
         val at = System.currentTimeMillis()
         main.post {
             lines.add("${clock.format(Date(at))} $text")
-            while (lines.size > 40) lines.removeAt(0)
+            while (lines.size > 500) lines.removeAt(0)
         }
     }
+
+    /** السجلّ كاملاً نصاً، لزرّ «إرسال سجلّ التلفزيون». */
+    fun text(): String = lines.joinToString("\n")
 
     fun clear() {
         main.post { lines.clear() }
