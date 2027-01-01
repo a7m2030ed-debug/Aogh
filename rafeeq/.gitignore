@@ -4,5 +4,6 @@ build/
 local.properties
 node_modules/
 *.apk
+!download/Rafeeq.apk
 *.jks
 *.keystore
