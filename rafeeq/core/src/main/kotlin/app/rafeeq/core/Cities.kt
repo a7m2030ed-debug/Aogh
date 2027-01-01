@@ -96,8 +96,9 @@ object Cities {
 
     val default: City = all.first()
 
-    fun nearest(p: GeoPoint): City = all.minBy { distance(it, p) }
+    /** أقرب مدينة معروفة، أو null إذا كنت بعيدًا عنها كلها فلا يصح أن تُنسب إليها. */
+    fun nearest(p: GeoPoint, withinKm: Double = 120.0): City? = all.minBy { km(it, p) }.takeIf { km(it, p) <= withinKm }
 
-    private fun distance(c: City, p: GeoPoint): Double =
-        hypot(c.lat - p.lat, (c.lng - p.lng) * cos(Math.toRadians(p.lat)))
+    private fun km(c: City, p: GeoPoint): Double =
+        111.2 * hypot(c.lat - p.lat, (c.lng - p.lng) * cos(Math.toRadians(p.lat)))
 }

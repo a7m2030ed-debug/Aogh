@@ -52,6 +52,7 @@ import app.rafeeq.ui.SettingsScreen
 import app.rafeeq.ui.TasbihScreen
 import app.rafeeq.ui.TodayScreen
 import app.rafeeq.ui.Warning
+import app.rafeeq.ui.at
 import java.time.ZoneId
 import java.time.ZonedDateTime
 import kotlinx.coroutines.delay
@@ -206,9 +207,9 @@ class MainActivity : ComponentActivity(), SettingsActions {
     private fun locateNow() = Locator.once(this) { p ->
         if (p == null) return@once toast("ما قدرت أحدد موقعك. شغّل الموقع أو اختر المدينة.")
         val city = Cities.nearest(p)
-        // الإحداثيات الفعلية للحساب، وأقرب مدينة للاسم والمنطقة الزمنية وطريقة التقويم.
-        update { it.copy(point = p, placeName = city.name, zone = ZoneId.systemDefault().id) }
-        toast("تم، أقرب مدينة لك: ${city.name}")
+        // الحساب على إحداثياتك الفعلية، ومن أقرب مدينة الاسم وطريقة التقويم المعتمدة عندهم.
+        update { (if (city != null) it.at(city) else it.copy(placeName = "موقعك")).copy(point = p, zone = ZoneId.systemDefault().id) }
+        toast(if (city != null) "تم، أنت قريب من ${city.name}." else "تم. راجع طريقة حساب المواقيت في الإعدادات.")
     }
 
     override fun setHome() {

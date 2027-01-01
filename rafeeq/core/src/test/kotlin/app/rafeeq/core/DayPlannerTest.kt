@@ -137,4 +137,10 @@ class DayPlannerTest {
         assertEquals("يلا أحمد، أذّن الظهر", Phrases.fill("يلا {name}، أذّن الظهر", " أحمد "))
         assertEquals("صلّيت العصر؟", Phrases.fill("{name}، صلّيت العصر؟", ""))
     }
+
+    @Test
+    fun nearestCityOnlyWhenActuallyNear() {
+        assertEquals("الخبر", Cities.nearest(GeoPoint(26.29, 50.20))?.name)
+        assertNull(Cities.nearest(GeoPoint(-6.2, 106.8))) // جاكرتا
+    }
 }
