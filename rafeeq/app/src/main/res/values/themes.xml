@@ -1,0 +1,7 @@
+<resources>
+    <color name="window_background">#F2F5F8</color>
+    <color name="launcher_background">#14213D</color>
+    <style name="Theme.Rafeeq" parent="android:Theme.Material.Light.NoActionBar">
+        <item name="android:windowBackground">@color/window_background</item>
+    </style>
+</resources>
