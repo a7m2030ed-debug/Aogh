@@ -10,14 +10,18 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.statusBars
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.windowInsetsTopHeight
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -27,6 +31,8 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.derivedStateOf
+import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -37,6 +43,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.PathEffect
 import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
@@ -89,33 +96,44 @@ fun TodayScreen(
     val current = planner.now(now, done - done.filter { "|${EventKind.ADHAN}|" in it }.toSet())
     val tracked = events.filter { it.kind.tracked && (it.kind.group in settings.enabled || it.kind == EventKind.ADHAN) }
 
-    LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(bottom = 24.dp)) {
-        item { SkyHeader(settings, planner, times, now) }
-        item {
-            Column(Modifier.padding(horizontal = 16.dp).padding(top = 14.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                if (warning != null) WarningCard(warning) { onFixWarning(warning) }
-                NowCard(current, settings.name, now, onOpen)
-                SectionTitle("لحظتك الآن")
+    val list = rememberLazyListState()
+    val statusBar = WindowInsets.statusBars.getTop(LocalDensity.current)
+    // ما دام الرأس الداكن تحت شريط الحالة تكون رموزه فاتحة، وبعده يُفرش خلفها لون الصفحة
+    val overHeader by remember(statusBar) {
+        derivedStateOf { list.layoutInfo.visibleItemsInfo.firstOrNull().let { it == null || (it.index == 0 && it.offset + it.size > statusBar) } }
+    }
+    StatusBarIcons(light = overHeader)
+
+    Box(Modifier.fillMaxSize()) {
+        LazyColumn(Modifier.fillMaxSize(), list, contentPadding = PaddingValues(bottom = 24.dp)) {
+            item { SkyHeader(settings, planner, times, now) }
+            item {
+                Column(Modifier.padding(horizontal = 16.dp).padding(top = 14.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                    if (warning != null) WarningCard(warning) { onFixWarning(warning) }
+                    NowCard(current, settings.name, now, onOpen)
+                    SectionTitle("لحظتك الآن")
+                }
             }
-        }
-        item {
-            Row(
-                Modifier.horizontalScroll(rememberScrollState()).padding(horizontal = 16.dp, vertical = 10.dp),
-                horizontalArrangement = Arrangement.spacedBy(10.dp),
-            ) { for ((deck, label, icon) in MOMENTS) Moment(label, icon) { onOpen(deck, null) } }
-        }
-        item {
-            Column(Modifier.padding(horizontal = 16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                SectionTitle("يومك", "${tracked.count { it.id in done }.ar()} من ${tracked.size.ar()}")
-                Upcoming(planner, day, streak)
-                Panel(padding = PaddingValues(vertical = 6.dp)) {
-                    tracked.forEachIndexed { i, e ->
-                        if (i > 0) HorizontalDivider(Modifier.padding(start = 66.dp, end = 18.dp), color = MaterialTheme.colorScheme.outlineVariant)
-                        StationRow(e, e.id in done, now, { onOpen(e.deck, e) }) { onToggle(e) }
+            item {
+                Row(
+                    Modifier.horizontalScroll(rememberScrollState()).padding(horizontal = 16.dp, vertical = 10.dp),
+                    horizontalArrangement = Arrangement.spacedBy(10.dp),
+                ) { for ((deck, label, icon) in MOMENTS) Moment(label, icon) { onOpen(deck, null) } }
+            }
+            item {
+                Column(Modifier.padding(horizontal = 16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                    SectionTitle("يومك", "${tracked.count { it.id in done }.ar()} من ${tracked.size.ar()}")
+                    Upcoming(planner, day, streak)
+                    Panel(padding = PaddingValues(vertical = 6.dp)) {
+                        tracked.forEachIndexed { i, e ->
+                            if (i > 0) HorizontalDivider(Modifier.padding(start = 66.dp, end = 18.dp), color = MaterialTheme.colorScheme.outlineVariant)
+                            StationRow(e, e.id in done, now, { onOpen(e.deck, e) }) { onToggle(e) }
+                        }
                     }
                 }
             }
         }
+        if (!overHeader) Spacer(Modifier.fillMaxWidth().windowInsetsTopHeight(WindowInsets.statusBars).background(MaterialTheme.colorScheme.background))
     }
 }
 

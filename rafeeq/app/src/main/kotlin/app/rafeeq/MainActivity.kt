@@ -118,7 +118,8 @@ class MainActivity : ComponentActivity(), SettingsActions {
         if (!settings.onboarded) {
             OnboardingScreen(settings, this) {
                 update { it.copy(onboarded = true) }
-                requestNotifications()
+                // قبل أندرويد 13 التنبيهات مسموحة من التثبيت
+                if (!Notifier.allowed(this)) requestNotifications()
             }
             return
         }

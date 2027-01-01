@@ -1,6 +1,8 @@
 package app.rafeeq.ui
 
+import androidx.activity.compose.LocalActivity
 import androidx.annotation.DrawableRes
+import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxScope
 import androidx.compose.foundation.layout.Column
@@ -18,12 +20,14 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import androidx.core.view.WindowCompat
 import app.rafeeq.R
 
 val CardShape = RoundedCornerShape(20.dp)
@@ -63,5 +67,17 @@ fun BackBar(title: String, onBack: () -> Unit, actions: @Composable () -> Unit =
         IconButton(onBack) { Glyph(R.drawable.ic_back, "رجوع") }
         Text(title, Modifier.weight(1f), style = MaterialTheme.typography.titleLarge, maxLines = 1)
         actions()
+    }
+}
+
+/** رموز شريط الحالة (الساعة والبطارية) فاتحة فوق رأس داكن، وتعود لما يناسب المظهر عند الخروج. */
+@Composable
+fun StatusBarIcons(light: Boolean) {
+    val window = LocalActivity.current?.window ?: return
+    val dark = isSystemInDarkTheme()
+    DisposableEffect(window, light, dark) {
+        val bars = WindowCompat.getInsetsController(window, window.decorView)
+        bars.isAppearanceLightStatusBars = !light && !dark
+        onDispose { bars.isAppearanceLightStatusBars = !dark }
     }
 }

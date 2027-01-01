@@ -19,6 +19,7 @@ import app.rafeeq.data.Store
 import com.github.takahirom.roborazzi.captureRoboImage
 import java.time.LocalDate
 import kotlin.test.assertEquals
+import kotlin.test.assertNull
 import kotlin.test.assertTrue
 import org.junit.Before
 import org.junit.Rule
@@ -70,6 +71,17 @@ class AppFlowTest {
             for (tab in listOf("الأذكار", "المسبحة", "الإعدادات", "يومي")) rule.onNodeWithText(tab).performClick()
             rule.onNodeWithText("طالع من البيت").performClick()
             rule.onNodeWithText("الخروج من المنزل").assertIsDisplayed()
+        }
+    }
+
+    @Test
+    @Config(sdk = [30])
+    fun finishingOnboardingStaysInTheAppWhenNotificationsAreAlreadyAllowed() {
+        ActivityScenario.launch(MainActivity::class.java).use {
+            repeat(2) { rule.onNodeWithText("التالي").performClick() }
+            rule.onNodeWithText("يلا نبدأ").performClick()
+            rule.onNodeWithText("الصلاة القادمة").assertIsDisplayed()
+            assertNull(shadowOf(context).nextStartedActivity)
         }
     }
 
