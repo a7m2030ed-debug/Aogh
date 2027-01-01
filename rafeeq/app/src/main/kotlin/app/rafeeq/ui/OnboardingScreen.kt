@@ -1,5 +1,6 @@
 package app.rafeeq.ui
 
+import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -34,7 +35,8 @@ import app.rafeeq.core.Settings
 fun OnboardingScreen(s: Settings, actions: SettingsActions, startStep: Int = 0, onDone: () -> Unit) {
     var step by rememberSaveable { mutableIntStateOf(startStep) }
     var city by rememberSaveable { mutableStateOf(false) }
-    if (city) CityDialog({ city = false }) { c -> actions.update { it.at(c) }; city = false }
+    if (city) return CityScreen({ city = false }) { c -> actions.update { it.at(c) }; city = false }
+    BackHandler(step > 0) { step-- }
 
     Column(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background).safeDrawingPadding().imePadding().padding(24.dp)) {
         Column(Modifier.weight(1f).verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(14.dp)) {

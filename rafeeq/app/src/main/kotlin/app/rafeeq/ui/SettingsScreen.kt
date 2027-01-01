@@ -2,6 +2,7 @@ package app.rafeeq.ui
 
 import android.app.TimePickerDialog
 import android.content.Context
+import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -10,6 +11,7 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.lazy.LazyColumn
@@ -25,7 +27,6 @@ import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -56,10 +57,8 @@ fun SettingsScreen(s: Settings, homeSet: Boolean, actions: SettingsActions) {
     var picker by rememberSaveable { mutableStateOf<String?>(null) }
     val context = LocalContext.current
     val close = { picker = null }
-    when (picker) {
-        "city" -> CityDialog(close) { c -> actions.update { it.at(c) }; close() }
-        "method" -> ChoiceDialog("طريقة حساب المواقيت", CalcMethod.entries, s.method, { it.label }, close) { m -> actions.update { it.copy(method = m) }; close() }
-    }
+    if (picker == "city") return CityScreen(close) { c -> actions.update { it.at(c) }; close() }
+    if (picker == "method") ChoiceDialog("طريقة حساب المواقيت", CalcMethod.entries, s.method, { it.label }, close) { m -> actions.update { it.copy(method = m) }; close() }
 
     LazyColumn(Modifier.fillMaxSize().statusBarsPadding(), contentPadding = PaddingValues(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
         item { Text("الإعدادات", Modifier.padding(4.dp), style = MaterialTheme.typography.headlineMedium) }
@@ -121,7 +120,7 @@ fun SettingsScreen(s: Settings, homeSet: Boolean, actions: SettingsActions) {
                 SettingRow("المدينة", s.placeName) { picker = "city" }
                 SettingRow("حدّد موقعي", "") { actions.locate() }
                 SettingRow("طريقة الحساب", s.method.label) { picker = "method" }
-                Stepper("تعديل التاريخ الهجري", s.hijriAdjust, -2..2, { if (it > 0) "+${it.ar()}" else it.ar() }) { v -> actions.update { it.copy(hijriAdjust = v) } }
+                Stepper("تعديل التاريخ الهجري", s.hijriAdjust, -2..2, { if (it == 0) "بدون" else if (it > 0) "+${it.ar()}" else it.ar() }) { v -> actions.update { it.copy(hijriAdjust = v) } }
             }
         }
         item { SectionTitle("كم بين الأذان والإقامة؟", "بالدقائق") }
@@ -215,20 +214,21 @@ private fun <T> ChoiceDialog(title: String, options: List<T>, selected: T, label
     })
 }
 
+/** اختيار المدينة شاشة كاملة، فالقائمة طويلة والبحث يفتح لوحة المفاتيح. */
 @Composable
-fun CityDialog(onDismiss: () -> Unit, onPick: (City) -> Unit) {
-    var q by remember { mutableStateOf("") }
-    AlertDialog(onDismiss, { TextButton(onDismiss) { Text("إغلاق") } }, title = { Text("مدينتك") }, text = {
-        Column {
-            OutlinedTextField(q, { q = it }, Modifier.fillMaxWidth(), placeholder = { Text("ابحث") }, singleLine = true, shape = CardShape)
-            LazyColumn(Modifier.heightIn(max = 380.dp).padding(top = 8.dp)) {
-                items(Cities.all.filter { q.isBlank() || q.trim() in it.name || q.trim() in it.country }) { c ->
-                    Row(Modifier.fillMaxWidth().clickable { onPick(c) }.padding(vertical = 12.dp)) {
-                        Text(c.name, Modifier.weight(1f), style = MaterialTheme.typography.bodyLarge)
-                        Text(c.country, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                    }
+fun CityScreen(onBack: () -> Unit, onPick: (City) -> Unit) {
+    var q by rememberSaveable { mutableStateOf("") }
+    BackHandler(onBack = onBack)
+    Column(Modifier.fillMaxSize().statusBarsPadding().imePadding()) {
+        BackBar("مدينتك", onBack)
+        OutlinedTextField(q, { q = it }, Modifier.fillMaxWidth().padding(horizontal = 16.dp), placeholder = { Text("ابحث") }, singleLine = true, shape = CardShape)
+        LazyColumn(Modifier.weight(1f), contentPadding = PaddingValues(vertical = 8.dp)) {
+            items(Cities.all.filter { q.isBlank() || q.trim() in it.name || q.trim() in it.country }) { c ->
+                Row(Modifier.fillMaxWidth().clickable { onPick(c) }.padding(horizontal = 22.dp, vertical = 14.dp)) {
+                    Text(c.name, Modifier.weight(1f), style = MaterialTheme.typography.bodyLarge)
+                    Text(c.country, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 }
             }
         }
-    })
+    }
 }

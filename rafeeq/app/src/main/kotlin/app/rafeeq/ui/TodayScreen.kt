@@ -44,6 +44,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import app.rafeeq.R
+import app.rafeeq.core.Adhkar
 import app.rafeeq.core.DayEvent
 import app.rafeeq.core.DayPlanner
 import app.rafeeq.core.DayTimes
@@ -123,17 +124,19 @@ private fun SkyHeader(settings: Settings, planner: DayPlanner, times: DayTimes, 
     val sky = Sky.at(now, times)
     val next = planner.nextPrayer(now)
     val day = now.toLocalDate()
-    // بعد الغروب يبدأ اليوم الهجري التالي.
-    val hijri = planner.hijri(if (now >= times.maghrib) day.plusDays(1) else day)
+    // بالغروب تبدأ ليلة اليوم التالي وتاريخه الهجري.
+    val night = now >= times.maghrib
+    val hijriDay = if (night) day.plusDays(1) else day
+    val hijri = planner.hijri(hijriDay)
     Column(
         Modifier.fillMaxWidth()
             .clip(RoundedCornerShape(bottomStart = 30.dp, bottomEnd = 30.dp))
-            .background(Brush.verticalGradient(listOf(sky.top, sky.bottom)))
+            .background(Brush.verticalGradient(sky.colors))
             .statusBarsPadding().padding(horizontal = 20.dp).padding(top = 14.dp, bottom = 18.dp),
     ) {
         Text(Phrases.greeting(now.hour, settings.name), style = MaterialTheme.typography.headlineSmall, color = Color.White)
         Text(
-            "${day.dayOfWeek.ar} ${hijri.day.ar()} ${hijri.monthName} ${hijri.year.ar()} · ${day.ar()} · ${settings.placeName}",
+            "${if (night) "ليلة " else ""}${hijriDay.dayOfWeek.ar} ${hijri.day.ar()} ${hijri.monthName} ${hijri.year.ar()} · ${day.ar()} · ${settings.placeName}",
             style = MaterialTheme.typography.bodyMedium, color = Color.White.copy(alpha = .86f),
         )
         Spacer(Modifier.height(18.dp))
@@ -205,7 +208,7 @@ private fun NowCard(event: DayEvent?, name: String, now: ZonedDateTime, onOpen: 
         Text((line?.title ?: "لسانك رطب بذكر الله").arabicDigits(), style = MaterialTheme.typography.headlineSmall, color = on)
         Text((line?.body ?: "ما عندك موعد الآن، خذ لك دقيقة ذكر.").arabicDigits(), style = MaterialTheme.typography.bodyLarge, color = on)
         Row(Modifier.padding(top = 12.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(14.dp)) {
-            Button({ onOpen(event?.deck ?: "light", event) }) { Text(if (event?.kind == EventKind.DUHA) "عن صلاة الضحى" else "افتح الأذكار") }
+            Button({ onOpen(event?.deck ?: "light", event) }) { Text(if (event?.kind == EventKind.DUHA) "عن صلاة الضحى" else if (event != null && Adhkar.deck(event.deck)?.personal == true) "افتح الأدعية" else "افتح الأذكار") }
             if (event != null) Text("باقي ${remaining(now, event.until)}", style = MaterialTheme.typography.bodyMedium, color = on)
         }
     }

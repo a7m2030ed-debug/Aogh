@@ -9,6 +9,7 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
@@ -55,7 +56,7 @@ fun TasbihScreen(today: () -> Int, onCount: () -> Unit) {
             Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).padding(horizontal = 16.dp, vertical = 8.dp),
             horizontalArrangement = Arrangement.spacedBy(8.dp),
         ) {
-            PHRASES.forEachIndexed { i, p -> FilterChip(i == phrase, { phrase = i; count = 0 }, { Text(p, fontFamily = Amiri, fontSize = 18.sp) }) }
+            PHRASES.forEachIndexed { i, p -> FilterChip(i == phrase, { phrase = i; count = 0 }, { Text(p, fontFamily = Amiri, fontSize = 18.sp, lineHeight = 36.sp) }, Modifier.height(46.dp)) }
         }
         Box(Modifier.weight(1f), Alignment.Center) {
             CircularProgressIndicator(
@@ -72,7 +73,7 @@ fun TasbihScreen(today: () -> Int, onCount: () -> Unit) {
                 CircleShape, MaterialTheme.colorScheme.surfaceContainer,
             ) {
                 Column(Modifier.padding(24.dp), Arrangement.Center, Alignment.CenterHorizontally) {
-                    Text(count.ar(), style = MaterialTheme.typography.displaySmall.copy(fontSize = 64.sp, lineHeight = 84.sp), color = MaterialTheme.colorScheme.primary)
+                    Text(if (count == 0) "ابدأ" else count.ar(), style = MaterialTheme.typography.displaySmall.copy(fontSize = 64.sp, lineHeight = 84.sp), color = MaterialTheme.colorScheme.primary)
                     Text(PHRASES[phrase], style = dhikrStyle(1f), textAlign = TextAlign.Center)
                 }
             }

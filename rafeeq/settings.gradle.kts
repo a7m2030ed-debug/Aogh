@@ -13,4 +13,4 @@ dependencyResolutionManagement {
     }
 }
 rootProject.name = "rafeeq"
-include(":core")
+include(":core", ":app")

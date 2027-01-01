@@ -110,7 +110,7 @@ fun DeckScreen(
             IconButton({ onTextScale(textScale - .1f) }) { Glyph(R.drawable.ic_minus, "تصغير الخط") }
             IconButton({ onTextScale(textScale + .1f) }) { Glyph(R.drawable.ic_plus, "تكبير الخط") }
         }
-        LinearProgressIndicator({ finished / deck.items.size.toFloat() }, Modifier.fillMaxWidth(), drawStopIndicator = {})
+        LinearProgressIndicator({ finished / deck.items.size.toFloat() }, Modifier.fillMaxWidth(), trackColor = MaterialTheme.colorScheme.surfaceVariant, drawStopIndicator = {})
         LazyColumn(Modifier.weight(1f), list, PaddingValues(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
             item("note") {
                 deck.note?.let { Text(it.arabicDigits(), Modifier.padding(horizontal = 4.dp), style = MaterialTheme.typography.bodyLarge, color = MaterialTheme.colorScheme.onSurfaceVariant) }

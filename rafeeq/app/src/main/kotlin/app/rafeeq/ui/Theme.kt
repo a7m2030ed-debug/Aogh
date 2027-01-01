@@ -76,13 +76,13 @@ fun RafeeqTheme(dark: Boolean = isSystemInDarkTheme(), content: @Composable () -
 }
 
 /** لون السماء في هذه اللحظة. كل الدرجات داكنة بما يكفي لقراءة الأبيض فوقها. */
-enum class Sky(val top: Color, val bottom: Color) {
-    NIGHT(Color(0xFF0B1228), Color(0xFF253A66)),
-    DAWN(Color(0xFF1D2B57), Color(0xFFA15C6B)),
-    MORNING(Color(0xFF1F5E8C), Color(0xFF3F86A8)),
-    NOON(Color(0xFF17679A), Color(0xFF2E7FA6)),
-    AFTERNOON(Color(0xFF2B5F87), Color(0xFFA06A35)),
-    SUNSET(Color(0xFF3A2455), Color(0xFFBA5A3C));
+enum class Sky(val colors: List<Color>) {
+    NIGHT(listOf(Color(0xFF0B1228), Color(0xFF253A66))),
+    DAWN(listOf(Color(0xFF1D2B57), Color(0xFFA15C6B))),
+    MORNING(listOf(Color(0xFF1F5E8C), Color(0xFF3F86A8))),
+    NOON(listOf(Color(0xFF17679A), Color(0xFF2E7FA6))),
+    AFTERNOON(listOf(Color(0xFF2F6088), Color(0xFF6B7389), Color(0xFFA9683C))),
+    SUNSET(listOf(Color(0xFF35245A), Color(0xFF7F3A62), Color(0xFFBA5A3C)));
 
     companion object {
         fun at(now: ZonedDateTime, t: DayTimes): Sky = when {
