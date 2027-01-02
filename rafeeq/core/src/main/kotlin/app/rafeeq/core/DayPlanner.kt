@@ -71,6 +71,13 @@ class DayPlanner(private val settings: Settings) {
         day, settings.point, zone, settings.method, settings.hanafiAsr, hijri(day).isRamadan,
     )
 
+    /** يوم الإنسان من الفجر إلى الفجر: من سهر بعد منتصف الليل فهو في يومه. */
+    fun dayFromFajr(at: ZonedDateTime): LocalDate {
+        val local = at.withZoneSameInstant(zone)
+        val day = local.toLocalDate()
+        return if (local < times(day).fajr) day.minusDays(1) else day
+    }
+
     fun hijri(day: LocalDate): Hijri = Hijri.of(day, settings.hijriAdjust)
 
     /** كل محطات اليوم، بصرف النظر عمّا أوقفه المستخدم من التنبيهات. */

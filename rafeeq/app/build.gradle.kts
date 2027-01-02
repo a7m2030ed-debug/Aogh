@@ -15,8 +15,8 @@ android {
         applicationId = "app.rafeeq"
         minSdk = 26
         targetSdk = 36
-        versionCode = 1
-        versionName = "0.1"
+        versionCode = 2
+        versionName = "0.2"
     }
     buildTypes {
         release {
@@ -35,7 +35,10 @@ android {
     testOptions.unitTests {
         isIncludeAndroidResources = true
         // ScreensTest يحفظ صور الشاشات في build/screens.
-        all { it.systemProperty("roborazzi.test.record", "true") }
+        all {
+            it.systemProperty("roborazzi.test.record", "true")
+            it.maxParallelForks = 3
+        }
     }
 }
 

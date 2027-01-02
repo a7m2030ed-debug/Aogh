@@ -3,7 +3,6 @@ package app.rafeeq.ui
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
-import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -18,11 +17,10 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBars
 import androidx.compose.foundation.layout.statusBarsPadding
-import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.windowInsetsTopHeight
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.lazy.rememberLazyListState
-import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Button
@@ -48,10 +46,9 @@ import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import app.rafeeq.R
-import app.rafeeq.core.Adhkar
 import app.rafeeq.core.DayEvent
 import app.rafeeq.core.DayPlanner
 import app.rafeeq.core.DayTimes
@@ -68,16 +65,6 @@ import java.time.ZonedDateTime
 import kotlin.math.PI
 import kotlin.math.cos
 
-private val MOMENTS = listOf(
-    Triple("leave_home", "طالع من البيت", R.drawable.ic_leave),
-    Triple("enter_home", "داخل البيت", R.drawable.ic_home),
-    Triple("ride", "ركبت السيارة", R.drawable.ic_car),
-    Triple("mosque_enter", "داخل المسجد", R.drawable.ic_mosque),
-    Triple("food", "على الأكل", R.drawable.ic_food),
-    Triple("rain", "نزل المطر", R.drawable.ic_rain),
-    Triple("distress", "ضايق صدري", R.drawable.ic_heart),
-)
-
 @Composable
 fun TodayScreen(
     settings: Settings,
@@ -86,6 +73,9 @@ fun TodayScreen(
     streak: Int,
     warning: Warning?,
     onFixWarning: (Warning) -> Unit,
+    finishedMoments: List<String> = emptyList(),
+    page: LazyListState = rememberLazyListState(),
+    momentsRow: LazyListState = rememberLazyListState(),
     onOpen: (deck: String, event: DayEvent?) -> Unit,
     onToggle: (DayEvent) -> Unit,
 ) {
@@ -96,30 +86,24 @@ fun TodayScreen(
     val current = planner.now(now, done - done.filter { "|${EventKind.ADHAN}|" in it }.toSet())
     val tracked = events.filter { it.kind.tracked && (it.kind.group in settings.enabled || it.kind == EventKind.ADHAN) }
 
-    val list = rememberLazyListState()
     val statusBar = WindowInsets.statusBars.getTop(LocalDensity.current)
     // ما دام الرأس الداكن تحت شريط الحالة تكون رموزه فاتحة، وبعده يُفرش خلفها لون الصفحة
-    val overHeader by remember(statusBar) {
-        derivedStateOf { list.layoutInfo.visibleItemsInfo.firstOrNull().let { it == null || (it.index == 0 && it.offset + it.size > statusBar) } }
+    val overHeader by remember(statusBar, page) {
+        derivedStateOf { page.layoutInfo.visibleItemsInfo.firstOrNull().let { it == null || (it.index == 0 && it.offset + it.size > statusBar) } }
     }
     StatusBarIcons(light = overHeader)
 
     Box(Modifier.fillMaxSize()) {
-        LazyColumn(Modifier.fillMaxSize(), list, contentPadding = PaddingValues(bottom = 24.dp)) {
+        LazyColumn(Modifier.fillMaxSize(), page, contentPadding = PaddingValues(bottom = 24.dp)) {
             item { SkyHeader(settings, planner, times, now) }
             item {
-                Column(Modifier.padding(horizontal = 16.dp).padding(top = 14.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                Column(Modifier.padding(horizontal = 16.dp).padding(top = 12.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
                     if (warning != null) WarningCard(warning) { onFixWarning(warning) }
                     NowCard(current, settings.name, now, onOpen)
                     SectionTitle("لحظتك الآن")
                 }
             }
-            item {
-                Row(
-                    Modifier.horizontalScroll(rememberScrollState()).padding(horizontal = 16.dp, vertical = 10.dp),
-                    horizontalArrangement = Arrangement.spacedBy(10.dp),
-                ) { for ((deck, label, icon) in MOMENTS) Moment(label, icon) { onOpen(deck, null) } }
-            }
+            item { Moments(finishedMoments, momentsRow) { onOpen(it, null) } }
             item {
                 Column(Modifier.padding(horizontal = 16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
                     SectionTitle("يومك", "${tracked.count { it.id in done }.ar()} من ${tracked.size.ar()}")
@@ -148,37 +132,36 @@ private fun SkyHeader(settings: Settings, planner: DayPlanner, times: DayTimes, 
     val hijri = planner.hijri(hijriDay)
     Column(
         Modifier.fillMaxWidth()
-            .clip(RoundedCornerShape(bottomStart = 30.dp, bottomEnd = 30.dp))
+            .clip(RoundedCornerShape(bottomStart = 24.dp, bottomEnd = 24.dp))
             .background(Brush.verticalGradient(sky.colors))
-            .statusBarsPadding().padding(horizontal = 20.dp).padding(top = 14.dp, bottom = 18.dp),
+            .statusBarsPadding().padding(horizontal = 20.dp).padding(top = 8.dp, bottom = 10.dp),
     ) {
-        Text(Phrases.greeting(now.hour, settings.name), style = MaterialTheme.typography.headlineSmall, color = Color.White)
-        Text(
-            "${if (night) "ليلة " else ""}${hijriDay.dayOfWeek.ar} ${hijri.day.ar()} ${hijri.monthName} ${hijri.year.ar()} · ${day.ar()} · ${settings.placeName}",
-            style = MaterialTheme.typography.bodyMedium, color = Color.White.copy(alpha = .86f),
-        )
-        Spacer(Modifier.height(18.dp))
-        Row(verticalAlignment = Alignment.Bottom) {
+        val soft = Color.White.copy(alpha = .86f)
+        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
             Column(Modifier.weight(1f)) {
-                Text("الصلاة القادمة", style = MaterialTheme.typography.labelMedium, color = Color.White.copy(alpha = .86f))
-                Text(next.prayerLabel!!, style = MaterialTheme.typography.displaySmall, color = Color.White)
+                Text(Phrases.greeting(now.hour, settings.name), style = MaterialTheme.typography.titleLarge, color = Color.White, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                Text(
+                    "${if (night) "ليلة " else ""}${hijriDay.dayOfWeek.ar} ${hijri.day.ar()} ${hijri.monthName} ${hijri.year.ar()}\n${day.ar()} · ${settings.placeName}",
+                    style = MaterialTheme.typography.labelSmall, color = soft,
+                )
             }
             Column(horizontalAlignment = Alignment.End) {
-                Text(next.at.ar(), style = MaterialTheme.typography.titleLarge, color = Color.White)
-                Text("بعد ${remaining(now, next.at)}", style = MaterialTheme.typography.bodyMedium, color = Color.White.copy(alpha = .86f))
+                Text("الصلاة القادمة", style = MaterialTheme.typography.labelSmall, color = soft)
+                Text("${next.prayerLabel} ${next.at.ar()}", style = MaterialTheme.typography.titleLarge, color = Color.White)
+                Text("بعد ${remaining(now, next.at)}", style = MaterialTheme.typography.labelSmall, color = soft)
             }
         }
-        SunPath(times, now, Modifier.fillMaxWidth().height(92.dp).padding(top = 10.dp))
-        Row(Modifier.fillMaxWidth().padding(top = 6.dp)) {
+        SunPath(times, now, Modifier.fillMaxWidth().padding(top = 6.dp).height(44.dp))
+        Row(Modifier.fillMaxWidth().padding(top = 2.dp)) {
             for (p in Prayer.entries) {
                 val isNext = p == next.prayer && next.day == day
                 Column(
-                    Modifier.weight(1f).clip(RoundedCornerShape(14.dp))
-                        .background(if (isNext) Color.White.copy(alpha = .2f) else Color.Transparent).padding(vertical = 6.dp),
+                    Modifier.weight(1f).clip(RoundedCornerShape(12.dp))
+                        .background(if (isNext) Color.White.copy(alpha = .2f) else Color.Transparent).padding(vertical = 3.dp),
                     horizontalAlignment = Alignment.CenterHorizontally,
                 ) {
-                    Text(if (p == Prayer.DHUHR && day.dayOfWeek.value == 5) "الجمعة" else p.label, style = MaterialTheme.typography.labelMedium, color = Color.White)
-                    Text(times.of(p).ar().dropLast(2), style = MaterialTheme.typography.bodyMedium, color = Color.White, fontWeight = if (isNext) FontWeight.Bold else null)
+                    Text(if (p == Prayer.DHUHR && day.dayOfWeek.value == 5) "الجمعة" else p.label, style = MaterialTheme.typography.labelSmall, color = Color.White)
+                    Text(times.of(p).ar().dropLast(2), style = MaterialTheme.typography.bodySmall, color = Color.White, fontWeight = if (isNext) FontWeight.Bold else null)
                 }
             }
         }
@@ -205,39 +188,31 @@ private fun SunPath(t: DayTimes, now: ZonedDateTime, modifier: Modifier) {
             for (i in 0..96) point(i / 96f).let { if (i == 0) moveTo(it.x, it.y) else lineTo(it.x, it.y) }
         }
         drawPath(path, Color.White.copy(alpha = .55f), style = Stroke(2.dp.toPx()))
-        for (p in Prayer.entries) drawCircle(Color.White, 4.dp.toPx(), point(fraction(t.of(p))))
+        for (p in Prayer.entries) drawCircle(Color.White, 3.dp.toPx(), point(fraction(t.of(p))))
         val here = point(fraction(now))
         val up = now > t.sunrise && now < t.maghrib
         val glow = if (up) Color(0xFFFFD166) else Color(0xFFE8EEF9)
-        drawCircle(glow.copy(alpha = .28f), 15.dp.toPx(), here)
-        drawCircle(glow, 8.dp.toPx(), here)
+        drawCircle(glow.copy(alpha = .28f), 11.dp.toPx(), here)
+        drawCircle(glow, 6.dp.toPx(), here)
     }
 }
 
 @Composable
 private fun NowCard(event: DayEvent?, name: String, now: ZonedDateTime, onOpen: (String, DayEvent?) -> Unit) {
     val line = event?.let { Phrases.of(it, name) }
-    Panel(color = MaterialTheme.colorScheme.secondaryContainer) {
+    val open = { onOpen(event?.deck ?: "light", event) }
+    Panel(color = MaterialTheme.colorScheme.secondaryContainer, onClick = open, padding = PaddingValues(horizontal = 16.dp, vertical = 10.dp)) {
         val on = MaterialTheme.colorScheme.onSecondaryContainer
-        Text(
-            if (event == null) "الآن" else "الآن · ${event.title}",
-            style = MaterialTheme.typography.labelMedium, color = on.copy(alpha = .8f),
-        )
-        Text((line?.title ?: "لسانك رطب بذكر الله").arabicDigits(), style = MaterialTheme.typography.headlineSmall, color = on)
-        Text((line?.body ?: "ما عندك موعد الآن، خذ لك دقيقة ذكر.").arabicDigits(), style = MaterialTheme.typography.bodyLarge, color = on)
-        Row(Modifier.padding(top = 12.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(14.dp)) {
-            Button({ onOpen(event?.deck ?: "light", event) }) { Text(if (event?.kind == EventKind.DUHA) "عن صلاة الضحى" else if (event != null && Adhkar.deck(event.deck)?.personal == true) "افتح الأدعية" else "افتح الأذكار") }
-            if (event != null) Text("باقي ${remaining(now, event.until)}", style = MaterialTheme.typography.bodyMedium, color = on)
-        }
-    }
-}
-
-@Composable
-private fun Moment(label: String, icon: Int, onClick: () -> Unit) {
-    Surface(onClick, shape = RoundedCornerShape(18.dp), color = MaterialTheme.colorScheme.surfaceContainer) {
-        Column(Modifier.width(96.dp).padding(vertical = 14.dp, horizontal = 6.dp), horizontalAlignment = Alignment.CenterHorizontally) {
-            Glyph(icon, size = 26.dp, tint = MaterialTheme.colorScheme.primary)
-            Text(label, Modifier.padding(top = 6.dp), style = MaterialTheme.typography.labelMedium, textAlign = TextAlign.Center, maxLines = 1)
+        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+            Column(Modifier.weight(1f)) {
+                Text(
+                    if (event == null) "الآن" else "${event.title} · باقي ${remaining(now, event.until)}",
+                    style = MaterialTheme.typography.labelSmall, color = on.copy(alpha = .8f),
+                )
+                Text((line?.title ?: "لسانك رطب بذكر الله").arabicDigits(), style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold, color = on)
+                Text((line?.body ?: "ما عندك موعد الآن، خذ لك دقيقة ذكر.").arabicDigits(), style = MaterialTheme.typography.bodySmall, color = on)
+            }
+            Button(open, contentPadding = PaddingValues(horizontal = 18.dp)) { Text("افتح") }
         }
     }
 }

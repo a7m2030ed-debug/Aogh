@@ -143,4 +143,21 @@ class DayPlannerTest {
         assertEquals("الخبر", Cities.nearest(GeoPoint(26.29, 50.20))?.name)
         assertNull(Cities.nearest(GeoPoint(-6.2, 106.8))) // جاكرتا
     }
+
+    @Test
+    fun theDayRunsFromFajrToFajr() {
+        val planner = DayPlanner(Settings())
+        val day = LocalDate.of(2027, 1, 3)
+        val fajr = planner.times(day).fajr
+        assertEquals(day, planner.dayFromFajr(fajr))
+        assertEquals(day.minusDays(1), planner.dayFromFajr(fajr.minusMinutes(1)))
+        assertEquals(day, planner.dayFromFajr(planner.times(day.plusDays(1)).fajr.minusMinutes(1)))
+    }
+
+    @Test
+    fun morningAndEveningRemindersAskNotToForget() {
+        val events = DayPlanner(Settings()).let { p -> (0L..3).flatMap { p.fullDay(LocalDate.of(2027, 1, 3).plusDays(it)) } }
+        for (e in events.filter { it.kind == EventKind.MORNING }) assertEquals("لا تنسى أذكار الصباح يا أحمد", Phrases.of(e, "أحمد").title)
+        for (e in events.filter { it.kind == EventKind.EVENING }) assertEquals("لا تنسى أذكار المساء", Phrases.of(e, "").title)
+    }
 }

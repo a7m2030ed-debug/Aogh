@@ -2,6 +2,7 @@ package app.rafeeq
 
 import androidx.activity.ComponentActivity
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.runtime.Composable
@@ -19,6 +20,8 @@ import app.rafeeq.core.DayPlanner
 import app.rafeeq.core.Settings
 import app.rafeeq.ui.DeckScreen
 import app.rafeeq.ui.LibraryScreen
+import app.rafeeq.ui.MOMENTS
+import app.rafeeq.ui.Moments
 import app.rafeeq.ui.OnboardingScreen
 import app.rafeeq.ui.RafeeqTheme
 import app.rafeeq.ui.SettingsActions
@@ -26,10 +29,12 @@ import app.rafeeq.ui.SettingsScreen
 import app.rafeeq.ui.TasbihScreen
 import app.rafeeq.ui.TodayScreen
 import app.rafeeq.ui.at
+import app.rafeeq.ui.ordered
 import com.github.takahirom.roborazzi.captureRoboImage
 import java.time.LocalDate
 import java.time.ZoneId
 import kotlin.test.assertEquals
+import kotlin.test.assertNotNull
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -64,7 +69,7 @@ class ScreensTest {
 
     private fun today(name: String, day: LocalDate, hour: Int, minute: Int, dark: Boolean = false) {
         val done = DayPlanner(settings).fullDay(day).filter { it.kind.tracked && it.at.toLocalTime().hour < hour - 1 }.map { it.id }.toSet()
-        shot(name, dark) { TodayScreen(settings, day.atTime(hour, minute).atZone(zone), done, 4, null, {}, { _, _ -> }, {}) }
+        shot(name, dark) { TodayScreen(settings, day.atTime(hour, minute).atZone(zone), done, 4, null, {}, onOpen = { _, _ -> }, onToggle = {}) }
     }
 
     @Test fun todayDuha() = today("today_duha", LocalDate.of(2027, 1, 3), 11, 2)
@@ -72,6 +77,18 @@ class ScreensTest {
     @Test fun todayFridayLastHour() = today("today_friday", LocalDate.of(2027, 1, 8), 16, 20)
     @Test fun todayNight() = today("today_night", LocalDate.of(2027, 1, 3), 23, 5, dark = true)
     @Test @Config(qualifiers = "ar-rSA-w320dp-h1900dp-xhdpi") fun todaySmallFull() = today("today_small", LocalDate.of(2027, 1, 3), 12, 30)
+
+    @Test fun todayMorning() = today("today_morning", LocalDate.of(2027, 1, 3), 6, 40)
+
+    /** الصف كله مفرودًا، لمراجعة الأسماء والأيقونات والباهت منها. */
+    @Test
+    @Config(qualifiers = "ar-rSA-w5200dp-h140dp-hdpi")
+    fun allMoments() {
+        assertEquals(MOMENTS.size, MOMENTS.map { it.deck }.toSet().size)
+        for (m in MOMENTS) assertNotNull(Adhkar.deck(m.deck), m.label)
+        shot("moments") { Moments(listOf("ride", "waking"), rememberLazyListState()) {} }
+        assertEquals(listOf("ride", "waking"), ordered(listOf("ride", "waking")).takeLast(2).map { it.deck })
+    }
 
     @Test fun library() = shot("library") { LibraryScreen {} }
     @Test fun tasbih() = shot("tasbih") { TasbihScreen({ 240 }, {}) }

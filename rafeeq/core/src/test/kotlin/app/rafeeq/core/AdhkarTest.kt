@@ -26,4 +26,21 @@ class AdhkarTest {
         val used = Adhkar.decks.flatMap { it.items }.map { it.id }.toSet()
         assertEquals(emptySet(), Adhkar.all.map { it.id }.toSet() - used, "أذكار لا تظهر في أي مجموعة")
     }
+
+    @Test
+    fun everyHadithOutsideTheTwoSahihsSaysWhoAuthenticatedIt() {
+        for (d in Adhkar.all.filterNot { it.quran || it.id == "salawat" }) {
+            val s = d.source
+            assertTrue(s.startsWith("صحيح البخاري") || s.startsWith("صحيح مسلم") || listOf("صححه", "حسّنه", "أثبته").any { it in s }, "${d.id}: $s")
+        }
+    }
+
+    @Test
+    fun weakNarrationsStayOut() {
+        // ضعّفها الألباني: أشهدك وأشهد حملة عرشك، ما أصبح بي من نعمة، حسبي الله سبعًا، خير المولج
+        val weak = listOf("حملة عرشك", "ما أصبح بي من نعمة", "حسبي الله لا إله إلا هو", "خير المولج", "ثلاثة لا ترد دعوتهم")
+        fun plain(s: String) = s.replace(Regex("[\\u064B-\\u0652]"), "").replace("أُ", "أ")
+        val texts = Adhkar.all.map { it.text } + Adhkar.decks.mapNotNull { it.note }
+        for (w in weak) assertTrue(texts.none { w in plain(it) }, w)
+    }
 }

@@ -33,6 +33,10 @@ class Store private constructor(private val prefs: SharedPreferences) {
     private val _home = MutableStateFlow(readHome())
     val home: StateFlow<GeoPoint?> = _home
 
+    private val _moments = MutableStateFlow(readMoments())
+    /** لحظات اليوم التي أنهاها، بترتيب إنهائها، ومعها يومها. */
+    val moments: StateFlow<Pair<LocalDate?, List<String>>> = _moments
+
     private val _textScale = MutableStateFlow(prefs.getFloat("textScale", 1f))
     val textScale: StateFlow<Float> = _textScale
 
@@ -69,6 +73,14 @@ class Store private constructor(private val prefs: SharedPreferences) {
         _duas.value = list
     }
 
+    /** [day] يوم اللحظات، وهو من الفجر إلى الفجر. */
+    fun finishMoment(day: LocalDate, deck: String) {
+        val (saved, list) = _moments.value
+        val next = (if (saved == day) list - deck else emptyList()) + deck
+        prefs.edit().putString("moments", "$day|${next.joinToString(",")}").apply()
+        _moments.value = day to next
+    }
+
     fun setHome(p: GeoPoint?) {
         prefs.edit().apply { if (p == null) remove("home") else putString("home", "${p.lat},${p.lng}") }.apply()
         _home.value = p
@@ -86,6 +98,11 @@ class Store private constructor(private val prefs: SharedPreferences) {
     private fun readDuas(): List<String> {
         val a = JSONArray(prefs.getString("duas", "[]"))
         return List(a.length()) { a.getString(it) }
+    }
+
+    private fun readMoments(): Pair<LocalDate?, List<String>> {
+        val saved = prefs.getString("moments", null) ?: return null to emptyList()
+        return LocalDate.parse(saved.substringBefore('|')) to saved.substringAfter('|').split(',')
     }
 
     private fun readHome(): GeoPoint? = prefs.getString("home", null)?.split(",")?.let { GeoPoint(it[0].toDouble(), it[1].toDouble()) }

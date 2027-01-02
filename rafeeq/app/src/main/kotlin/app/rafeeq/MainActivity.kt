@@ -17,6 +17,7 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.NavigationBar
 import androidx.compose.material3.NavigationBarItem
@@ -53,6 +54,7 @@ import app.rafeeq.ui.TasbihScreen
 import app.rafeeq.ui.TodayScreen
 import app.rafeeq.ui.Warning
 import app.rafeeq.ui.at
+import app.rafeeq.ui.isMoment
 import java.time.ZoneId
 import java.time.ZonedDateTime
 import kotlinx.coroutines.delay
@@ -124,6 +126,13 @@ class MainActivity : ComponentActivity(), SettingsActions {
             return
         }
 
+        val local = now.withZoneSameInstant(ZoneId.of(settings.zone))
+        val momentsDay = remember(settings, local) { store.planner().dayFromFajr(local) }
+        val moments by store.moments.collectAsState()
+        // فوق شاشة الأذكار، حتى ترجع منها إلى موضعك نفسه
+        val page = rememberLazyListState()
+        val momentsRow = rememberLazyListState()
+
         val deck = openDeck?.let(Adhkar::deck)
         if (deck != null) {
             val close = { openDeck = null; openEvent = null }
@@ -131,6 +140,10 @@ class MainActivity : ComponentActivity(), SettingsActions {
             DeckScreen(deck, duas, scale, store::setTextScale, store::setDuas, close) {
                 // إنهاء أذكار الصلاة لا يعني أن الصلاة نفسها صُلّيت؛ تلك يعلّمها صاحبها.
                 openEvent?.takeIf { "|${EventKind.ADHAN}" !in it }?.let { mark(it, true) }
+                if (isMoment(deck.id)) {
+                    store.finishMoment(momentsDay, deck.id)
+                    momentsRow.requestScrollToItem(0)
+                }
                 close()
             }
             return
@@ -149,10 +162,10 @@ class MainActivity : ComponentActivity(), SettingsActions {
             },
         ) { p ->
             Box(Modifier.fillMaxSize().padding(p)) {
-                val local = now.withZoneSameInstant(ZoneId.of(settings.zone))
                 when (tab) {
                     0 -> TodayScreen(
                         settings, local, done, store.prayerStreak(local.toLocalDate(), done), remember(resumed) { warning() }, ::fix,
+                        finishedMoments = moments.takeIf { it.first == momentsDay }?.second.orEmpty(), page = page, momentsRow = momentsRow,
                         onOpen = { d, e -> openDeck = d; openEvent = e?.id },
                         onToggle = { mark(it.id, it.id !in done) },
                     )
