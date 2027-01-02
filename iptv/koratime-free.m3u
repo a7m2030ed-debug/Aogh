@@ -1,0 +1,1051 @@
+#EXTM3U
+#EXTINF:-1 group-title="رياضة عربية" tvg-logo="https://i.imgur.com/2EmrZPQ.png",الأردن الرياضية
+https://jrtv-live.ercdn.net/jordansporthd/jordansporthd.m3u8
+#EXTINF:-1 group-title="رياضة عربية" tvg-logo="https://i.imgur.com/fBpLsbC.png",البحرين الرياضية ١
+https://5c7b683162943.streamlock.net/live/ngrp:sportsone_all/playlist.m3u8
+#EXTINF:-1 group-title="رياضة عربية" tvg-logo="https://i.imgur.com/ZkuZmIo.png",البحرين الرياضية ٢
+https://5c7b683162943.streamlock.net/live/ngrp:bahrainsportstwo_all/playlist.m3u8
+#EXTINF:-1 group-title="رياضة عربية" tvg-logo="https://i.imgur.com/CsEElsJ.png",الشارقة الرياضية
+https://svs.itworkscdn.net/smc4sportslive/smc4tv.smil/playlist.m3u8
+#EXTINF:-1 group-title="رياضة عربية" tvg-logo="https://i.imgur.com/DrrlxTO.png",العراقية الرياضية
+https://imn-live.esite-lab.com/hls/iraqia-sports-1.m3u8
+#EXTINF:-1 group-title="رياضة عربية" tvg-logo="https://i.imgur.com/wPQVVtj.png",القناة الأولمبية
+https://ocshls-2-olympicchannel.akamaized.net/ocshls/OCTV_32.m3u8
+#EXTINF:-1 group-title="رياضة عربية" tvg-logo="https://i.imgur.com/R1hGX1d.png",الكويت الرياضية
+https://kwtspta.cdn.mangomolo.com/sp/smil:sp.stream.smil/chunklist.m3u8
+#EXTINF:-1 group-title="رياضة عربية" tvg-logo="https://i.imgur.com/l4oX0gf.png",الكويت الرياضية بلس
+https://kwtsplta.cdn.mangomolo.com/spl/smil:spl.stream.smil/chunklist.m3u8
+#EXTINF:-1 group-title="رياضة عربية" tvg-logo="https://images.pluto.tv/channels/5e7cb84a172a0f0007da69e4/colorLogoPNG.png",ريد بُل
+https://db34cc6127ac459db55cab5f97cd66b9.mediatailor.us-west-2.amazonaws.com/v1/master/ba62fe743df0fe93366eba3a257d792884136c7f/LINEAR-680-WORBAUENFAST-WHALETVPLUS/680/whaletvplus/hls/master/playlist.m3u8
+#EXTINF:-1 group-title="رياضة عربية" tvg-logo="https://i.imgur.com/1omi7p8.png",عُمان الرياضية
+https://partneta.cdn.mgmlcdn.com/omsport/smil:omsport.stream.smil/chunklist.m3u8
+#EXTINF:-1 group-title="رياضة عربية" tvg-logo="https://i.imgur.com/U8cHMOt.png",ACI Sport TV
+https://webstream.multistream.it/memfs/e2cb3629-c1a2-495b-b43a-9eb386f04ed8.m3u8
+#EXTINF:-1 group-title="رياضة عربية" tvg-logo="https://i.ibb.co/bRmGbsyV/A3-SPORTTV.jpg",AS3 Sport TV
+https://streamtv.as3sport.online:3394/hybrid/play.m3u8
+#EXTINF:-1 group-title="رياضة عربية" tvg-logo="https://prime1tv.com/wp-content/uploads/2025/12/7-1.png",Prime
+https://cdn.bestream.io/prime/prime.m3u8
+#EXTINF:-1 group-title="رياضة أجنبية" tvg-logo="https://upload.wikimedia.org/wikipedia/commons/thumb/9/9c/FIFA%2B_(2025).svg/960px-FIFA%2B_(2025).svg.png",فيفا+
+https://a62dad94.wurl.com/master/f36d25e7e52f1ba8d7e56eb859c636563214f541/UmFrdXRlblRWLWV1X0ZJRkFQbHVzRW5nbGlzaF9ITFM/playlist.m3u8
+#EXTINF:-1 group-title="رياضة أجنبية" tvg-logo="https://i.imgur.com/ZhkZzLf.png",A Spor
+https://rnttwmjcin.turknet.ercdn.net/lcpmvefbyo/aspor/aspor.m3u8
+#EXTINF:-1 group-title="رياضة أجنبية" tvg-logo="https://i.imgur.com/V6Kaqha.png",ACC Digital Network
+https://raycom-accdn-firetv.amagi.tv/playlist.m3u8
+#EXTINF:-1 group-title="رياضة أجنبية" tvg-logo="https://i.imgur.com/bPWFXkL.png",ATG Live
+https://kanal75xto-llhls.akamaized.net/live/Data/atg-kanal-15-02a-rr/HLS-Legacy-HL/atg-kanal-15-02a-rr.m3u8
+#EXTINF:-1 group-title="رياضة أجنبية" tvg-logo="https://raw.githubusercontent.com/RoqueDJ/iptv-svg/main/1792421696158.png",American Ninja Warrior
+https://xumo-drct-ch812-n4996.fast.nbcuni.com/live/master.m3u8
+#EXTINF:-1 group-title="رياضة أجنبية" tvg-logo="https://static.wikia.nocookie.net/logopedia/images/8/87/Antena_Play_symbol_white_2022.svg/revision/latest/scale-to-width-down/1000?cb=20251128201145",AntenaPlay Events
+https://live77cdn2.antenaplay.ro/live2_sdi03/live2_sdi03_3000k.m3u8
+#EXTINF:-1 group-title="رياضة أجنبية" tvg-logo="https://cdn.as.ro/wp-content/themes/antenasport/images/icons-as/as.svg",AntenaSport
+https://stream1.antenaplay.ro/as/AS.ro/chunklist.m3u8
+#EXTINF:-1 group-title="رياضة أجنبية" tvg-logo="https://i.imgur.com/uAaQDr6.png",Arena4
+http://88.212.7.14/live/arena4/index.m3u8
+#EXTINF:-1 group-title="رياضة أجنبية" tvg-logo="https://i.imgur.com/q8BENJg.png",CBS Sports HQ
+https://propee33f9c2.airspace-cdn.cbsivideo.com/index.m3u8
+#EXTINF:-1 group-title="رياضة أجنبية" tvg-logo="https://upload.wikimedia.org/wikipedia/commons/thumb/7/72/%C4%8CT_sport_logo.png/960px-%C4%8CT_sport_logo.png",CT Sport
+http://88.212.15.50/live/test_ctsport_25p/playlist.m3u8
+#EXTINF:-1 group-title="رياضة أجنبية" tvg-logo="https://i.imgur.com/NFsWTVp.png",Diema Sport
+https://cdn.bulgariatv.workers.dev/diemasport.m3u8
+#EXTINF:-1 group-title="رياضة أجنبية" tvg-logo="https://i.imgur.com/QPpbRcZ.png",Equidia
+https://raw.githubusercontent.com/Paradise-91/ParaTV/main/streams/equidia/live2.m3u8
+#EXTINF:-1 group-title="رياضة أجنبية" tvg-logo="https://upload.wikimedia.org/wikipedia/commons/thumb/9/9a/Esport3.svg/960px-Esport3.svg.png",Esport3
+https://directes-tv-int.3catdirectes.cat/live-content/esport3-hls/master.m3u8
+#EXTINF:-1 group-title="رياضة أجنبية" tvg-logo="https://images.ctfassets.net/2b1dkanupt14/1A1Z8Gcn2NkbJRzTjxuj6h/2c14436cdc5b78e746a256e9f0c11a70/eurovision-icon.png",Eurovision Sport
+https://amg26268-amg26268c34-amgplt0018.playout.now3.amagi.tv/ts-us-e2-n1/playlist/amg26268-amg26268c34-amgplt0018/playlist.m3u8
+#EXTINF:-1 group-title="رياضة أجنبية" tvg-logo="https://i.imgur.com/cjXzWsI.png",F1 Channel
+https://amg12058-c15studio-amg12058c1-lg-us-5787.playouts.now.amagi.tv/playlist.m3u8
+#EXTINF:-1 group-title="رياضة أجنبية" tvg-logo="https://i.imgur.com/qBVqtYd.png",FB TV
+http://1hskrdto.rocketcdn.com/fenerbahcetv.smil/playlist.m3u8
+#EXTINF:-1 group-title="رياضة أجنبية" tvg-logo="https://i.ibb.co/LhpwRm8V/GB3800009-F0-20251028-T010335-SQUARE.png",FIFA+ Women
+https://cffda8ff.wurl.com/master/f36d25e7e52f1ba8d7e56eb859c636563214f541/U2Ftc3VuZy1nYl9GSUZBUGx1c3dvbWVuX0hMUw/playlist.m3u8
+#EXTINF:-1 group-title="رياضة أجنبية" tvg-logo="https://i.imgur.com/I8mviBy.png",FUEL TV
+https://amg01074-fueltv-fueltvau-samsungau-g09kq.amagi.tv/playlist/amg01074-fueltv-fueltvau-samsungau/playlist.m3u8
+#EXTINF:-1 group-title="رياضة أجنبية" tvg-logo="https://i.imgur.com/a9ZtP17.png",Fast&FunBox
+https://dash3.antik.sk/live/test_fast_and_funbox_medium_atk/playlist.m3u8
+#EXTINF:-1 group-title="رياضة أجنبية" tvg-logo="https://images.fubo.tv/channel-config-ui/station-logos/on-dark/flohockey-white.png",FloHockey
+https://amg02278-amg02278c2-flosports-worldwide-9916.playouts.now.amagi.tv/playlist.m3u8
+#EXTINF:-1 group-title="رياضة أجنبية" tvg-logo="https://images.fubo.tv/channel-config-ui/station-logos/on-dark/floracing-white.png",FloRacing
+https://amg02278-amg02278c1-flosports-worldwide-7592.playouts.now.amagi.tv/playlist.m3u8
+#EXTINF:-1 group-title="رياضة أجنبية" tvg-logo="https://upload.wikimedia.org/wikipedia/commons/thumb/3/3b/FOX_Deportes_logo.png/960px-FOX_Deportes_logo.png",Fox Deportes
+https://live-manifest.production-public.tubi.io/live/d906efca-1302-4e29-b0d9-9a1d7a305d69/playlist.m3u8
+#EXTINF:-1 group-title="رياضة أجنبية" tvg-logo="https://i.imgur.com/tS7Ub7i.png",Glory Kickboxing
+https://6f972d29.wurl.com/master/f36d25e7e52f1ba8d7e56eb859c636563214f541/UmFrdXRlblRWLWV1X0dsb3J5S2lja2JveGluZ19ITFM/playlist.m3u8
+#EXTINF:-1 group-title="رياضة أجنبية" tvg-logo="https://www.sms.cz/kategorie/televize/bmp/loga/velka/golfchannel.png",Golf Channel
+https://dash4.antik.sk/live/test_golf_channel/playlist.m3u8
+#EXTINF:-1 group-title="رياضة أجنبية" tvg-logo="https://www.htspor.com/images/manifest/social-share-logo.png",HTSpor TV
+https://ciner.daioncdn.net/ht-spor/ht-spor.m3u8?app=web
+#EXTINF:-1 group-title="رياضة أجنبية" tvg-logo="https://i.imgur.com/nK4UUX4.png",Horse TV
+https://squirrel.cdn.plenitas.pro/hprse-es/hls/master.m3u8
+#EXTINF:-1 group-title="رياضة أجنبية" tvg-logo="https://cdn.uc.assets.prezly.com/7bf139cc-e5c4-4bca-bef2-ad07687f239f/InTrouble_landscapeOrange.png",InTrouble
+https://amg00861-amg00861c6-rlaxx-uk-3951.playouts.now.amagi.tv/playlist.m3u8
+#EXTINF:-1 group-title="رياضة أجنبية" tvg-logo="https://i.imgur.com/FUTqh2L.png",Inter TV
+https://d3k8wzt41aflvx.cloudfront.net/INTERTV/Live.m3u8
+#EXTINF:-1 group-title="رياضة أجنبية" tvg-logo="https://i.imgur.com/t35zhM9.png",L'Equipe
+https://dq37unyetkpcz.cloudfront.net/v1/master/3722c60a815c199d9c0ef36c5b73da68a62b09d1/cc-m04j89j7k5gtp/LEquipe_FR.m3u8
+#EXTINF:-1 group-title="رياضة أجنبية" tvg-logo="https://i.imgur.com/TQ4uJZk.png",M4 Sport
+http://88.212.7.14/live/uatlmvixrr/index.m3u8
+#EXTINF:-1 group-title="رياضة أجنبية" tvg-logo="https://i.imgur.com/TFXXcIB.png",MGG TV
+https://r.eu.cdn-redge.media/livehls/oeu/mt/live/mgg_tv/live.livx/playlist.m3u8
+#EXTINF:-1 group-title="رياضة أجنبية" tvg-logo="https://i.imgur.com/47X44DD.png",MadeinBO TV
+https://srvx1.selftv.video/dmchannel/live/playlist.m3u8
+#EXTINF:-1 group-title="رياضة أجنبية" tvg-logo="https://i.imgur.com/gAMQfUw.png",Milan TV
+http://team-tv.co:81/milan/index.m3u8
+#EXTINF:-1 group-title="رياضة أجنبية" tvg-logo="https://provider-static.plex.tv/epg/cms/production/23824964-562b-4498-9eaa-d6262cb7e0c3/Monster_Jam_Logo_on_Transparent_1500x1000_Casey_Murawski.png",Monster Jam
+https://4b9627c7.wurl.com/master/f36d25e7e52f1ba8d7e56eb859c636563214f541/UmFrdXRlblRWLWV1X01vbnN0ZXJKYW1fSExT/playlist.m3u8
+#EXTINF:-1 group-title="رياضة أجنبية" tvg-logo="https://i.imgur.com/SLrjImc.png",More Than Sports TV
+https://mts1.iptv-playoutcenter.de/mts/mts-web/playlist.m3u8
+#EXTINF:-1 group-title="رياضة أجنبية" tvg-logo="https://assets.antenaplay.ro/2024/10/25/HmBMStln2f1qwN0tAXpG.png",NBA AntenaPlay
+https://stream1.antenaplay.ro/promo/nba-meci/playlist.m3u8
+#EXTINF:-1 group-title="رياضة أجنبية" tvg-logo="https://upload.wikimedia.org/wikipedia/en/thumb/d/d2/NBA_TV.svg/960px-NBA_TV.svg.png",NBA TV
+https://amg00556-amg00556c3-firetv-us-6060.playouts.now.amagi.tv/playlist.m3u8
+#EXTINF:-1 group-title="رياضة أجنبية" tvg-logo="https://i.imgur.com/EzNf2Yx.png",NBC Sports NOW
+https://xumo-xumoent-vc-122-sjv70.fast.nbcuni.com/live/master.m3u8
+#EXTINF:-1 group-title="رياضة أجنبية" tvg-logo="https://assets.antenaplay.ro/2024/10/25/SN0nevshXwKDcZ2Tw1jm.png",NHL AntenaPlay
+https://stream1.antenaplay.ro/promo/nhl-27-2812/chunklist.m3u8
+#EXTINF:-1 group-title="رياضة أجنبية" tvg-logo="https://i.imgur.com/UNZ8bef.png",NHL Network
+https://nhl-firetv.amagi.tv/playlist.m3u8
+#EXTINF:-1 group-title="رياضة أجنبية" tvg-logo="https://i.imgur.com/2ByDyzL.png",Nautical Channel
+https://squirrel.cdn.plenitas.pro/nautical-es/hls/master.m3u8
+#EXTINF:-1 group-title="رياضة أجنبية" tvg-logo="https://upload.wikimedia.org/wikipedia/commons/thumb/d/de/ORF_Sport%2B.svg/960px-ORF_Sport%2B.svg.png",ORF Sport+
+https://test02.mdn.ors.at/orf/orfs/qxa/manifest.m3u8
+#EXTINF:-1 group-title="رياضة أجنبية" tvg-logo="https://i.imgur.com/gUxH97E.png",PBR RidePass
+https://amg17573-pbr-amg17573c1-vizio-us-6909.playouts.now.amagi.tv/playlist.m3u8
+#EXTINF:-1 group-title="رياضة أجنبية" tvg-logo="https://provider-static.plex.tv/epg/cms/production/96dd0531-b500-4bd4-93ca-763cbf46defe/1500x1000_PFL_SHIELD_DARK_BG_-_Allie_Dinsmore.png",PFL MMA
+https://a883593c.wurl.com/master/f36d25e7e52f1ba8d7e56eb859c636563214f541/UmFrdXRlblRWLWV1X1BGTE1NQV9ITFM/playlist.m3u8
+#EXTINF:-1 group-title="رياضة أجنبية" tvg-logo="https://i.imgur.com/736QREy.png",Pac-12 Insider
+https://pac12-firetv.amagi.tv/playlist.m3u8
+#EXTINF:-1 group-title="رياضة أجنبية",Persiana Fight
+https://fighthls.persiana.live/hls/stream.m3u8
+#EXTINF:-1 group-title="رياضة أجنبية" tvg-logo="https://pickleballtv.com/wp-content/themes/bootscore-child-main/img/logo/full-logo.svg",Pickleball TV
+https://amg27547-amg27547c1-amgplt0022.playout.now3.amagi.tv/playlist.m3u8
+#EXTINF:-1 group-title="رياضة أجنبية" tvg-logo="https://i.imgur.com/BURPHzI.png",Premier Sports
+https://amg19223-amg19223c3-amgplt0351.playout.now3.amagi.tv/playlist/amg19223-amg19223c3-amgplt0351/playlist.m3u8
+#EXTINF:-1 group-title="رياضة أجنبية" tvg-logo="https://i.imgur.com/UQeXWd2.png",Premier Sports 2
+https://amg19223-amg19223c4-amgplt0351.playout.now3.amagi.tv/playlist/amg19223-amg19223c4-amgplt0351/playlist.m3u8
+#EXTINF:-1 group-title="رياضة أجنبية" tvg-logo="https://provider-static.plex.tv/epg/cms/production/dd4e5871-4347-49e3-9ea1-a8770ea9c518/RACER_Intl_logo_1500x1000.png",RACER International
+https://amg00378-mavtv-amg00378c2-rakuten-us-1048.playouts.now.amagi.tv/playlist/amg00378-mavtvfast-motorsportsnetwork-rakutenus/playlist.m3u8
+#EXTINF:-1 group-title="رياضة أجنبية" tvg-logo="https://upload.wikimedia.org/wikipedia/en/7/74/Racer_Network.jpg",Racer Network
+https://amg00378-mavtv-amg00378c2-samsung-au-1790.playouts.now.amagi.tv/playlist/amg00378-mavtvfast-motorsportsnetwork-samsungau/playlist.m3u8
+#EXTINF:-1 group-title="رياضة أجنبية" tvg-logo="https://i.imgur.com/CurtYvn.png",Racer Select
+https://amg00378-amg00378c4-freelivesports-emea-5637.playouts.now.amagi.tv/playlist.m3u8
+#EXTINF:-1 group-title="رياضة أجنبية" tvg-logo="https://i.imgur.com/5pMo7dL.png",Real Madrid TV
+http://90.163.85.113:8093/stream/26/index.m3u8
+#EXTINF:-1 group-title="رياضة أجنبية" tvg-logo="https://i.imgur.com/5pMo7dL.png",Real Madrid TV English
+https://rmtv.akamaized.net/hls/live/2043154/rmtv-en-web/master.m3u8
+#EXTINF:-1 group-title="رياضة أجنبية" tvg-logo="https://i.imgur.com/BaEyZto.png",Realitatea Sportiva
+https://stream.realitatea.net/realitatea/sportiva_md/ts:playlist.m3u8
+#EXTINF:-1 group-title="رياضة أجنبية" tvg-logo="https://i.imgur.com/pbk8c4x.png",Spiler 1
+http://88.212.7.14/live/spiler1/index.m3u8
+#EXTINF:-1 group-title="رياضة أجنبية" tvg-logo="https://i.imgur.com/1e0VsVH.png",Spiler 2
+http://88.212.7.14/live/spiler2/index.m3u8
+#EXTINF:-1 group-title="رياضة أجنبية" tvg-logo="https://i.imgur.com/oAtcxNZ.png",Sport
+http://88.212.15.50/live/test_rtvs_sport_hevc/playlist.m3u8
+#EXTINF:-1 group-title="رياضة أجنبية" tvg-logo="https://i.imgur.com/X5X3tKC.png",Sport 1
+http://88.212.7.14/live/sport1_hun/index.m3u8
+#EXTINF:-1 group-title="رياضة أجنبية" tvg-logo="https://i.imgur.com/UxflVoU.png",Sport 2
+http://88.212.7.14/live/sport2_hun/index.m3u8
+#EXTINF:-1 group-title="رياضة أجنبية" tvg-logo="https://sptfm.ro/wp-content/uploads/2021/05/logo-sport-total-fm-01.png",Sport Total FM
+https://livesptfm.com/SPTFM/Live/playlist.m3u8
+#EXTINF:-1 group-title="رياضة أجنبية" tvg-logo="https://i.imgur.com/X5X3tKC.png",Sport1
+http://88.212.7.14/live/sport1_cz_avc_25p/playlist.m3u8
+#EXTINF:-1 group-title="رياضة أجنبية" tvg-logo="https://i.imgur.com/UxflVoU.png",Sport2
+http://88.212.7.14/live/sport2_cz_avc_25p/playlist.m3u8
+#EXTINF:-1 group-title="رياضة أجنبية" tvg-logo="https://i.imgur.com/0CJGGgd.png",Sportitalia
+https://amg01370-italiansportcom-sportitalia-rakuten-3hmdb.amagi.tv/hls/amagi_hls_data_rakutenAA-sportitalia-rakuten/CDN/master.m3u8
+#EXTINF:-1 group-title="رياضة أجنبية" tvg-logo="https://i.imgur.com/ulGKX30.png",SportsGrid
+https://sportsgrid-tribal.amagi.tv/playlist.m3u8
+#EXTINF:-1 group-title="رياضة أجنبية" tvg-logo="https://i.imgur.com/bVQBF6R.png",Strongman
+https://rightsboosterltd-scl-2-eu.rakuten.wurl.tv/playlist.m3u8
+#EXTINF:-1 group-title="رياضة أجنبية" tvg-logo="https://provider-static.plex.tv/epg/cms/production/80fb7204-c306-4759-a0d7-c4e829650c22/StrongmanChampionsLeague_Channel-Logo-Light-1500px.png",Strongman Champions League
+https://rightsboosterltd-scl-1-be.samsung.wurl.tv/playlist.m3u8
+#EXTINF:-1 group-title="رياضة أجنبية" tvg-logo="https://i.imgur.com/eFZh7aG.png",Swerve Combat
+https://linear-253.frequency.stream/mt/roku/253/hls/master/playlist.m3u8
+#EXTINF:-1 group-title="رياضة أجنبية" tvg-logo="https://i.imgur.com/4GmuJMD.png",TAP Sports
+https://amg19223-amg19223c2-amgplt0351.playout.now3.amagi.tv/playlist/amg19223-amg19223c2-amgplt0351/playlist.m3u8
+#EXTINF:-1 group-title="رياضة أجنبية" tvg-logo="https://i.imgur.com/3zHdkYG.png",TJK TV
+https://tjktv-live.tjk.org/tjktv.m3u8
+#EXTINF:-1 group-title="رياضة أجنبية" tvg-logo="https://i.imgur.com/ELXmaqg.png",TR Sport
+https://livetr.teleromagna.it/mia/live/playlist.m3u8
+#EXTINF:-1 group-title="رياضة أجنبية" tvg-logo="https://i.imgur.com/JUZDOCO.png",TVP Sport
+http://91.226.96.110:5555/tvpsport/index.m3u8
+#EXTINF:-1 group-title="رياضة أجنبية" tvg-logo="https://upload.wikimedia.org/wikipedia/commons/thumb/9/93/TVR_Sport_Logo_2023.svg/960px-TVR_Sport_Logo_2023.svg.png",TVR Sport
+https://tvr-sport.lg.mncdn.com/tvrsport/smil:tvrsport.smil/playlist.m3u8
+#EXTINF:-1 group-title="رياضة أجنبية" tvg-logo="https://i.imgur.com/tsljAnY.png",Tennis Channel
+https://cdn-ue1-prod.tsv2.amagi.tv/linear/amg01444-tennischannelth-tennischannelnl-samsungnl/playlist.m3u8
+#EXTINF:-1 group-title="رياضة أجنبية" tvg-logo="https://image-resizer-cloud-cdn.api.cms.amdvids.com/image/7382296F-97F6-4450-B77B-8FE331FC04F6/3-1x1.png",Tennis Channel 2
+https://amg01444-tennischannel-amg01444c2-vizio-us-2327.playouts.now.amagi.tv/playlist.m3u8
+#EXTINF:-1 group-title="رياضة أجنبية" tvg-logo="https://i.imgur.com/xwntWOP.png",The Cowboy Channel Canada
+https://amg17292-amg17292c1-distrotv-us-4170.playouts.now.amagi.tv/playlist/amg17292-tetonridgellc-tetonridgefast-distrotvus/playlist.m3u8
+#EXTINF:-1 group-title="رياضة أجنبية" tvg-logo="https://i.imgur.com/FabFP5A.png",Trace Sport Stars
+https://lightning-tracesport-samsungau.amagi.tv/playlist.m3u8
+#EXTINF:-1 group-title="رياضة أجنبية" tvg-logo="https://upload.wikimedia.org/wikipedia/commons/thumb/5/54/TyC_Sports_logo.svg/960px-TyC_Sports_logo.svg.png",TyC Sports
+https://amg26268-amg26268c14-freelivesports-emea-10267.playouts.now.amagi.tv/ts-us-e2-n2/playlist/amg26268-sportsstudio-tycsports-freelivesportsemea/playlist.m3u8
+#EXTINF:-1 group-title="رياضة أجنبية" tvg-logo="https://i.imgur.com/LmkNt3v.png",Unbeaten
+https://unbeaten-tcl.amagi.tv/playlist.m3u8
+#EXTINF:-1 group-title="رياضة أجنبية" tvg-logo="https://i.imgur.com/6EGV2eo.png",Vinx TV
+https://live.enfoque.media:5443/live/streams/vinxtv.m3u8
+#EXTINF:-1 group-title="رياضة أجنبية" tvg-logo="https://provider-static.plex.tv/epg/cms/production/acf3d1d8-c53e-49ca-86e9-0d9410b106b4/Willow_Sports_dark_Background_1500_1000_color.png",Willow Sports
+https://amg01269-amg01269c1-firetv-us-5377.playouts.now.amagi.tv/playlist.m3u8
+#EXTINF:-1 group-title="رياضة أجنبية" tvg-logo="https://i.imgur.com/98kLMjj.png",World Poker Tour
+https://amg00477-samsungelectron-worldpokertour-samsunguk-81igb.amagi.tv/playlist/amg00477-samsungelectron-worldpokertour-samsunguk/playlist.m3u8
+#EXTINF:-1 group-title="رياضة أجنبية" tvg-logo="https://i.imgur.com/lta5Mog.png",World of Freesports
+https://mainstreammedia-worldoffreesportsintl-rakuten.amagi.tv/hls/amagi_hls_data_rakutenAA-mainstreammediafreesportsintl-rakuten/CDN/master.m3u8
+#EXTINF:-1 group-title="رياضة أجنبية" tvg-logo="https://upload.wikimedia.org/wikipedia/en/9/9d/Talksport_logo.png",talkSPORT
+https://af7a8b4e.wurl.com/master/f36d25e7e52f1ba8d7e56eb859c636563214f541/TEctZ2JfdGFsa1NQT1JUX0hMUw/playlist.m3u8
+#EXTINF:-1 group-title="أفلام عربية" tvg-logo="https://i.imgur.com/cTLj7Yt.png",Aflam
+https://shd-amg-fast.edgenextcdn.net/tx001/playlist.m3u8
+#EXTINF:-1 group-title="أفلام عربية" tvg-logo="https://i.imgur.com/n9mSHuP.png",MBC 2
+http://185.9.2.18/chid_375/index.m3u8
+#EXTINF:-1 group-title="أفلام عربية" tvg-logo="https://i.imgur.com/TTAGFHG.png",MBC Bollywood
+https://shd-gcp-live.edgenextcdn.net/live/bitmovin-mbc-bollywood/546eb40d7dcf9a209255dd2496903764/index.m3u8
+#EXTINF:-1 group-title="أفلام عربية" tvg-logo="https://i.imgur.com/NIVhISa.png",Movies Action
+https://shd-amg-fast.edgenextcdn.net/tx011/playlist.m3u8
+#EXTINF:-1 group-title="أفلام عربية" tvg-logo="https://i.imgur.com/JWihdcl.png",Movies Thriller
+https://shd-amg-fast.edgenextcdn.net/tx012/playlist.m3u8
+#EXTINF:-1 group-title="أفلام عربية" tvg-logo="https://i.imgur.com/FasJFMM.png",Nile Drama
+http://185.9.2.18/chid_352/index.m3u8
+#EXTINF:-1 group-title="أفلام عربية" tvg-logo="https://i.imgur.com/dGlKoLW.png",Rotana Cinema Egypt
+https://rotana.hibridcdn.net/rotananet/cinemamasr_net-7Y83PP5adWixDF93/playlist.m3u8
+#EXTINF:-1 group-title="أفلام عربية" tvg-logo="https://i.imgur.com/pGgp38I.png",Rotana Cinema KSA
+https://r.eu.cdn-redge.media/livehls/oeu/mt/live/rotana_cinema/live.livx/playlist.m3u8
+#EXTINF:-1 group-title="أفلام عربية" tvg-logo="https://i.imgur.com/ZxknutA.png",Zee Aflam
+https://amg01117-amg01117c7-amgplt0643.playout.now3.amagi.tv/ts-eu-w1-n2/playlist/amg01117-amg01117c7-amgplt0643/playlist.m3u8?ads.appname=[APP_NAME]&ads.appstoreurl=[APP_STOREURL]&ads.appversion=[APP_VERSION]&ads.bundleid=[APP_BUNDLE]&ads.country=[COUNTRY]&ads.deviceid=[DEVICE_ID]&ads.devicemake=[DEVICE_MAKE]&ads.devicemodel=[DEVICE_MODEL]&ads.devicetype=[DEVICE_TYPE]&ads.dmake=[DEVICE_MAKE]&ads.donotsell=[DNS]&ads.fck=[FCK]&ads.gdpr=[GDPR]&ads.gdprconsent=[GDPR_CONSENT]&ads.givn=[NONCE]&ads.hoteltype=[HOTEL_TYPE]&ads.ifa=[IFA]&ads.ifatype=[IFA_TYPE]&ads.ip=[IP]&ads.lat=[LMT]&ads.targetad=[TARGETAD_ALLOWED]&ads.ua=[UA]&ads.usprivacy=[US_PRIVACY]&ads.viewsize=[VIEWSIZE]&coppa=0&network_name=REPLACE_ME
+#EXTINF:-1 group-title="أفلام أجنبية" tvg-logo="https://dvdh7g0f0hwck.cloudfront.net/assets/images/channel/%26TV_Transparent_c5cc189b-8493-48d2-b07c-3fa4f92d754a.png",&TV
+https://3f56f997.wurl.com/master/f36d25e7e52f1ba8d7e56eb859c636563214f541/U2Ftc3VuZy1nYl9BbmRUVl9ITFM/playlist.m3u8
+#EXTINF:-1 group-title="أفلام أجنبية" tvg-logo="https://provider-static.plex.tv/epg/cms/production/bcfb9977-809f-49ae-acc7-430f2c6ffb26/50CentAction_Logo_1500x1000_DarkBG_-_Chris_Connors.png",50 Cent Action
+https://amg00353-amg00353c49-vizio-us-7989.playouts.now.amagi.tv/playlist.m3u8
+#EXTINF:-1 group-title="أفلام أجنبية" tvg-logo="https://i.imgur.com/EVD0aIt.png",AMC Thrillers
+https://amc-rushbyamc-1-us.vizio.wurl.tv/playlist.m3u8
+#EXTINF:-1 group-title="أفلام أجنبية" tvg-logo="https://i.imgur.com/5pOZQB4.png",ARTFLIX Movie Classics
+https://amogonetworx-artflix-1-nl.samsung.wurl.tv/playlist.m3u8
+#EXTINF:-1 group-title="أفلام أجنبية" tvg-logo="https://i.imgur.com/Zv9VsVq.png",Action
+https://r.eu.cdn-redge.media/livehls/oeu/mt/live/action/live.livx/playlist.m3u8
+#EXTINF:-1 group-title="أفلام أجنبية" tvg-logo="https://upload.wikimedia.org/wikipedia/commons/8/88/Action24-logo-small.png",Action 24
+http://actionlive.siliconweb.com/actionabr/actiontv/playlist.m3u8
+#EXTINF:-1 group-title="أفلام أجنبية" tvg-logo="https://direct.animationvideophoto.fr/logo/logo-webtv.png",AnimationVideoPhoto WebTV
+https://direct.animationvideophoto.fr/avptv/auto/index.m3u8
+#EXTINF:-1 group-title="أفلام أجنبية" tvg-logo="https://upload.wikimedia.org/wikipedia/commons/thumb/b/bc/Atrescine_logo.svg/960px-Atrescine_logo.svg.png",Atrescine
+http://138.59.177.78:9999/play/a0fv/index.m3u8
+#EXTINF:-1 group-title="أفلام أجنبية" tvg-logo="https://ltsk-cdn.s3.eu-west-1.amazonaws.com/jumpstart/Temp_Live/cdn/HLS/Channel/transparentImages/Bhojpuri%20Cinema.png",Bhojpuri Cinema
+https://amg01448-samsungin-enterr10bhojpuri-samsungin-ad-fv.amagi.tv/playlist/amg01448-samsungin-enterr10bhojpuri-samsungin/playlist.m3u8
+#EXTINF:-1 group-title="أفلام أجنبية" tvg-logo="https://i.imgur.com/ugPo6ca.png",Bollywood Classic
+https://hls02ns.antenaplay.ro/hls/bollywood-sd/index.m3u8
+#EXTINF:-1 group-title="أفلام أجنبية" tvg-logo="https://upload.wikimedia.org/wikipedia/commons/thumb/c/c7/Logo-bom.svg/960px-Logo-bom.svg.png",Bom Cine
+https://squirrel.cdn.plenitas.pro/bomcine/hls/master.m3u8
+#EXTINF:-1 group-title="أفلام أجنبية" tvg-logo="https://i.imgur.com/b3Ospym.png",Cine Friki
+https://d2mr4fu91mjx9m.cloudfront.net/v1/master/3722c60a815c199d9c0ef36c5b73da68a62b09d1/cc-rb0tx75ojbc5u/CineFriki_ES.m3u8
+#EXTINF:-1 group-title="أفلام أجنبية" tvg-logo="https://i.imgur.com/YnUZd3W.png",Cine Nanar
+https://zylo-cinenanar-rakuten.amagi.tv/playlist.m3u8
+#EXTINF:-1 group-title="أفلام أجنبية" tvg-logo="https://i.imgur.com/2UROzSc.png",Cine Western
+https://d2nq34q0i1r3la.cloudfront.net/v1/master/3722c60a815c199d9c0ef36c5b73da68a62b09d1/cc-awohw8g217ho8/CineWestern_ES.m3u8
+#EXTINF:-1 group-title="أفلام أجنبية" tvg-logo="https://cdn.gamma.app/tfnglu66dwji8hw/d36b2d5c45a544749b3739d46fb119cc/original/CineWow.png",CineWow
+https://hls01ns.antenaplay.ro/hls/cinewow-sd/index.m3u8
+#EXTINF:-1 group-title="أفلام أجنبية" tvg-logo="https://assets.antenaplay.ro/2026/03/10/RMNdkVBCTNfsogsYqHaB.png",Cinemaraton Plus
+https://hls02ns.antenaplay.ro/hls/cinemaraton-plus-hd/index.m3u8
+#EXTINF:-1 group-title="أفلام أجنبية" tvg-logo="https://i.imgur.com/xaCyyDd.png",Cinevault 80s
+https://gsn-cinevault-80s-2-us.roku.wurl.tv/playlist.m3u8
+#EXTINF:-1 group-title="أفلام أجنبية" tvg-logo="https://provider-static.plex.tv/epg/cms/production/234d5377-ab07-41bf-acd6-34c17c1c051a/EbonyTV_Plex_Logo_Light_1500x1000.png",Ebony TV by Lionsgate
+https://amg00353-lionsgatestudios-amg00353c12-vizio-us-1086.playouts.now.amagi.tv/playlist.m3u8
+#EXTINF:-1 group-title="أفلام أجنبية" tvg-logo="https://i.imgur.com/MP34aaj.png",Emotion L
+https://rakutenaa-zylo-emotional-rakuten-r1zkm.amagi.tv/playlist/rakutenAA-zylo-emotional-rakuten/playlist.m3u8
+#EXTINF:-1 group-title="أفلام أجنبية" tvg-logo="https://i.imgur.com/jaKRnzU.png",Film Cafe
+http://88.212.7.14/live/film_cafe/index.m3u8
+#EXTINF:-1 group-title="أفلام أجنبية" tvg-logo="https://i.imgur.com/OBYuY3S.png",Film+
+http://88.212.15.50/live/test_film_plus_25p/playlist.m3u8
+#EXTINF:-1 group-title="أفلام أجنبية" tvg-logo="https://i.imgur.com/X5N8CHf.png",Film4
+http://88.212.7.14/live/film4_hun/index.m3u8
+#EXTINF:-1 group-title="أفلام أجنبية" tvg-logo="https://i.imgur.com/Hnwsh5d.png",FilmUADrama
+https://dash2.antik.sk/live/test_film_drama_atktv/playlist.m3u8
+#EXTINF:-1 group-title="أفلام أجنبية" tvg-logo="https://i.imgur.com/Hiz2OyC.png",Filmex
+https://filmex-filmex-xumo.amagi.tv/playlist.m3u8
+#EXTINF:-1 group-title="أفلام أجنبية" tvg-logo="https://i.imgur.com/D3dj4mv.png",Filmex Clasico
+https://filmex-filmexclasico-xumo.amagi.tv/playlist.m3u8
+#EXTINF:-1 group-title="أفلام أجنبية" tvg-logo="https://d2n0069hmnqmmx.cloudfront.net/epgdata/1.0/newchanlogos/512/512/skychb3709.png",GREAT! movies
+https://amg01753-narrativeuk-amg01753c3-lg-gb-1833.playouts.now.amagi.tv/playlist/amg01753-narrativeuk-greatmovies-lggb/playlist.m3u8
+#EXTINF:-1 group-title="أفلام أجنبية" tvg-logo="https://d2n0069hmnqmmx.cloudfront.net/epgdata/1.0/newchanlogos/512/512/skychb3643.png",GREAT! romance
+https://amg01753-narrativeuk-amg01753c2-lg-gb-1832.playouts.now.amagi.tv/playlist/amg01753-narrativeuk-greatchristmas-lggb/playlist.m3u8
+#EXTINF:-1 group-title="أفلام أجنبية",Grand Cinema
+https://gcinemahls.wns.live/hls/stream.m3u8
+#EXTINF:-1 group-title="أفلام أجنبية" tvg-logo="https://i.imgur.com/wFqhK3p.png",Grjngo Western Movies
+https://amogonetworx-grjngo-3-dk.samsung.wurl.tv/playlist.m3u8
+#EXTINF:-1 group-title="أفلام أجنبية" tvg-logo="https://i.imgur.com/ZYNQuf1.png",Groovy TV
+http://web.onair-radio.eu:1935/groovytv/groovytv/playlist.m3u8
+#EXTINF:-1 group-title="أفلام أجنبية" tvg-logo="https://provider-static.plex.tv/epg/cms/production/3ed082aa-5659-4fd0-8775-22613a65f924/HerSphere_1500x1000_Logo_Dark.png",HerSphere
+https://amg00353-lionsgatestudios-amg00353c3-vizio-us-802.playouts.now.amagi.tv/playlist/amg00353-lionsgatetvfast-hersphere-vizious/playlist.m3u8
+#EXTINF:-1 group-title="أفلام أجنبية" tvg-logo="https://i.imgur.com/4t5JQLY.png",Hero
+https://live-fi.tvkaista.net/hero/live.m3u8?hd=true
+#EXTINF:-1 group-title="أفلام أجنبية" tvg-logo="https://img1.wsimg.com/isteam/ip/31e9f2fb-aa91-4437-b7ce-f34ad0f7e457/blob-c09ea31.png",KCM
+https://amg02159-amg02159c7-samsung-in-4001.playouts.now.amagi.tv/playlist/amg02159-kcglobal-kcm-samsungin/playlist.m3u8
+#EXTINF:-1 group-title="أفلام أجنبية" tvg-logo="https://upload.wikimedia.org/wikipedia/commons/thumb/8/80/Kino_Barrandov_logo.png/960px-Kino_Barrandov_logo.png",Kino Barrandov
+http://88.212.15.50/live/test_kino_barrandov_sd_hevc50/playlist.m3u8
+#EXTINF:-1 group-title="أفلام أجنبية" tvg-logo="https://i.imgur.com/CZViCwB.jpg",Kuriakos Cine
+https://w2.manasat.com/kcine/smil:kcine.smil/playlist.m3u8
+#EXTINF:-1 group-title="أفلام أجنبية" tvg-logo="https://i.imgur.com/p16HNIM.png",Made In Hollywood
+https://connection3-ent-nz.samsung.wurl.tv/playlist.m3u8
+#EXTINF:-1 group-title="أفلام أجنبية" tvg-logo="https://i.imgur.com/cXajs8V.png",Magyar Mozi TV
+http://88.212.7.14/live/mozi/index.m3u8
+#EXTINF:-1 group-title="أفلام أجنبية" tvg-logo="https://images.fubo.tv/station_logos/maverick_black_cinema_c.png",Maverick Black Cinema
+https://maverick-maverick-black-cinema-3-us.roku.wurl.tv/playlist.m3u8
+#EXTINF:-1 group-title="أفلام أجنبية" tvg-logo="https://i.imgur.com/0sfk3yp.png",MovieSphere
+https://amg00353-lionsgatefilmsi-moviesphereaus-samsungau-7qzhf.amagi.tv/playlist/amg00353-lionsgatefilmsi-moviesphereaus-samsungau/playlist.m3u8
+#EXTINF:-1 group-title="أفلام أجنبية" tvg-logo="https://upload.wikimedia.org/wikipedia/commons/thumb/8/87/MovieSphere_Gold_2025_logo.svg/500px-MovieSphere_Gold_2025_logo.svg.png",MovieSphere Gold
+https://cdn-uw2-prod.tsv2.amagi.tv/linear/amg01438-ewscrippscompan-ionmystery-tablo/playlist.m3u8
+#EXTINF:-1 group-title="أفلام أجنبية" tvg-logo="https://i.imgur.com/LtCnPFJ.png",Mozi+
+http://88.212.7.14/live/mozi_plusz/index.m3u8
+#EXTINF:-1 group-title="أفلام أجنبية" tvg-logo="https://i.imgur.com/NMifecQ.png",Moziverzum
+http://88.212.7.14/live/moziverzum/index.m3u8
+#EXTINF:-1 group-title="أفلام أجنبية" tvg-logo="https://i.imgur.com/aiGQtzI.png",MyTime Movie Network
+https://appletree-mytime-samsungbrazil.amagi.tv/playlist.m3u8
+#EXTINF:-1 group-title="أفلام أجنبية" tvg-logo="https://i.imgur.com/HYgxPVQ.png",MyTime Movie Network East
+https://appletree-mytimeau-samsung.amagi.tv/playlist.m3u8
+#EXTINF:-1 group-title="أفلام أجنبية" tvg-logo="https://i.imgur.com/IxtGpti.png",Nolly Africa
+https://amg02784-amg02784c2-amgplt0002.playout.now3.amagi.tv/ts-eu-w1-n2/playlist/amg02784-amg02784c2-amgplt0002/playlist.m3u8
+#EXTINF:-1 group-title="أفلام أجنبية" tvg-logo="https://assets.antenaplay.ro/2026/03/10/fX5tvuPLymvvR8lQmwO7.png",Nostalgia TV
+https://hls02ns.antenaplay.ro/hls/nostalgia-hd/index.m3u8
+#EXTINF:-1 group-title="أفلام أجنبية" tvg-logo="https://provider-static.plex.tv/epg/cms/production/f162df8b-6532-43fe-9202-83a658090651/OuterSphere_1500x1000_Logo_Dark_-_Chris_Connors__1_.png",OuterSphere
+https://amg00353-amg00353c17-vizio-us-2569.playouts.now.amagi.tv/playlist/amg00353-lionsgatetvfast-outersphere-vizious/playlist.m3u8
+#EXTINF:-1 group-title="أفلام أجنبية" tvg-logo="https://i.imgur.com/hgIro9r.png",Persiana Cinema
+https://cinehls.persiana.live/hls/stream.m3u8
+#EXTINF:-1 group-title="أفلام أجنبية" tvg-logo="https://i.imgur.com/lMZsuWi.png",Persiana Family
+https://familyhls.persiana.live/hls/stream.m3u8
+#EXTINF:-1 group-title="أفلام أجنبية" tvg-logo="https://i.imgur.com/vqrrpBi.png",Persiana Iranian
+https://irhls.persiana.live/hls/stream.m3u8
+#EXTINF:-1 group-title="أفلام أجنبية" tvg-logo="https://i.imgur.com/si2ZnIA.png",Persiana Korea
+https://korhls.persiana.live/hls/stream.m3u8
+#EXTINF:-1 group-title="أفلام أجنبية" tvg-logo="https://i.imgur.com/0xttibX.png",Persiana Plus
+https://euhls.persiana.live/hls/stream.m3u8
+#EXTINF:-1 group-title="أفلام أجنبية" tvg-logo="https://www.tablotv.com/wp-content/uploads/2025/05/PureFlixTV_black.png",Pure Flix TV
+https://amg01884-gac-amg01884c1-vizio-us-5495.playouts.now.amagi.tv/playlist.m3u8
+#EXTINF:-1 group-title="أفلام أجنبية" tvg-logo="https://i.imgur.com/0FjxXU9.png",Rai Movie
+http://team-tv.co:81/raimovie/index.m3u8
+#EXTINF:-1 group-title="أفلام أجنبية" tvg-logo="https://www.sabantv.net/images/genel/logo_20260607_151024_1962.png",Saban TV
+https://radyotelekomtv.com/player/m3u8/f602c115ad39b05b388785cd07bb0027/f602c115ad39b05b388785cd07bb0027.m3u8
+#EXTINF:-1 group-title="أفلام أجنبية" tvg-logo="https://www.bgr.com/bgr/entertainment/freevee-added-5-spooky-new-live-channels-just-in-time-for-halloween/Scares-by-Shudder.jpg",Scares by Shudder
+https://amc-scaresbyshudder-1-us.vizio.wurl.tv/playlist.m3u8
+#EXTINF:-1 group-title="أفلام أجنبية" tvg-logo="https://i.imgur.com/tGmKbil.png",ScreamIN
+https://rakutenaa-zylo-screamin-rakuten-p11ej.amagi.tv/playlist/rakutenAA-zylo-screamin-rakuten/playlist.m3u8
+#EXTINF:-1 group-title="أفلام أجنبية" tvg-logo="https://i.imgur.com/RO4AM4b.png",Sony One Favoris
+https://49d735318d6b4c30a24a7997ea594e1b.mediatailor.us-west-2.amazonaws.com/v1/master/ba62fe743df0fe93366eba3a257d792884136c7f/LINEAR-820-FR-SONYONEFAVORIS-LG_FR/playlist.m3u8
+#EXTINF:-1 group-title="أفلام أجنبية" tvg-logo="https://i.imgur.com/pXsZEsR.png",Sony One Hits Action
+https://5098a8b860504a3690fd2e7c0a18d68f.mediatailor.us-west-2.amazonaws.com/v1/master/ba62fe743df0fe93366eba3a257d792884136c7f/LINEAR-817-FR-SONYONEHITSACTION-LG_FR/playlist.m3u8
+#EXTINF:-1 group-title="أفلام أجنبية" tvg-logo="https://i.imgur.com/8sHuxxS.png",Sony One Hits Comedie
+https://7aa9671895264ec9a384dfed1b992171.mediatailor.us-west-2.amazonaws.com/v1/master/ba62fe743df0fe93366eba3a257d792884136c7f/LINEAR-818-FR-SONYONEHITSCOMDIE-LG_FR/playlist.m3u8
+#EXTINF:-1 group-title="أفلام أجنبية" tvg-logo="https://upload.wikimedia.org/wikipedia/commons/thumb/8/8a/Squirrel_TV_logo.svg/960px-Squirrel_TV_logo.svg.png",Squirrel
+https://squirrel.cdn.plenitas.pro/squirrel-es/hls/master.m3u8
+#EXTINF:-1 group-title="أفلام أجنبية" tvg-logo="https://i.imgur.com/4CJIDKQ.png",TF1 Series Films
+https://r.eu.cdn-redge.media/livehls/oeu/mt/live/tf1_series_films/live.livx/playlist.m3u8
+#EXTINF:-1 group-title="أفلام أجنبية" tvg-logo="https://i.imgur.com/JCpFAll.png",Tribeca Channel
+https://amg02042-amg02042c43-vizio-us-11531.playouts.now.amagi.tv/playlist.m3u8
+#EXTINF:-1 group-title="أفلام أجنبية" tvg-logo="https://static.wikia.nocookie.net/logopedia/images/0/0f/Viasat_Kino_2025.svg/revision/latest?cb=20250506205346",Viasat Kino
+http://91.235.165.117:8001/play/a055/index.m3u8
+#EXTINF:-1 group-title="أفلام أجنبية" tvg-logo="https://static.wikia.nocookie.net/logopedia/images/c/c7/WarnerTV_2021.svg/revision/latest/scale-to-width-down/1000?cb=20230818123400",Warner TV
+http://88.212.15.50/live/warner_tv/index.m3u8
+#EXTINF:-1 group-title="أفلام أجنبية" tvg-logo="https://i.imgur.com/GYw6dpI.png",wedotv Movies
+https://videosolu-w4freemovies-samsunguk-jpmp3.amagi.tv/playlist/videosolu-w4freemovies-samsunguk/playlist.m3u8
+#EXTINF:-1 group-title="أخبار عربية" tvg-logo="https://i.imgur.com/vyVEXYL.png",AL24 News
+https://cdn.live.easybroadcast.io/abr_corp/66_al24_u4yga6h/corp/66_al24_u4yga6h_240p/chunks.m3u8
+#EXTINF:-1 group-title="أخبار عربية" tvg-logo="https://i.imgur.com/1vqhmNz.png",ALWifak News TV
+http://alwifaklive.info:1935/live/myStream/playlist.m3u8
+#EXTINF:-1 group-title="أخبار عربية" tvg-logo="https://i.imgur.com/aAGjAoW.png",Al Alam Al Yawm
+https://mn-nl.mncdn.com/mekameleen/smil:mekameleentv.smil/chunklist_b928000.m3u8
+#EXTINF:-1 group-title="أخبار عربية" tvg-logo="https://i.ibb.co/fVfP7Yvy/en-night-logo.png",Al Arabiya English
+https://live.alarabiya.net/alarabiapublish/english/playlist_dvr.m3u8
+#EXTINF:-1 group-title="أخبار عربية" tvg-logo="https://i.imgur.com/Hoc3cfO.png",Al Arabiya Programs
+https://live.alarabiya.net/alarabiapublish/aaprograms.smil/playlist.m3u8
+#EXTINF:-1 group-title="أخبار عربية" tvg-logo="https://i.imgur.com/YMqWEe4.png",Al Araby TV
+https://live.kwikmotion.com/alaraby1live/alaraby_abr/playlist.m3u8
+#EXTINF:-1 group-title="أخبار عربية" tvg-logo="https://i.imgur.com/Gp5mNea.png",Al Araby TV 2
+https://stream.ads.ottera.tv/playlist.m3u8?network_id=5617
+#EXTINF:-1 group-title="أخبار عربية" tvg-logo="https://i.imgur.com/WcRlHQm.png",Al Ekhbariya
+https://shd-gcp-live.edgenextcdn.net/live/bitmovin-al-ekhbaria/297b3ef1cd0633ad9cfba7473a686a06/index.m3u8
+#EXTINF:-1 group-title="أخبار عربية" tvg-logo="https://i.imgur.com/ga6NXb9.png",Al Ghad TV
+https://eazyvwqssi.erbvr.com/alghadtv/alghadtv.m3u8
+#EXTINF:-1 group-title="أخبار عربية" tvg-logo="https://i.imgur.com/De4SEWE.png",Al Hadath
+https://av.alarabiya.net/alarabiapublish/alhadath.smil/playlist.m3u8
+#EXTINF:-1 group-title="أخبار عربية" tvg-logo="https://i.imgur.com/feQTXeZ.jpg",Al Iraqia News
+https://imn-live.esite-lab.com/hls/iraqia-news.m3u8
+#EXTINF:-1 group-title="أخبار عربية" tvg-logo="https://i.imgur.com/miq8O1Q.png",Al Jazeera 2
+https://live-hls-web-aja2-gcp.thehlive.com/AJA2/index.m3u8
+#EXTINF:-1 group-title="أخبار عربية" tvg-logo="https://i.imgur.com/DfJI4t5.png",Al Jazeera Mubasher
+https://live-hls-apps-ajm-fa.getaj.net/AJM/index.m3u8
+#EXTINF:-1 group-title="أخبار عربية" tvg-logo="https://i.imgur.com/DfJI4t5.png",Al Jazeera Mubasher 24
+https://live-hls-apps-ajm24-fa.getaj.net/AJM24/index.m3u8
+#EXTINF:-1 group-title="أخبار عربية" tvg-logo="https://i.imgur.com/DfJI4t5.png",Al Jazeera Mubasher Broadcast 2
+https://live-hls-apps-ajm2-fa.getaj.net/AJM2/index.m3u8
+#EXTINF:-1 group-title="أخبار عربية" tvg-logo="https://play-lh.googleusercontent.com/FHPrsr391mPFqKfTq6ZdvWPZNVfsZeTAVQ8rjQF-NosnRdNipUy5xa43RWkiF4tGcQU",Al Masar TV
+https://starmenajo.com/hls/almasar/index.m3u8
+#EXTINF:-1 group-title="أخبار عربية" tvg-logo="https://i.imgur.com/6G6fxs5.png",Al Mashhad
+https://amg30483-amg30483c23-amgplt0794.playout.now3.amagi.tv/ts-ap-s1-n1/playlist/amg30483-amg30483c23-amgplt0794/playlist.m3u8?ads.appname=[APP_NAME]&ads.appstoreurl=[APP_STOREURL]&ads.appversion=[APP_VERSION]&ads.bundleid=[APP_BUNDLE]&ads.coppa=0&ads.country=[COUNTRY]&ads.deviceid=[DEVICE_ID]&ads.devicemake=[DEVICE_MAKE]&ads.devicemodel=[DEVICE_MODEL]&ads.devicetype=[DEVICE_TYPE]&ads.donotsell=[DNS]&ads.fck=[FCK]&ads.gdpr=[GDPR]&ads.gdprconsent=[GDPR_CONSENT]&ads.givn=[NONCE]&ads.ic=[IC]&ads.ifa=[IFA]&ads.ifatype=[IFA_TYPE]&ads.ip=[IP]&ads.lat=[LMT]&ads.network_name=[networkname]&ads.targetad=[TARGETAD_ALLOWED]&ads.ua=[UA]&ads.usprivacy=[US_PRIVACY]&ads.viewsize=[VIEWSIZE]
+#EXTINF:-1 group-title="أخبار عربية" tvg-logo="https://i.imgur.com/V055t5e.png",Al Masirah
+https://live.cdnbridge.tv/Almasirah/Almasirah_all/playlist.m3u8
+#EXTINF:-1 group-title="أخبار عربية" tvg-logo="https://i.imgur.com/0xHb3XM.jpg",Al Masirah Mubacher
+https://live2.cdnbridge.tv/AlmasirahMubasher/Mubasher_All/playlist.m3u8
+#EXTINF:-1 group-title="أخبار عربية" tvg-logo="https://i.imgur.com/GtQOKeW.png",Al Mayadeen TV
+https://mdnlv.cdn.octivid.com/almdn/smil:mpegts.stream.smil/playlist.m3u8
+#EXTINF:-1 group-title="أخبار عربية" tvg-logo="https://i.imgur.com/c2bwn4G.png",Al Najah News
+https://streaming.najah.edu:8443/hls/AlNajah.m3u8
+#EXTINF:-1 group-title="أخبار عربية" tvg-logo="https://i.imgur.com/PeAcXB9.png",Al Sharqiya News
+https://indexforce.com/newshighres/mystream/playlist.m3u8
+#EXTINF:-1 group-title="أخبار عربية" tvg-logo="https://i.imgur.com/rBixF3P.png",Al Yaum TV
+https://hlspackager.akamaized.net/live/DB/ALYAUM_TV/HLS/ALYAUM_TV.m3u8
+#EXTINF:-1 group-title="أخبار عربية" tvg-logo="https://i.imgur.com/sOQLV7L.png",Al-Manar
+https://edge.fastpublish.me/live/index.m3u8
+#EXTINF:-1 group-title="أخبار عربية" tvg-logo="https://i.imgur.com/WQKYPKD.png",Alalam News Channel Syria
+http://live2.alalam.ir/alalam.m3u8
+#EXTINF:-1 group-title="أخبار عربية" tvg-logo="https://shahid.mbc.net/mediaObject/a4c125db-ede8-4970-9eed-963948c78651?height=auto&width=512&croppingPoint=&version=1&type=png",Alarabiya
+https://live.alarabiya.net/alarabiapublish/alarabiya.smil/playlist.m3u8
+#EXTINF:-1 group-title="أخبار عربية" tvg-logo="https://i.imgur.com/YPj6kXq.png",Alghadeer TV
+https://sd343444.vodu.store:3356/live/Alghadeer/index.m3u8
+#EXTINF:-1 group-title="أخبار عربية" tvg-logo="https://i.imgur.com/YTyCBvB.png",Altaghier TV
+https://jmc-live.ercdn.net/altaghier/altaghier.m3u8
+#EXTINF:-1 group-title="أخبار عربية" tvg-logo="https://i.imgur.com/aMxID9Q.png",Alzarga TV
+https://dark-shape-0af9.maburahma21.workers.dev/live/8181.m3u8
+#EXTINF:-1 group-title="أخبار عربية" tvg-logo="https://i.imgur.com/yHZXPcn.png",Anwar TV2
+https://cloud.odysee.live/content/f92670235a1ce2bce4cf77671cc4dcc2188baa1d/master.m3u8
+#EXTINF:-1 group-title="أخبار عربية" tvg-logo="https://i.imgur.com/bqRC3sl.png",Asharq News
+https://live-news.asharq.com/asharq.m3u8
+#EXTINF:-1 group-title="أخبار عربية" tvg-logo="https://i.imgur.com/M6K8cD3.jpeg",Asharq Radio
+https://svs.itworkscdn.net/asharqradiovlive/asharqradiov/playlist.m3u8
+#EXTINF:-1 group-title="أخبار عربية" tvg-logo="https://upload.wikimedia.org/wikipedia/commons/thumb/4/40/Channel8corp.png/960px-Channel8corp.png",Channel8
+https://live.channel8.com/Channel8-Kurdish/index.fmp4.m3u8
+#EXTINF:-1 group-title="أخبار عربية" tvg-logo="https://i.imgur.com/BH1N6TA.png",Dabanga TV
+https://hls.dabangasudan.org/hls/stream.m3u8
+#EXTINF:-1 group-title="أخبار عربية" tvg-logo="https://i.imgur.com/kyzH3G5.png",Dijlah TV
+https://ghaasiflu.online/Dijlah/index.m3u8
+#EXTINF:-1 group-title="أخبار عربية" tvg-logo="https://tv.elyssatv.com/logo.png",Elyssa TV
+https://tv.elyssatv.com/live/master.m3u8
+#EXTINF:-1 group-title="أخبار عربية" tvg-logo="https://pbs.twimg.com/profile_images/1779495135841075200/aPINrLwe_400x400.png",Halab Today TV
+https://halabtoday-live.lg.mncdn.com/halabtoday/livestream/playlist.m3u8
+#EXTINF:-1 group-title="أخبار عربية" tvg-logo="https://i.imgur.com/9lOuzHQ.png",I News
+https://live.i-news.tv/hls/stream.m3u8
+#EXTINF:-1 group-title="أخبار عربية" tvg-logo="https://i.imgur.com/hB57mNh.png",KTV 2
+https://kwtktv2ta.cdn.mangomolo.com/ktv2/smil:ktv2.stream.smil/chunklist.m3u8
+#EXTINF:-1 group-title="أخبار عربية" tvg-logo="https://i.imgur.com/erZ0Ol1.png",KTV News
+https://kwtkbta.cdn.mangomolo.com/kb/smil:kb.stream.smil/chunklist.m3u8
+#EXTINF:-1 group-title="أخبار عربية" tvg-logo="https://i.imgur.com/OyMxcRG.png",Kolalnas TV
+https://htvint.mada.ps/kolalnas/index.m3u8
+#EXTINF:-1 group-title="أخبار عربية" tvg-logo="https://i.imgur.com/9QWs2ms.png",Kurdistan 24
+https://hlspackager.akamaized.net/live/DB/K24/HLS/K24.m3u8
+#EXTINF:-1 group-title="أخبار عربية" tvg-logo="https://i.imgur.com/F3XRwkt.png",Kurdsat News
+https://hlspackager.akamaized.net/live/DB/KURDSAT_NEWS/HLS/KURDSAT_NEWS.m3u8
+#EXTINF:-1 group-title="أخبار عربية" tvg-logo="https://i.imgur.com/hRFa03k.png",Ma'an TV
+https://htvmada.mada.ps:4443/maannews/index.m3u8
+#EXTINF:-1 group-title="أخبار عربية" tvg-logo="https://i.imgur.com/a20DHnj.png",Medi1TV Afrique
+https://cdn.live.easybroadcast.io/abr_corp/83_medi1tv-afrique_tm7tu45/playlist.m3u8
+#EXTINF:-1 group-title="أخبار عربية" tvg-logo="https://i.imgur.com/3YsZPY6.jpeg",Medi1TV Arabic
+https://cdn.live.easybroadcast.io/abr_corp/83_medi1tv-arabic_g90v4ec/playlist.m3u8
+#EXTINF:-1 group-title="أخبار عربية" tvg-logo="https://i.imgur.com/F5OFQsp.jpeg",Medi1TV Maghreb
+https://cdn.live.easybroadcast.io/abr_corp/83_medi1tv-maghreb_jnbspmg/playlist.m3u8
+#EXTINF:-1 group-title="أخبار عربية" tvg-logo="https://i.imgur.com/UkQTR5b.png",Oman TV Mubashir
+https://partwota.cdn.mgmlcdn.com/omlive/smil:omlive.stream.smil/chunklist.m3u8
+#EXTINF:-1 group-title="أخبار عربية" tvg-logo="https://i.imgur.com/n8dSgx4.png",Palestine Al Yawm
+https://live.paltodaytv.com/paltv/live/playlist_sfm4s.m3u8
+#EXTINF:-1 group-title="أخبار عربية" tvg-logo="https://i.imgur.com/BS8XXug.png",Palestine Today
+https://live.paltodaytv.com/paltv/live/playlist.m3u8
+#EXTINF:-1 group-title="أخبار عربية" tvg-logo="https://i.imgur.com/qySEibb.png",Payam TV
+https://hlspackager.akamaized.net/live/DB/PAYAM_TV/HLS/PAYAM_TV.m3u8
+#EXTINF:-1 group-title="أخبار عربية" tvg-logo="https://www.qbc.news/_next/static/media/logo.0~2x9wpd284~a.svg",QBC
+https://googlecdn1.alkassdigital.net/livestream/qbc4/main.m3u8
+#EXTINF:-1 group-title="أخبار عربية" tvg-logo="https://i.imgur.com/bWwY885.png",Red TV Lebanon
+https://live.kwikmotion.com/redtvlive/redtv.smil/playlist.m3u8
+#EXTINF:-1 group-title="أخبار عربية" tvg-logo="https://i.imgur.com/Zo3IWOn.png",Rudaw TV
+https://hlspackager.akamaized.net/live/DB/RUDAW/HLS/RUDAW.m3u8
+#EXTINF:-1 group-title="أخبار عربية" tvg-logo="https://www.semakurd.net/sites/default/files/imagecache/400xY/shemis-tv.jpg",Shams TV
+https://stream.shams.tv/hls/stream.m3u8
+#EXTINF:-1 group-title="أخبار عربية" tvg-logo="https://i.imgur.com/SvjU4h6.png",Sky News Arabia
+https://live-stream.skynewsarabia.com/c-horizontal-channel/horizontal-stream/index.m3u8
+#EXTINF:-1 group-title="أخبار عربية" tvg-logo="https://i.imgur.com/FjtzQQs.png",Sky News Arabia Vertical
+https://live-stream.skynewsarabia.com/c-vertical-channel/vertical-stream/index.m3u8
+#EXTINF:-1 group-title="أخبار عربية" tvg-logo="https://i.imgur.com/FjuVuXF.jpeg",Syria TV
+https://qmcconnect.qa/api/StreamServices/arabictvsyria1/master.m3u8
+#EXTINF:-1 group-title="أخبار عربية",UNews
+https://cdn.catiacast.video/abr/9436b5ab3c1171ab04a59af11951292f/playlist.m3u8
+#EXTINF:-1 group-title="أخبار عربية" tvg-logo="https://i.imgur.com/f8WcqRY.png",Voice of Lebanon
+https://svs.itworkscdn.net/vdltvlive/vdltv.smil/playlist.m3u8
+#EXTINF:-1 group-title="أخبار أجنبية" tvg-logo="https://i.imgur.com/bSXKdK5.png",100% NEWS
+http://85.238.112.40:8810/hls_sec/239.33.16.32-.m3u8
+#EXTINF:-1 group-title="أخبار أجنبية" tvg-logo="https://i.imgur.com/GzI3RC4.png",101tv Malaga
+https://liveingesta318.cdnmedia.tv/101televisionlive/smil:malagaott.smil/playlist.m3u8
+#EXTINF:-1 group-title="أخبار أجنبية" tvg-logo="https://i.ibb.co/21sXZ3GT/24h.png",24 Horas
+https://n-5-2.eu.cdn-redge.media/livehls/oeu/mt/live/24h/live.livx/playlist.m3u8
+#EXTINF:-1 group-title="أخبار أجنبية" tvg-logo="https://i.ibb.co/21sXZ3GT/24h.png",24 Horas Canarias
+https://rtvelivestream.rtve.es/rtvesec/can/24h_can_main_dvr.m3u8
+#EXTINF:-1 group-title="أخبار أجنبية" tvg-logo="https://i.ibb.co/21sXZ3GT/24h.png",24 Horas Catalunya
+https://rtvelivestream.rtve.es/rtvesec/cat/24h_cat_main_dvr.m3u8
+#EXTINF:-1 group-title="أخبار أجنبية" tvg-logo="https://pbs.twimg.com/profile_images/1498285886714298374/EMSJzC-0_400x400.jpg",24 Kanal
+https://cdn15.live-tv.cloud/ua_infinitas_tv/news24-abr/playlist.m3u8
+#EXTINF:-1 group-title="أخبار أجنبية" tvg-logo="https://i.imgur.com/8FO41es.png",24 TV
+https://tv.ensonhaber.com/tv24/tv24.m3u8
+#EXTINF:-1 group-title="أخبار أجنبية" tvg-logo="https://i.imgur.com/agn47sQ.png",360
+https://360tv-live.lg.mncdn.com/tv360_turkmedya/live.m3u8
+#EXTINF:-1 group-title="أخبار أجنبية" tvg-logo="https://upload.wikimedia.org/wikipedia/commons/thumb/6/69/3CatInfo_logo.svg/960px-3CatInfo_logo.svg.png",3CatInfo
+https://directes-tv-int.3catdirectes.cat/live-origin/canal324-hls/master.m3u8
+#EXTINF:-1 group-title="أخبار أجنبية" tvg-logo="https://i.imgur.com/tTCuczU.png",:24
+http://88.212.15.50/live/test_trojka_25p/playlist.m3u8
+#EXTINF:-1 group-title="أخبار أجنبية" tvg-logo="https://upload.wikimedia.org/wikipedia/commons/7/7c/Ahaber_Logo.png",A Haber
+https://rnttwmjcin.turknet.ercdn.net/lcpmvefbyo/ahaber/ahaber.m3u8
+#EXTINF:-1 group-title="أخبار أجنبية" tvg-logo="https://i.imgur.com/GjHnq0c.png",A Para
+https://rnttwmjcin.turknet.ercdn.net/lcpmvefbyo/apara/apara.m3u8
+#EXTINF:-1 group-title="أخبار أجنبية" tvg-logo="https://i.imgur.com/TgO3Lzi.png",A2 CNN
+https://livea2cnn.digicom.al/live/smil:a2cnnweb.stream.smil/playlist.m3u8
+#EXTINF:-1 group-title="أخبار أجنبية" tvg-logo="https://upload.wikimedia.org/wikipedia/commons/d/d9/Abante_masthead.svg",Abante TV
+https://amg19223-amg19223c12-amgplt0352.playout.now3.amagi.tv/playlist/amg19223-amg19223c12-amgplt0352/playlist.m3u8
+#EXTINF:-1 group-title="أخبار أجنبية" tvg-logo="https://i.imgur.com/3YeTu0n.png",Actualidad 360
+https://amg01821-lovetv-amg01821c27-lg-es-6726.playouts.now.amagi.tv/playlist/amg01821-lovetvfast-lovenews-lges/playlist.m3u8
+#EXTINF:-1 group-title="أخبار أجنبية" tvg-logo="https://a.jsrdn.com/hls/22886/africanews/extras/1080_logo.png",Africanews English
+https://cdn-euronews.akamaized.net/live/eds/africanews-en/25049/index.m3u8
+#EXTINF:-1 group-title="أخبار أجنبية" tvg-logo="https://i.imgur.com/5UxU4zc.png",Africanews French
+https://cdn-euronews.akamaized.net/live/eds/africanews-fr/25050/index.m3u8
+#EXTINF:-1 group-title="أخبار أجنبية" tvg-logo="https://i.imgur.com/xqa87lG.png",Alert TV
+https://itv.streams.ovh/ALEERT/ALEERT/playlist.m3u8
+#EXTINF:-1 group-title="أخبار أجنبية" tvg-logo="https://i.imgur.com/GgEeTNr.png",Almahriah TV
+https://starmenajo.com/hls/almahriah/index.m3u8
+#EXTINF:-1 group-title="أخبار أجنبية" tvg-logo="https://static.wikia.nocookie.net/logopedia/images/8/82/Antena_3_CNN_2022_v1.png/revision/latest/scale-to-width-down/512",Antena 3 CNN
+https://live3vox.antenaplay.ro/a3free/a3free.m3u8
+#EXTINF:-1 group-title="أخبار أجنبية" tvg-logo="https://static.wikia.nocookie.net/logopedia/images/6/65/Antena_3_Suceava_slogan.svg/revision/latest/scale-to-width-down/1000?cb=20240522203102",Antena 3 Suceava
+https://livestream.a3sv.ro/master.m3u8
+#EXTINF:-1 group-title="أخبار أجنبية" tvg-logo="https://i.imgur.com/Q0qL60o.png",Antik Info TV
+https://dash4.antik.sk/live/test_infokanal_tizen/playlist.m3u8
+#EXTINF:-1 group-title="أخبار أجنبية" tvg-logo="https://i.imgur.com/pGByjbh.png",Army TV
+https://api-tv.ipnet.ua/api/v1/manifest/2118742632.m3u8
+#EXTINF:-1 group-title="أخبار أجنبية" tvg-logo="https://upload.wikimedia.org/wikipedia/commons/thumb/5/57/B1_TV_logo.svg/960px-B1_TV_logo.svg.png",B1
+https://hls02ns.antenaplay.ro/hls/b1-tv-hd/index.m3u8
+#EXTINF:-1 group-title="أخبار أجنبية" tvg-logo="https://ltsk-cdn.s3.eu-west-1.amazonaws.com/jumpstart/Temp_Live/cdn/HLS/Channel/transparentImages/BBC-logo_2000_X_1125_Transparent.png",BBC News
+https://b638a299.wurl.com/master/f36d25e7e52f1ba8d7e56eb859c636563214f541/Vml6aW9fQkJDTmV3c19ITFM/playlist.m3u8
+#EXTINF:-1 group-title="أخبار أجنبية" tvg-logo="https://i.imgur.com/ktasO33.png",BDN Badalona
+https://liveingesta318.cdnmedia.tv/badalonatvlive/smil:live.smil/playlist.m3u8
+#EXTINF:-1 group-title="أخبار أجنبية" tvg-logo="https://i.imgur.com/psqIHn4.png",BFM Business
+https://live-cdn-stream-euw1.bfmb.bct.nextradiotv.com/master.m3u8
+#EXTINF:-1 group-title="أخبار أجنبية" tvg-logo="https://i.imgur.com/0uiiZRo.png",BFM Lyon
+https://live-cdn-bfmtvlyo-euw1.bfmtv.bct.nextradiotv.com/master.m3u8
+#EXTINF:-1 group-title="أخبار أجنبية" tvg-logo="https://i.imgur.com/YJCcczD.png",BFM TV
+https://n-5-2.eu.cdn-redge.media/livehls/oeu/mt/live/bfm_tv/live.livx/playlist.m3u8
+#EXTINF:-1 group-title="أخبار أجنبية" tvg-logo="https://alloforfait.fr/wp-content/uploads/2024/03/logo-bfm2-300x200.jpg",BFM2
+https://d1ib1gsg71oarf.cloudfront.net/v1/master/3722c60a815c199d9c0ef36c5b73da68a62b09d1/cc-scp7wda722jph/BFM2_FR.m3u8
+#EXTINF:-1 group-title="أخبار أجنبية" tvg-logo="https://i.imgur.com/iTH9Z0j.png",Bilyonaryo News Channel
+https://amg19223-amg19223c11-amgplt0352.playout.now3.amagi.tv/playlist/amg19223-amg19223c11-amgplt0352/playlist.m3u8
+#EXTINF:-1 group-title="أخبار أجنبية" tvg-logo="https://i.imgur.com/SjTdhvJ.png",CBC News Network
+https://amg00788-cbc-amg00788c4-xumo-us-3045.playouts.now.amagi.tv/master.m3u8
+#EXTINF:-1 group-title="أخبار أجنبية" tvg-logo="https://i.imgur.com/jy3UfCe.png",CBS News Baltimore
+https://lineup.cbsivideo.com/playout/8877a7d5-b094-4ac8-bc72-75a5fed68e5b/index.m3u8
+#EXTINF:-1 group-title="أخبار أجنبية" tvg-logo="https://i.imgur.com/DExbVa9.png",CBS News Miami
+https://lineup.cbsivideo.com/playout/8796731e-7ce7-4bcf-bb04-41ef5a969c62/master.m3u8
+#EXTINF:-1 group-title="أخبار أجنبية" tvg-logo="https://i.imgur.com/0e1kSGX.png",CBS News Sacramento
+https://lineup.cbsivideo.com/playout/c1ed69db-6b71-4581-a937-a70ab4089f8a/index.m3u8
+#EXTINF:-1 group-title="أخبار أجنبية" tvg-logo="https://upload.wikimedia.org/wikipedia/commons/thumb/8/81/CGTN.svg/960px-CGTN.svg.png",CGTN
+https://amg00405-rakutentv-cgtn-rakuten-i9tar.amagi.tv/master.m3u8
+#EXTINF:-1 group-title="أخبار أجنبية" tvg-logo="https://i.imgur.com/BwhledK.png",CGTN French
+https://amg01314-cgtn-amg01314c2-rakuten-us-1319.playouts.now.amagi.tv/cgtn-fr-rakuten/playlist.m3u8
+#EXTINF:-1 group-title="أخبار أجنبية" tvg-logo="https://upload.wikimedia.org/wikipedia/commons/thumb/8/81/CGTN.svg/960px-CGTN.svg.png",CGTN Spanish
+https://amg01314-cgtn-amg01314c3-rakuten-uk-1318.playouts.now.amagi.tv/cgtn-es-rakuten/playlist.m3u8
+#EXTINF:-1 group-title="أخبار أجنبية" tvg-logo="https://codeit.al/wp-content/uploads/2020/08/cna.png",CNA
+https://live1.mediadesk.al/cnatvlive.m3u8
+#EXTINF:-1 group-title="أخبار أجنبية" tvg-logo="https://upload.wikimedia.org/wikipedia/commons/thumb/b/bc/CNBC_2025.svg/960px-CNBC_2025.svg.png",CNBC UK
+https://amg01079-nbcuuk-amg01079c2-lg-gb-2030.playouts.now.amagi.tv/playlist.m3u8
+#EXTINF:-1 group-title="أخبار أجنبية" tvg-logo="https://www.cnews.fr/themes/cnews/img/cnews-prime.png",CNEWS PRIME
+https://raw.githubusercontent.com/Paradise-91/ParaTV/main/streams/canalplus/cnews-prime-dm.m3u8
+#EXTINF:-1 group-title="أخبار أجنبية" tvg-logo="https://provider-static.plex.tv/epg/cms/production/de3851fb-9598-4d13-8e03-f421418c9b5b/CNN_Headlines_ChannelLogo_Dark_1500x1000_2025_-_Grace_Hartwig.png",CNN Headlines
+https://amg01918-cnnus-amg01918c1-vizio-us-1813.playouts.now.amagi.tv/playlist/amg01918-cnnus-cnnheadlines-vizious/playlist.m3u8
+#EXTINF:-1 group-title="أخبار أجنبية" tvg-logo="https://provider-static.plex.tv/epg/cms/production/f351d697-1e1f-4e7d-86c7-5995698e593f/CNN_Originals_ChannelLogo_Dark_1500x1000_2025_-_Grace_Hartwig.png",CNN Originals
+https://amg01918-cnnus-amg01918c2-vizio-us-9192.playouts.now.amagi.tv/playlist/amg01918-cnnus-cnnoriginals-vizious/playlist.m3u8
+#EXTINF:-1 group-title="أخبار أجنبية" tvg-logo="https://i.imgur.com/bc6tYVZ.png",CNN Portugal
+https://github.com/thomraider12/canaistvpt/raw/main/m3u8s/cnnpt.m3u8
+#EXTINF:-1 group-title="أخبار أجنبية" tvg-logo="https://i.imgur.com/elZyUjX.png",CNN Prima News
+http://88.212.15.50/live/test_cnn_pirma_news/playlist.m3u8
+#EXTINF:-1 group-title="أخبار أجنبية" tvg-logo="https://upload.wikimedia.org/wikipedia/commons/thumb/b/b6/Logo_de_CNN_en_Espa%C3%B1ol_%282010-2015%29.svg/960px-Logo_de_CNN_en_Espa%C3%B1ol_%282010-2015%29.svg.png",CNN en Espanol
+https://amg00803-cnnfast-amg00803c3-lg-es-5477.playouts.now.amagi.tv/playlist.m3u8
+#EXTINF:-1 group-title="أخبار أجنبية" tvg-logo="https://i.imgur.com/sSNhk2g.png",CNews
+https://n-5-2.eu.cdn-redge.media/livehls/oeu/mt/live/cnews/live.livx/playlist.m3u8
+#EXTINF:-1 group-title="أخبار أجنبية" tvg-logo="https://upload.wikimedia.org/wikipedia/commons/thumb/b/b2/%C4%8CT24_logo.png/960px-%C4%8CT24_logo.png",CT24
+http://88.212.15.50/live/test_ct24_hevc/playlist.m3u8
+#EXTINF:-1 group-title="أخبار أجنبية" tvg-logo="https://i.imgur.com/A3JscwS.png",Canal Sur Noticias
+https://cdnlive.codev8.net/rtvalive/smil:channel42.smil/playlist.m3u8
+#EXTINF:-1 group-title="أخبار أجنبية" tvg-logo="https://i.imgur.com/a9JJXPk.png",Channel 5
+https://api-tv.ipnet.ua/api/v1/manifest/2118742539.m3u8
+#EXTINF:-1 group-title="أخبار أجنبية" tvg-logo="https://i.imgur.com/hKo8ApU.png",Current Time TV
+https://rfe-ingest.akamaized.net/hls/live/2033043/tvmc05/master.m3u8
+#EXTINF:-1 group-title="أخبار أجنبية" tvg-logo="https://upload.wikimedia.org/wikipedia/commons/thumb/7/75/Deutsche_Welle_symbol_2012.svg/960px-Deutsche_Welle_symbol_2012.svg.png",DW
+https://dwamdstream103.akamaized.net/hls/live/2015526/dwstream103/master.m3u8
+#EXTINF:-1 group-title="أخبار أجنبية" tvg-logo="https://i.imgur.com/zApTDWn.png",Di TV
+https://cdn0-03837-liveedge0.dna.ip-only.net/03837-liveedge0/smil:03837-tx4/playlist.m3u8
+#EXTINF:-1 group-title="أخبار أجنبية" tvg-logo="https://i.imgur.com/qmRnD0M.png",Digi 24
+https://edge-ar.rcs-rds.ro/digi24ar/index.m3u8
+#EXTINF:-1 group-title="أخبار أجنبية" tvg-logo="https://i.imgur.com/HXbsPfB.png",ERT News
+https://ert-ucdn.broadpeak-aas.com/bpk-tv/ERTNews/default/index.m3u8
+#EXTINF:-1 group-title="أخبار أجنبية" tvg-logo="https://i.imgur.com/zuyYIca.png",Egnatia TV
+https://video.streams.ovh:1936/egnatiatv/egnatiatv/index.m3u8
+#EXTINF:-1 group-title="أخبار أجنبية" tvg-logo="https://www.dsmart.com.tr/epg/images/0x60/5ffc18c6cfef0b15933a8b65",Ekoturk
+https://cdn.ekoturk.net/hls/master.m3u8
+#EXTINF:-1 group-title="أخبار أجنبية" tvg-logo="https://i.imgur.com/JzAzsft.png",El Pais TV
+https://d2epgk1fomaa1g.cloudfront.net/v1/master/3722c60a815c199d9c0ef36c5b73da68a62b09d1/cc-9n8y4tw0bk3an/live/fast-channel-el-pais/fast-channel-el-pais.m3u8
+#EXTINF:-1 group-title="أخبار أجنبية" tvg-logo="https://upload.wikimedia.org/wikipedia/commons/thumb/3/3f/Entertainment_Tonight_2021.svg/960px-Entertainment_Tonight_2021.svg.png",Entertainment Tonight
+https://enterbcef94b.airspace-cdn.cbsivideo.com/master.m3u8
+#EXTINF:-1 group-title="أخبار أجنبية" tvg-logo="https://i.imgur.com/xNatV8K.png",Espreso TV
+https://dash4.antik.sk/live/test_espresso/playlist.m3u8
+#EXTINF:-1 group-title="أخبار أجنبية" tvg-logo="https://i.imgur.com/HRrkhLq.png",Estrella News
+https://estrella-news-oando.amagi.tv/playlist.m3u8
+#EXTINF:-1 group-title="أخبار أجنبية" tvg-logo="https://www.eurotv.gr/assets/logo-dark-96.webp",Euro TV
+https://183.giatvcdn.com/ssh101/ssh101/eurotvlive/playlist.m3u8
+#EXTINF:-1 group-title="أخبار أجنبية" tvg-logo="https://images-2.rakuten.tv/storage/global-live-channel/translation/artwork/bc84c3b7-6008-4ee3-8f6a-e4bb4365f082-width200-quality90.jpeg",Euronews
+https://cdn-euronews.akamaized.net/live/eds/euronews-pl/26382/index.m3u8
+#EXTINF:-1 group-title="أخبار أجنبية" tvg-logo="https://i.imgur.com/5A0Wnrv.png",Euronews French
+https://2f6c5bf4.wurl.com/master/f36d25e7e52f1ba8d7e56eb859c636563214f541/UmxheHhUVi1ldV9FdXJvbmV3c0ZyYW5jYWlzX0hMUw/playlist.m3u8
+#EXTINF:-1 group-title="أخبار أجنبية" tvg-logo="https://provider-static.plex.tv/epg/cms/production/2fe3efc9-5aef-40f7-be0e-46ff4b9ae94d/DELogo_Euronews_stacked_REallyWHite_on_german_RGB-01rdx.png",Euronews German
+https://575b7833.wurl.com/master/f36d25e7e52f1ba8d7e56eb859c636563214f541/UmxheHhUVi1ldV9FdXJvbmV3c0RldXRzY2hfSExT/playlist.m3u8
+#EXTINF:-1 group-title="أخبار أجنبية" tvg-logo="https://i.imgur.com/8t9mdg9.png",Euronews Greek
+https://cdn-euronews.akamaized.net/live/eds/euronews-el/25068/index.m3u8
+#EXTINF:-1 group-title="أخبار أجنبية" tvg-logo="https://i.imgur.com/8t9mdg9.png",Euronews Hungarian
+https://cdn-euronews.akamaized.net/live/eds/euronews-hu/25075/index.m3u8
+#EXTINF:-1 group-title="أخبار أجنبية" tvg-logo="https://provider-static.plex.tv/epg/cms/production/ca19114a-f498-4ac3-bade-257fb304e0be/ITLogo_Euronews_stacked_white_on_italien_1500x1000whtrdx2.png",Euronews Italian
+https://acb6ca89.wurl.com/master/f36d25e7e52f1ba8d7e56eb859c636563214f541/UmxheHhUVi1ldV9FdXJvbmV3c0l0YWxpYW5vX0hMUw/playlist.m3u8
+#EXTINF:-1 group-title="أخبار أجنبية" tvg-logo="https://provider-static.plex.tv/epg/cms/production/73b5e777-8a44-4def-8e33-be43f7f8177c/Logo_Euronews_stacked_white_on_portuguese_1500x1000rdxWHITE.png",Euronews Portuguese
+https://6e52fb8b.wurl.com/master/f36d25e7e52f1ba8d7e56eb859c636563214f541/UmxheHhUVi1ldV9FdXJvbmV3c1BvcnR1Z3Vlc19ITFM/playlist.m3u8
+#EXTINF:-1 group-title="أخبار أجنبية" tvg-logo="https://i.imgur.com/jUOVUXt.png",Euronews Romania
+https://hls02ns.antenaplay.ro/hls/euronews-ro-sd/index.m3u8
+#EXTINF:-1 group-title="أخبار أجنبية" tvg-logo="https://i.imgur.com/8t9mdg9.png",Euronews Russian
+https://cdn-euronews.akamaized.net/live/eds/euronews-ru/25071/index.m3u8
+#EXTINF:-1 group-title="أخبار أجنبية" tvg-logo="https://provider-static.plex.tv/epg/cms/production/f7dacd88-7f26-40a6-960e-a597d8b560c5/ESLogo_Euronews_stacked_white_on_spanish_1500x1000wht.png",Euronews Spanish
+https://iptv.bitred.cl/euronews/index.m3u8
+#EXTINF:-1 group-title="أخبار أجنبية" tvg-logo="https://i.ibb.co/rGqB5FcH/Europe1-TV.png",Europe 1 TV
+https://raw.githubusercontent.com/Paradise-91/ParaTV/main/streams/misc/europe-1-tv-dm.m3u8
+#EXTINF:-1 group-title="أخبار أجنبية" tvg-logo="https://i.imgur.com/ai0BIci.png",Expressen TV
+https://cdn0-03837-liveedge0.dna.ip-only.net/03837-liveedge0/smil:03837-tx2/playlist.m3u8
+#EXTINF:-1 group-title="أخبار أجنبية" tvg-logo="https://i.imgur.com/VKW9xw6.png",Extra ProNews
+http://62.1.176.18:8888/extra/index.m3u8
+#EXTINF:-1 group-title="أخبار أجنبية" tvg-logo="https://upload.wikimedia.org/wikipedia/commons/thumb/f/f2/FreeDOMUAlogo.svg/960px-FreeDOMUAlogo.svg.png",FREEDOM
+https://dash2.antik.sk/live/test_uatv/playlist.m3u8
+#EXTINF:-1 group-title="أخبار أجنبية" tvg-logo="https://i.ibb.co/wBwmB1T/iY0osc7.png",Finans Turk TV
+https://yayin30.haber100.com/live/finansturk/playlist.m3u8
+#EXTINF:-1 group-title="أخبار أجنبية",Flash Haber TV
+https://b01c02nl.mediatriple.net/videoonlylive/mtyycglqauzjhlive/broadcast_67c053c48829f.smil/playlist.m3u8
+#EXTINF:-1 group-title="أخبار أجنبية" tvg-logo="https://ltsk-cdn.s3.eu-west-1.amazonaws.com/jumpstart/Temp_Live/cdn/HLS/Channel/transparentImages/France%2024.png",France 24
+https://live.france24.com/hls/live/2037222-b/F24_AR_HI_HLS/master_5000.m3u8
+#EXTINF:-1 group-title="أخبار أجنبية" tvg-logo="https://i.imgur.com/eITXz6A.png",Franceinfo
+https://r.eu.cdn-redge.media/livehls/oeu/mt/live/france_info/live.livx/playlist.m3u8
+#EXTINF:-1 group-title="أخبار أجنبية" tvg-logo="https://upload.wikimedia.org/wikipedia/en/thumb/3/35/GB_News_Logo.svg/960px-GB_News_Logo.svg.png",GB News
+https://amg01076-lightningintern-gbnewsau-samsungau-et7fz.amagi.tv/playlist/amg01076-lightningintern-gbnewsau-samsungau/playlist.m3u8
+#EXTINF:-1 group-title="أخبار أجنبية" tvg-logo="https://i.imgur.com/fu6XeGS.png",Haber Global
+https://tv.ensonhaber.com/haberglobal/haberglobal.m3u8
+#EXTINF:-1 group-title="أخبار أجنبية" tvg-logo="https://i.imgur.com/2a2XUKl.png",Haber61 TV
+https://cdn-haber61tv.yayin.com.tr/haber61tv/smil:haber61tv.smil/index.m3u8
+#EXTINF:-1 group-title="أخبار أجنبية" tvg-logo="https://i.imgur.com/6Tw3rUp.png",Haberturk TV
+https://tv.ensonhaber.com/haberturk/haberturk.m3u8
+#EXTINF:-1 group-title="أخبار أجنبية" tvg-logo="https://i.imgur.com/xM0HA30.png",Halk TV
+https://halktv-live.daioncdn.net/halktv/halktv.m3u8
+#EXTINF:-1 group-title="أخبار أجنبية" tvg-logo="https://i.imgur.com/xmIUDRN.png",Hir TV
+https://video11.videa.hu/static/live/8.3754346.2530409.1.0.1.1/index.m3u8
+#EXTINF:-1 group-title="أخبار أجنبية" tvg-logo="https://play-lh.googleusercontent.com/2IlBX3IQHna8g4g-56vwGWb14K38spcviIh3i7uJCJ32ydfhcKZdOsacgijPkPeerEA",India TV Aap Ki Adalat
+https://amg01550-amg01550c6-samsung-in-4679.playouts.now.amagi.tv/playlist/amg01550-indiatvfast-indiatvakasamsung-samsungin/playlist.m3u8
+#EXTINF:-1 group-title="أخبار أجنبية" tvg-logo="https://xstreamcp-assets-msp.streamready.in/assets/AAJTAKLIVETV/LIVECHANNEL/6785517d1ab18824bf3a61f8/images/LOGO/LOGO_1O-a1XKgA_LANDSCAPE_169_pnWB-cNj4_India-Today-LOGO-(1)-(3)-(1).png",India Today
+https://amg00644-amg00644c1-ondemandkorea-amesia-10266.playouts.now.amagi.tv/playlist/amg00644-tvtodaynetworkltdfast-indiatoday-ondemandkoreaamesia/playlist.m3u8
+#EXTINF:-1 group-title="أخبار أجنبية" tvg-logo="https://i.imgur.com/9wdEHRf.png",Informer TV
+https://edge-rs-01.maksnet.tv/informertv-secure/web/playlist.m3u8
+#EXTINF:-1 group-title="أخبار أجنبية" tvg-logo="https://i.imgur.com/LOi9yma.png",Kohavision
+https://gjirafa-video-live.gjirafa.net/gjvideo-livestream/lj9-pxm-o53-rp0/tracks-v4a1/mono.m3u8
+#EXTINF:-1 group-title="أخبار أجنبية" tvg-logo="https://i.imgur.com/HBPnUD5.png",Kurir TV
+https://static.am.mediaoutcast.com/storage/nQJnjJkO/nQJnjJkO/stream/O68x4o8g/720p/720p.m3u8
+#EXTINF:-1 group-title="أخبار أجنبية" tvg-logo="https://i.imgur.com/TVuCY4N.png",Kyiv
+https://api-tv.ipnet.ua/api/v1/manifest/1293296300.m3u8
+#EXTINF:-1 group-title="أخبار أجنبية" tvg-logo="https://i.imgur.com/05YWVCq.png",L'altro Corriere TV
+https://52ee6512fee4427889eba89957975fa0.msvdn.net/live/S24350460/BEj8ZmQiQ9UG/playlist.m3u8
+#EXTINF:-1 group-title="أخبار أجنبية" tvg-logo="https://i.imgur.com/DED8EXs.png",LCI
+https://r.eu.cdn-redge.media/livehls/oeu/mt/live/lci/live.livx/playlist.m3u8
+#EXTINF:-1 group-title="أخبار أجنبية" tvg-logo="https://i.imgur.com/gYoaqju.png",LRT Radijas
+https://stream-live.lrt.lt/radijas/master.m3u8
+#EXTINF:-1 group-title="أخبار أجنبية" tvg-logo="https://www.omnys.com/media/news/lac-news24-icona.png",LaC News 24
+https://f5842579ff984c1c98d63b8d789673eb.msvdn.net/live/S27391994/HVvPMzy/playlist.m3u8
+#EXTINF:-1 group-title="أخبار أجنبية" tvg-logo="https://i.imgur.com/lWeJxm0.png",Life TV
+https://live.artidijitalmedya.com/artidijital_lifetv/lifetv/playlist.m3u8
+#EXTINF:-1 group-title="أخبار أجنبية" tvg-logo="https://i.imgur.com/1JnyzHv.png",LiveNOW from FOX
+https://amg00488-foxdigital-livenowbyfox-lgus-y0a81.amagi.tv/playlist/amg00488-foxdigital-livenowbyfox-lgus/playlist.m3u8
+#EXTINF:-1 group-title="أخبار أجنبية" tvg-logo="https://upload.wikimedia.org/wikipedia/commons/thumb/d/d8/LocalNow_logo_2020.png/500px-LocalNow_logo_2020.png",Local Now
+https://localnow-vizio.amagi.tv/playlist.m3u8
+#EXTINF:-1 group-title="أخبار أجنبية" tvg-logo="https://i.imgur.com/r4tgKZK.png",M1
+http://88.212.7.14/live/test_m_1_hungary_1200_atk/playlist.m3u8
+#EXTINF:-1 group-title="أخبار أجنبية" tvg-logo="https://i.imgur.com/RzAkP1V.png",M95 Television Marbella
+https://limited2.todostreaming.es/live/m95-livestream.m3u8
+#EXTINF:-1 group-title="أخبار أجنبية" tvg-logo="https://ltsk-cdn.s3.eu-west-1.amazonaws.com/jumpstart/Temp_Live/cdn/HLS/Channel/transparentImages/MalaiMurasu%20Seithigal.png",Malai Murasu TV
+https://amg17783-amg17783c1-amgplt0173.playout.now3.amagi.tv/playlist/amg17783-amg17783c1-amgplt0173/playlist.m3u8
+#EXTINF:-1 group-title="أخبار أجنبية" tvg-logo="https://i.imgur.com/Z3k7iA0.png",Mega News
+https://c98db5952cb54b358365984178fb898a.msvdn.net/live/S99841657/NU0xOarAMJ5X/playlist.m3u8
+#EXTINF:-1 group-title="أخبار أجنبية" tvg-logo="https://i.imgur.com/q7iVchl.png",Mekameleen TV
+https://mn-nl.mncdn.com/mekameleen/smil:mekameleentv.smil/playlist.m3u8
+#EXTINF:-1 group-title="أخبار أجنبية" tvg-logo="https://i.imgur.com/rc68GZJ.png",Miracle Channel
+https://live.miracleonline.org/hls/miracle1.m3u8
+#EXTINF:-1 group-title="أخبار أجنبية" tvg-logo="https://i.imgur.com/lw2THVt.png",NBC News NOW
+https://xumo-drct-nbcnn-ir8ze.fast.nbcuni.com/live/master.m3u8
+#EXTINF:-1 group-title="أخبار أجنبية" tvg-logo="https://i.imgur.com/SPkK4md.png",NH
+https://takeoff.jetstre.am/?account=nhnieuws&file=live&output=playlist.m3u8&protocol=https&service=wowza&type=live
+#EXTINF:-1 group-title="أخبار أجنبية" tvg-logo="https://upload.wikimedia.org/wikipedia/commons/thumb/2/2b/NTD_Logo_with_symbol.svg/960px-NTD_Logo_with_symbol.svg.png",NTD TV English
+https://amg17596-ntdtv-amg17596c1-rakuten-gb-6741.playouts.now.amagi.tv/playlist/amg17596-newtangdynastytelevision-ntdtv-rakutengb/playlist.m3u8
+#EXTINF:-1 group-title="أخبار أجنبية" tvg-logo="https://i.imgur.com/9OFdMud.png",Naftemporiki TV
+https://telmaco.ascdn.broadpeak.io/nafteboriki/default/index.m3u8
+#EXTINF:-1 group-title="أخبار أجنبية" tvg-logo="https://i.imgur.com/eG33jue.png",News 24
+https://tv.balkanweb.com/news24/livestream/playlist.m3u8
+#EXTINF:-1 group-title="أخبار أجنبية" tvg-logo="https://i.imgur.com/Ez7qAZP.png",News12 New York
+https://cda7bae2.wurl.com/master/f36d25e7e52f1ba8d7e56eb859c636563214f541/Vml6aW9fTmV3czEyTmV3WW9ya19ITFM/playlist.m3u8
+#EXTINF:-1 group-title="أخبار أجنبية" tvg-logo="https://ltsk-cdn.s3.eu-west-1.amazonaws.com/jumpstart/Temp_Live/cdn/HLS/Channel/transparentImages/News18%20Bangla.png",News18 Bangla
+https://amg01448-samsungin-news18bangla-samsungin-ad-qy.amagi.tv/playlist/amg01448-samsungin-news18bangla-samsungin/playlist.m3u8
+#EXTINF:-1 group-title="أخبار أجنبية" tvg-logo="https://dvdh7g0f0hwck.cloudfront.net/assets/images/channel/News9_Transparent_0ebbb3fe-a786-401a-957d-2c37168aaa22.png",News9Live
+https://amg01106-amg01106c3-amgplt0747.playout.now3.amagi.tv/amg01106c3/hls.m3u8
+#EXTINF:-1 group-title="أخبار أجنبية" tvg-logo="https://provider-static.plex.tv/epg/cms/production/2e3bf0d9-3ca6-4f65-b1d4-f180ef725d96/NewsWorld_logo_dark_-_Angela_Chan.png",NewsWorld
+https://amg01076-lightning-amg01076c5-rakuten-us-1788.playouts.now.amagi.tv/playlist/amg01076-lightning-newsworld-rakutenus/playlist.m3u8
+#EXTINF:-1 group-title="أخبار أجنبية" tvg-logo="https://provider-static.plex.tv/epg/cms/production/f3f74374-7cf6-4fdc-8056-7ef9e8eb989b/N2_logo_color.png",Newsmax 2
+https://amg00217-newsmax-newsmax-zeasn-022k9.amagi.tv/playlist.m3u8
+#EXTINF:-1 group-title="أخبار أجنبية" tvg-logo="https://iab.rs/wp-content/uploads/2026/01/newsmax_logo.png",Newsmax Balkans
+https://newsmaxadria.mts-si.tv/newsmaxadria/index.m3u8
+#EXTINF:-1 group-title="أخبار أجنبية" tvg-logo="https://upload.wikimedia.org/wikipedia/commons/thumb/8/85/Newsmax_logo.svg/960px-Newsmax_logo.svg.png",Newsmax TV
+https://amg00217-newsmax-amg00217c2-zeasn-us-2412.playouts.now.amagi.tv/playlist/amg00217-newsmaxmediafast-newsmaxn1-zeasnus/playlist.m3u8
+#EXTINF:-1 group-title="أخبار أجنبية" tvg-logo="https://i.imgur.com/vDoQaGl.png",Nopola News
+https://virta2.nopolanews.fi:8443/live/smil:Stream1.smil/playlist.m3u8
+#EXTINF:-1 group-title="أخبار أجنبية" tvg-logo="https://i.imgur.com/C5SYw7B.png",Nortevision
+http://amaru.dyndns.org:8870/1.m3u8
+#EXTINF:-1 group-title="أخبار أجنبية" tvg-logo="https://i.imgur.com/T9VhMAD.png",OAN Plus
+https://oan-plus-tcl.amagi.tv/playlist.m3u8
+#EXTINF:-1 group-title="أخبار أجنبية" tvg-logo="https://i.imgur.com/f6xEIAr.png",Observator News
+https://live77cdn2.antenaplay.ro/live_ObservatorNews/live_ObservatorNews.m3u8
+#EXTINF:-1 group-title="أخبار أجنبية" tvg-logo="https://i.imgur.com/jFP50g2.png",Obshchestvennoe Nezavisimoe Televidenie
+http://85.238.112.40:8810/hls_sec/239.33.75.33-.m3u8
+#EXTINF:-1 group-title="أخبار أجنبية" tvg-logo="https://i.imgur.com/6HxLUQd.png",Onda Valencia TV
+https://cloudvideo.servers10.com:8081/8116/index.m3u8
+#EXTINF:-1 group-title="أخبار أجنبية" tvg-logo="https://upload.wikimedia.org/wikipedia/commons/thumb/9/9d/Ora_News_%28Albania%29.svg/960px-Ora_News_%28Albania%29.svg.png",Ora News
+https://live1.mediadesk.al/oranews.m3u8
+#EXTINF:-1 group-title="أخبار أجنبية" tvg-logo="https://thumb.wikimedia.org/wikipedia/commons/thumb/5/57/Prima_News_logo_2022.svg/1280px-Prima_News_logo_2022.svg.png",Prima News
+https://hls02ns.antenaplay.ro/hls/prima-news-hd/index.m3u8
+#EXTINF:-1 group-title="أخبار أجنبية" tvg-logo="https://i.ibb.co/zGQpM3Y/download-7.png",Pronews TV
+https://pro.free.hr:3887/live/pronewslive.m3u8
+#EXTINF:-1 group-title="أخبار أجنبية" tvg-logo="https://i.imgur.com/v1PIbB2.png",RT DE
+https://rt-ger.rttv.com/live/rtdeutsch/playlist.m3u8
+#EXTINF:-1 group-title="أخبار أجنبية" tvg-logo="https://upload.wikimedia.org/wikipedia/commons/thumb/b/b8/RT-France-logo.svg/960px-RT-France-logo.svg.png",RT France
+https://rt-fra.rttv.com/live/rtfrance/playlist.m3u8
+#EXTINF:-1 group-title="أخبار أجنبية" tvg-logo="https://cdn-images.rtp.pt/common/img/channels/logos/color/horizontal/rtpnoticias_2026.png",RTP Noticias
+https://streaming-live.rtp.pt/livetvhlsDVR/rtpnHDdvr.smil/playlist.m3u8
+#EXTINF:-1 group-title="قنوات عربية" tvg-logo="https://i.imgur.com/PJYTfHi.png",2M
+http://185.9.2.18/chid_218/index.m3u8
+#EXTINF:-1 group-title="قنوات عربية" tvg-logo="https://i.imgur.com/MvpntzA.png",2M Monde
+https://r.eu.cdn-redge.media/livehls/oeu/mt/live/2m_monde/live.livx/playlist.m3u8
+#EXTINF:-1 group-title="قنوات عربية" tvg-logo="https://raw.githubusercontent.com/songwenhui239/Songwenhui239/refs/heads/main/3.16%20Channel.jpeg",3.16 Channel
+https://316hls.wns.live/hls/stream.m3u8
+#EXTINF:-1 group-title="قنوات عربية" tvg-logo="https://i.imgur.com/8qQouTW.jpg",Al Iraqia
+https://imn-live.esite-lab.com/hls/iraqia-general.m3u8
+#EXTINF:-1 group-title="قنوات عربية" tvg-logo="https://i.imgur.com/QMUjPXx.png",Al Ittihad TV
+http://185.105.4.151:8080/_defapp_/ittihad/index.m3u8
+#EXTINF:-1 group-title="قنوات عربية" tvg-logo="https://i.imgur.com/CfxR8o3.png",Al Jadeed
+https://r.eu.cdn-redge.media/livehls/oeu/mt/live/al_jadeed/live.livx/playlist.m3u8
+#EXTINF:-1 group-title="قنوات عربية" tvg-logo="https://i.imgur.com/ltyRjPK.png",Al Rasheed TV
+https://media1.livaat.com/static/AL-RASHEED-HD/playlist.m3u8
+#EXTINF:-1 group-title="قنوات عربية" tvg-logo="https://i.imgur.com/4qB5iN0.png",Al Rayyan Old TV
+https://alrayyancdn.vidgyor.com/pub-nooldraybinbdh/liveabr/playlist_dvr.m3u8
+#EXTINF:-1 group-title="قنوات عربية" tvg-logo="https://i.imgur.com/Ts3RjTV.png",Al Rayyan TV
+https://alrayyancdn.vidgyor.com/pub-noalrayy3pwz0l/liveabr/playlist_dvr.m3u8
+#EXTINF:-1 group-title="قنوات عربية" tvg-logo="https://i.imgur.com/GRQTndk.png",Al Saudiya
+https://shd-gcp-live.edgenextcdn.net/live/bitmovin-saudi-tv/2ad66056b51fd8c1b624854623112e43/index.m3u8
+#EXTINF:-1 group-title="قنوات عربية" tvg-logo="https://i.imgur.com/otAHLRo.png",Al Shallal TV
+https://amg01480-alshallalfze-alshallal-ono-q0hfg.amagi.tv/playlist.m3u8
+#EXTINF:-1 group-title="قنوات عربية" tvg-logo="https://i.imgur.com/m4qheI4.png",Al Sharqiya Min Kabla
+https://svs.itworkscdn.net/kablatvlive/kabtv1.smil/playlist.m3u8
+#EXTINF:-1 group-title="قنوات عربية" tvg-logo="https://i.imgur.com/zgMqQPQ.png",Al Wousta TV
+https://svs.itworkscdn.net/alwoustalive/alwoustatv.smil/playlist.m3u8
+#EXTINF:-1 group-title="قنوات عربية" tvg-logo="https://i.imgur.com/3Kv0t3X.png",Alawla TV
+https://live.alawla.tv/hls/stream.m3u8
+#EXTINF:-1 group-title="قنوات عربية" tvg-logo="https://www.althania.tv/themes/custom/althania/assets/images/logo-slogan-dark.svg",Althania
+https://live.kwikmotion.com/syriatv02live/syriatv02.smil/playlist.m3u8
+#EXTINF:-1 group-title="قنوات عربية" tvg-logo="https://i.imgur.com/5l7kw0b.png",Amman TV
+https://ammantv-live.ercdn.net/ammantvhd/ammantvhd.m3u8
+#EXTINF:-1 group-title="قنوات عربية" tvg-logo="https://i.imgur.com/QtlnZbq.png",Bab Al Hara
+https://shd-amg-fast.edgenextcdn.net/tx010/playlist.m3u8
+#EXTINF:-1 group-title="قنوات عربية" tvg-logo="https://i.imgur.com/t6Lmntr.png",Bahrain International
+https://5c7b683162943.streamlock.net/live/ngrp:bahraininternational_all/playlist.m3u8
+#EXTINF:-1 group-title="قنوات عربية" tvg-logo="https://i.imgur.com/LTD0jIm.png",Bahrain TV
+https://5c7b683162943.streamlock.net/live/ngrp:bahraintvmain_all/playlist.m3u8
+#EXTINF:-1 group-title="قنوات عربية" tvg-logo="https://freebox.cdn.scw.iliad.fr/medium_Logo_chada_tv_2ee1412d38.png",Chada TV
+https://edge13.vedge.infomaniak.com/livecast/ik:chadatv/manifest.m3u8
+#EXTINF:-1 group-title="قنوات عربية" tvg-logo="https://i.imgur.com/D2tOhbE.png",Fujairah TV
+https://live.kwikmotion.com/fujairahlive/fujairah.smil/playlist.m3u8
+#EXTINF:-1 group-title="قنوات عربية" tvg-logo="https://aloula.faulio.com/storage/mediagallery/14/da/fullhd_823bc2fe722ede75410492d57fd6c201208b4224.png",Holy Quran Radio
+https://live.kwikmotion.com/sbrksaquranradiolive/srpksaquranradio/playlist.m3u8
+#EXTINF:-1 group-title="قنوات عربية" tvg-logo="https://i.imgur.com/Z7woTe5.png",Iraq Future
+https://viewmedia7219.bozztv.com/wmedia/viewmedia100/web_040/Stream/playlist.m3u8
+#EXTINF:-1 group-title="قنوات عربية" tvg-logo="https://www.jrtv.gov.jo/static/media/jrtv-logo-3.c1d0dd22.png",Jordan TV
+https://jrtv-live.ercdn.net/jordanhd/jordanhd.m3u8
+#EXTINF:-1 group-title="قنوات عربية" tvg-logo="https://i.imgur.com/kG0d8Ay.png",KTV 1
+https://cdn-globecast.akamaized.net/live/eds/kuwait_tv1/hls_roku/index.m3u8
+#EXTINF:-1 group-title="قنوات عربية" tvg-logo="https://i.imgur.com/UAbSwYA.png",Kurdsat
+https://hlspackager.akamaized.net/live/DB/KURDSAT_HD/HLS/KURDSAT_HD.m3u8
+#EXTINF:-1 group-title="قنوات عربية" tvg-logo="https://s3.eu-central-1.amazonaws.com/rotana.website/channels/1688402500.webp",LBC
+http://185.9.2.18/chid_327/index.m3u8
+#EXTINF:-1 group-title="قنوات عربية" tvg-logo="https://i.imgur.com/xPoycVY.png",Lana TV
+https://cdn.streamlane.tv/hls/ltv/master.m3u8
+#EXTINF:-1 group-title="قنوات عربية" tvg-logo="https://i.imgur.com/KSUny9D.jpeg",Libya Al Wataniya
+https://cdn-globecast.akamaized.net/live/eds/libya_al_watanya/hls_roku/index.m3u8
+#EXTINF:-1 group-title="قنوات عربية" tvg-logo="https://i.imgur.com/CiA3plN.png",MBC 1
+https://shd-gcp-live.edgenextcdn.net/live/bitmovin-mbc-1/15cf99af5de54063fdabfefe66adc075/index.m3u8
+#EXTINF:-1 group-title="قنوات عربية" tvg-logo="https://i.imgur.com/CiA3plN.png",MBC 1 Egypt
+https://shd-gcp-live.edgenextcdn.net/live/bitmovin-mbc-1-na/eec141533c90dd34722c503a296dd0d8/index.m3u8
+#EXTINF:-1 group-title="قنوات عربية" tvg-logo="https://i.imgur.com/BcXASJp.png",MBC 4
+https://shd-gcp-live.edgenextcdn.net/live/bitmovin-mbc-4/24f134f1cd63db9346439e96b86ca6ed/index.m3u8
+#EXTINF:-1 group-title="قنوات عربية" tvg-logo="https://i.imgur.com/g5PWnqp.png",MBC Drama
+https://shd-gcp-live.edgenextcdn.net/live/bitmovin-mbc-drama/2c28a458e2f3253e678b07ac7d13fe71/index.m3u8
+#EXTINF:-1 group-title="قنوات عربية" tvg-logo="https://i.imgur.com/D0LxiPE.png",MBC Iraq
+https://shd-gcp-live.edgenextcdn.net/live/bitmovin-mbc-iraq/e38c44b1b43474e1c39cb5b90203691e/index.m3u8
+#EXTINF:-1 group-title="قنوات عربية" tvg-logo="https://i.imgur.com/o2elx0u.png",MBC Masr
+https://shd-gcp-live.edgenextcdn.net/live/bitmovin-mbc-masr/956eac069c78a35d47245db6cdbb1575/index.m3u8
+#EXTINF:-1 group-title="قنوات عربية" tvg-logo="https://i.imgur.com/KHo7Gtn.png",MBC Masr 2
+https://shd-gcp-live.edgenextcdn.net/live/bitmovin-mbc-masr-2/754931856515075b0aabf0e583495c68/index.m3u8
+#EXTINF:-1 group-title="قنوات عربية" tvg-logo="https://media0070.elcinema.com/tvguide/1399_1.png",MBC Masr Drama
+https://shd-gcp-live.edgenextcdn.net/live/bitmovin-mbc-masr-drama/567b703c19ede6598222de81b0e4508b/index.m3u8
+#EXTINF:-1 group-title="قنوات عربية" tvg-logo="https://i.imgur.com/4FXiyjn.png",MBC Persia
+https://shd-gcp-live.edgenextcdn.net/live/bitmovin-mbc-persia/818ee8e4b592dc497608f066d825bfb4/index.m3u8
+#EXTINF:-1 group-title="قنوات عربية" tvg-logo="https://upload.wikimedia.org/wikipedia/commons/7/75/Murr_tv.png",MTV Lebanon
+https://r.eu.cdn-redge.media/livehls/oeu/mt/live/mtv_lebanon/live.livx/playlist.m3u8
+#EXTINF:-1 group-title="قنوات عربية" tvg-logo="https://shahid.mbc.net/mediaObject/d089a559-4f41-4def-a786-f98fcfbf0464?height=auto&width=288&croppingPoint=&version=1&type=png",Maraya
+https://shd-amg-fast.edgenextcdn.net/tx008/playlist.m3u8
+#EXTINF:-1 group-title="قنوات عربية" tvg-logo="https://i.imgur.com/GB2Q9kl.png",Musawa Channel
+https://pbc.furrera.ps/musawahd/index.m3u8
+#EXTINF:-1 group-title="قنوات عربية" tvg-logo="https://i.imgur.com/rBftT9x.png",Oman TV
+https://partneta.cdn.mgmlcdn.com/omantv/smil:omantv.stream.smil/chunklist.m3u8
+#EXTINF:-1 group-title="قنوات عربية" tvg-logo="https://i.imgur.com/68llVTZ.png",Palestine Mubasher
+https://pbc.furrera.ps/palestinelivehd/index.m3u8
+#EXTINF:-1 group-title="قنوات عربية" tvg-logo="https://i.imgur.com/4B5FvmX.png",Palestine Satellite Channel
+https://pbc.furrera.ps/palestinehd/index.m3u8
+#EXTINF:-1 group-title="قنوات عربية" tvg-logo="https://i.imgur.com/N5RB4sp.png",Qatar Television
+https://live.kwikmotion.com/qtv1live/qtv1.smil/playlist.m3u8
+#EXTINF:-1 group-title="قنوات عربية" tvg-logo="https://i.imgur.com/iWJxDUm.png",Qatar Television 2
+https://qatartv.akamaized.net/hls/live/20000611/qtv2/master.m3u8
+#EXTINF:-1 group-title="قنوات عربية" tvg-logo="https://upload.wikimedia.org/wikipedia/commons/7/71/Nothing_whitespace_blank.png",Radio Albalad TV
+http://streaming.zaytonatube.com:8080/radioalbalad/radioalbalad/playlist.m3u8
+#EXTINF:-1 group-title="قنوات عربية" tvg-logo="https://i.imgur.com/42noysO.png",Rojava TV
+https://hlspackager.akamaized.net/live/DB/ROJAVA_HD/HLS/ROJAVA_HD.m3u8
+#EXTINF:-1 group-title="قنوات عربية" tvg-logo="https://i.imgur.com/btnhPjZ.png",Rotana Drama
+https://rotana.hibridcdn.net/rotananet/drama_net-7Y83PP5adWixDF93/playlist.m3u8
+#EXTINF:-1 group-title="قنوات عربية" tvg-logo="https://i.imgur.com/9JSQglj.png",SBC
+https://shd-gcp-live.edgenextcdn.net/live/bitmovin-sbc/90e09c0c28db26435799b4a14892a167/index.m3u8
+#EXTINF:-1 group-title="قنوات أجنبية" tvg-logo="https://i.imgur.com/LOY0rtp.png",1+1 International
+https://dash2.antik.sk/live/test_one_plus_one_int_tizen/playlist.m3u8
+#EXTINF:-1 group-title="قنوات أجنبية" tvg-logo="https://i.imgur.com/smQKa2G.png",1+1 Marafon
+https://dash2.antik.sk/live/1plus1_marathon/playlist.m3u8
+#EXTINF:-1 group-title="قنوات أجنبية" tvg-logo="https://i.imgur.com/GzI3RC4.png",101tv Antequera
+https://liveingesta318.cdnmedia.tv/101weblive/smil:antequera.smil/playlist.m3u8
+#EXTINF:-1 group-title="قنوات أجنبية" tvg-logo="https://i.imgur.com/GzI3RC4.png",101tv Sevilla
+https://liveingesta318.cdnmedia.tv/101televisionlive/smil:sevillaott.smil/playlist.m3u8
+#EXTINF:-1 group-title="قنوات أجنبية" tvg-logo="https://i.imgur.com/kVREx1Q.png",111 TV
+https://5db313b643fd8.streamlock.net/111/111/playlist.m3u8
+#EXTINF:-1 group-title="قنوات أجنبية" tvg-logo="https://i.imgur.com/VSTgXsh.png",12tv Alicante
+https://cloud.streamingconnect.tv/hls/12tv/12tv2.m3u8
+#EXTINF:-1 group-title="قنوات أجنبية" tvg-logo="https://i.imgur.com/04fCzHl.png",16tv Budapest
+https://cloudfront44.lexanetwork.com:1344/freerelay/16tv.sdp/playlist.m3u8
+#EXTINF:-1 group-title="قنوات أجنبية" tvg-logo="https://i.imgur.com/XfkbTrU.png",1AlmereTV
+https://d3472rjicrodic.cloudfront.net/nlpo/clr-nlpo/709d5260/index.m3u8
+#EXTINF:-1 group-title="قنوات أجنبية" tvg-logo="https://i.imgur.com/DyvK28q.png",28 Kanala Tolosa
+https://streaming.28kanala.eus/hls/z.m3u8
+#EXTINF:-1 group-title="قنوات أجنبية" tvg-logo="https://i.imgur.com/49ZENis.png",3Cat Plats bruts
+https://fast-tailor.3catdirectes.cat/v1/channel/ccma-channel2/hls.m3u8
+#EXTINF:-1 group-title="قنوات أجنبية" tvg-logo="https://upload.wikimedia.org/wikipedia/commons/thumb/8/81/3sat_2019.svg/960px-3sat_2019.svg.png",3sat
+https://dash4.antik.sk/live/test_drei_sat_tizen/playlist.m3u8
+#EXTINF:-1 group-title="قنوات أجنبية" tvg-logo="https://i.imgur.com/PexhKwp.png",4U TV
+https://hls.4utv.live/hls/stream.m3u8
+#EXTINF:-1 group-title="قنوات أجنبية" tvg-logo="https://i.imgur.com/2nd5Cox.png",6ter
+https://r.eu.cdn-redge.media/livehls/oeu/mt/live/6ter_fr/live.livx/playlist.m3u8
+#EXTINF:-1 group-title="قنوات أجنبية" tvg-logo="https://upload.wikimedia.org/wikipedia/commons/thumb/7/7a/7gold.jpg/960px-7gold.jpg",7 Gold
+https://streamcdnr6-dddfac816632463dac50b21109dc1bb3.msvdn.net/live/S58803518/OOZape6Nxp4H/playlist.m3u8
+#EXTINF:-1 group-title="قنوات أجنبية" tvg-logo="https://i.imgur.com/CnUhAlK.png",7.TV
+https://stream.y5.hu/stream/stream_bekescsaba/stream.m3u8
+#EXTINF:-1 group-title="قنوات أجنبية" tvg-logo="https://i.imgur.com/BTJvvBK.png",8 La Marina TV
+https://streaming005.gestec-video.com/hls/canal24.m3u8
+#EXTINF:-1 group-title="قنوات أجنبية" tvg-logo="https://i.imgur.com/WGh5ULv.png",8 TV Cadiz
+https://s.emisoras.tv:8081/sierradecadiz/index.m3u8
+#EXTINF:-1 group-title="قنوات أجنبية" tvg-logo="https://i.ibb.co/JKpTCwP/LOGO-TV-SOMBRA.png",A Nove TV
+https://cloud.streamingconnect.tv/hls/anove/anove.m3u8
+#EXTINF:-1 group-title="قنوات أجنبية" tvg-logo="https://upload.wikimedia.org/wikipedia/commons/thumb/8/82/Logotip_d%27%C3%80_Punt_%282017-%29.svg/960px-Logotip_d%27%C3%80_Punt_%282017-%29.svg.png",A Punt
+https://fastly.live.brightcove.com/1846756479408303045/eu-central-1/6057955885001/eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJob3N0IjoiZWFxNWh4LmVncmVzcy53YzQ3bTEiLCJhY2NvdW50X2lkIjoiNjA1Nzk1NTg4NTAwMSIsImVobiI6ImZhc3RseS5saXZlLmJyaWdodGNvdmUuY29tIiwiaXNzIjoiYmxpdmUtcGxheWJhY2stc291cmNlLWFwaSIsInN1YiI6InBhdGhtYXB0b2tlbiIsImF1ZCI6WyI2MDU3OTU1ODg1MDAxIl0sImp0aSI6IjE4NDY3NTY0Nzk0MDgzMDMwNDUifQ.o6wb_VA-TVxl3ERgr7FKLlaTjY7smErmsf73QAydySE/playlist-hls-dvr.m3u8
+#EXTINF:-1 group-title="قنوات أجنبية" tvg-logo="https://i.imgur.com/JZ1oTM2.png",A1 TV
+https://stream.a1mediagroep.nl/hls/a1tv.m3u8
+#EXTINF:-1 group-title="قنوات أجنبية" tvg-logo="https://iatv.tmgrup.com.tr/site/v2/a2tv/i/a2tv-logo.png",A2TV
+https://rnttwmjcin.turknet.ercdn.net/lcpmvefbyo/a2tv/a2tv.m3u8
+#EXTINF:-1 group-title="قنوات أجنبية" tvg-logo="https://i.imgur.com/9C7UsOe.png",AB1
+https://r.eu.cdn-redge.media/livehls/oeu/mt/live/ab1/live.livx/playlist.m3u8
+#EXTINF:-1 group-title="قنوات أجنبية" tvg-logo="https://upload.wikimedia.org/wikipedia/commons/c/ce/KMGH_ABC_7_Denver.png",ABC
+https://amg01942-amg01942c6-stirr-us-10178.playouts.now.amagi.tv/playlist.m3u8
+#EXTINF:-1 group-title="قنوات أجنبية" tvg-logo="https://files.catbox.moe/8v2y8m.png",ACTV
+https://dlgt0tdl2hpq3.cloudfront.net/rtbf/clr-rtbf/4db788c7/index.m3u8
+#EXTINF:-1 group-title="قنوات أجنبية" tvg-logo="https://i.imgur.com/gnkepQJ.png",ALLBLK Gems
+https://amc-allblk-gems-1-us.vizio.wurl.tv/playlist.m3u8
+#EXTINF:-1 group-title="قنوات أجنبية" tvg-logo="https://i.imgur.com/L1h6W5Q.png",AMC en Espanol
+https://amc-amcespanol-1-us.plex.wurl.tv/playlist.m3u8
+#EXTINF:-1 group-title="قنوات أجنبية" tvg-logo="https://i.imgur.com/2KAObBt.png",ANT1 Cyprus
+http://l2.cloudskep.com/ant1cm2/abr/playlist.m3u8
+#EXTINF:-1 group-title="قنوات أجنبية" tvg-logo="https://static.wikia.nocookie.net/logopedia/images/1/1d/AS_TV_2025.png/revision/latest?cb=20250412121320",AS TV
+https://s2.netstreaming.eu/astv.m3u8
+#EXTINF:-1 group-title="قنوات أجنبية" tvg-logo="https://i.ibb.co/gFHkLXfh/IMG-606df70d-9cf1-4a79-8e7c-a769b81af9ed.jpg",ATM Rozrywka
+https://183.giatvcdn.com/giatvplayout7/giatv-211353/playlist.m3u8
+#EXTINF:-1 group-title="قنوات أجنبية" tvg-logo="https://i.imgur.com/bUwarR0.png",ATV Alanya
+https://cdn-alanyatv.yayin.com.tr/alanyatv/alanyatv/playlist.m3u8
+#EXTINF:-1 group-title="قنوات أجنبية" tvg-logo="https://i.imgur.com/hL8i7Ar.png",AWE Plus
+https://aweencore-vizio.amagi.tv/playlist.m3u8
+#EXTINF:-1 group-title="قنوات أجنبية" tvg-logo="https://i.imgur.com/Gtwk8ic.png",Absolute Reality by WE TV
+https://amc-absolutereality-1-us.plex.wurl.tv/playlist.m3u8
+#EXTINF:-1 group-title="قنوات أجنبية" tvg-logo="https://static.wikia.nocookie.net/logopedia/images/f/fb/Acasa_Gold_2022.svg/revision/latest/scale-to-width-down/512",Acasa Gold
+http://91.235.165.117:8002/play/a026/index.m3u8
+#EXTINF:-1 group-title="قنوات أجنبية" tvg-logo="https://assets.antenaplay.ro/2026/05/07/BBOXtLtkSKfKAK5pSBag.png",Acces Direct
+https://live77cdn2.antenaplay.ro/live2_fast/ch6/stream.m3u8
+#EXTINF:-1 group-title="قنوات أجنبية" tvg-logo="https://i.imgur.com/5SVMxcu.png",Acheloos TV
+https://acheloostv.streamings.gr/live/stream/index.m3u8
+#EXTINF:-1 group-title="قنوات أجنبية" tvg-logo="https://i.imgur.com/geVZYUA.png",Afortunadas TV
+https://cloudvideo.servers10.com:8081/8108/index.m3u8
+#EXTINF:-1 group-title="قنوات أجنبية" tvg-logo="https://i.imgur.com/fWlLvRA.png",Afroturk TV
+https://edge.taksimbilisim.com/naturaltv/bant1/playlist.m3u8
+#EXTINF:-1 group-title="قنوات أجنبية" tvg-logo="https://i.imgur.com/pJjzVb2.png",Ahora TV Tenerife
+https://tv.mediacp.eu/hls/ahoratv/ahoratv.m3u8
+#EXTINF:-1 group-title="قنوات أجنبية" tvg-logo="https://i.imgur.com/7LfuDJi.png",Aigaio TV
+https://fr.crystalweb.net:1936/aigaiotv/aigaiotv/playlist.m3u8
+#EXTINF:-1 group-title="قنوات أجنبية" tvg-logo="https://i.imgur.com/mgDCKiy.png",Aksu TV
+https://live.artidijitalmedya.com/artidijital_aksutv/aksutv/playlist.m3u8
+#EXTINF:-1 group-title="قنوات أجنبية" tvg-logo="https://i.imgur.com/pcWU6e1.png",Alacanti TV
+https://streaming01.gestec-video.com/hls/artequatreAlacanti.m3u8
+#EXTINF:-1 group-title="قنوات أجنبية" tvg-logo="https://i.imgur.com/RyOsV0g.png",Alba Carolina TV
+https://twitch.n4ri.xyz/albacarolinatv/index.m3u8
+#EXTINF:-1 group-title="قنوات أجنبية" tvg-logo="https://i.imgur.com/pzJAYan.png",Alcarria TV
+http://217.182.77.27/live/alcarriatv-livestream.m3u8
+#EXTINF:-1 group-title="قنوات أجنبية" tvg-logo="https://i.imgur.com/hbJAs8h.png",All Reality by WE tv
+https://amc-absolutereality-1-us.vizio.wurl.tv/playlist.m3u8
+#EXTINF:-1 group-title="قنوات أجنبية" tvg-logo="https://i.imgur.com/zKcaFcm.png",All Weddings WE tv
+https://amc-allweddings-1-us.xumo.wurl.tv/playlist.m3u8
+#EXTINF:-1 group-title="قنوات أجنبية" tvg-logo="https://upload.wikimedia.org/wikipedia/commons/thumb/8/8e/Allg%C3%A4u_TV_Logo_%282021%29.svg/960px-Allg%C3%A4u_TV_Logo_%282021%29.svg.png",Allgau TV
+https://stream01.welocal.stream/stream/fhd-allgaeutv_25679/ngrp:stream_all/playlist.m3u8
+#EXTINF:-1 group-title="قنوات أجنبية" tvg-logo="https://i.imgur.com/6twzd38.png",Alpha TV
+https://alphatvlive2.siliconweb.com/alphatvlive/live_abr/playlist.m3u8
+#EXTINF:-1 group-title="قنوات أجنبية" tvg-logo="https://i.imgur.com/XaJ7fp6.png",Altas TV
+https://edge.taksimbilisim.com/altastv/bant1/playlist.m3u8
+#EXTINF:-1 group-title="قنوات أجنبية" tvg-logo="https://i.imgur.com/3JriZGR.png",Altenburg TV
+https://sdn-global-live-streaming-packager-cache.3qsdn.com/132661/132661_264_live.m3u8
+#EXTINF:-1 group-title="قنوات أجنبية" tvg-logo="https://i.imgur.com/yt7JJrn.png",AltoAdige TV
+https://5f204aff97bee.streamlock.net/AltoAdigeTV/livestream/playlist.m3u8
+#EXTINF:-1 group-title="قنوات أجنبية" tvg-logo="https://i.imgur.com/vfdN5Xl.png",Always Funny Videos
+https://linear-12.frequency.stream/mt/vizio/12/hls/master/playlist.m3u8
+#EXTINF:-1 group-title="قنوات أجنبية" tvg-logo="https://provider-static.plex.tv/epg/cms/production/5d4ac35c-dd3f-4f56-a272-41ebfe3477a9/american_crime_channel_dark_logo_-_Kam_JeyRDXV2.png",American Crime Channel
+https://d39g1vxj2ef6in.cloudfront.net/v1/master/3fec3e5cac39a52b2132f9c66c83dae043dc17d4/prod-rakuten-stitched/master.m3u8?ads.xumo_channelId=88883104
+#EXTINF:-1 group-title="قنوات أجنبية" tvg-logo="https://upload.wikimedia.org/wikipedia/commons/3/32/Logo_Andorra_Televisi%C3%B3.png",Andorra TV
+https://livesg1.rtva.hiway.media/11a6d6f4-ee13-47c7-9c27-7313cf5424e2/manifest.m3u8
+#EXTINF:-1 group-title="قنوات أجنبية" tvg-logo="https://i.imgur.com/VXZgrNy.png",Anger Management Channel
+https://amg00353-lionsgatestudio-angermgmt-samsungau-o9jg9.amagi.tv/playlist/amg00353-lionsgatestudio-angermgmt-samsungau/playlist.m3u8
+#EXTINF:-1 group-title="قنوات أجنبية" tvg-logo="https://upload.wikimedia.org/wikipedia/commons/8/83/Antena3Internacional2025.png",Antena 3 Internacional
+http://138.59.177.78:9999/play/a08q/index.m3u8
+#EXTINF:-1 group-title="قنوات أجنبية" tvg-logo="https://static.wikia.nocookie.net/logopedia/images/3/38/Antena_Interna%C8%9Bional_2022.png/revision/latest/scale-to-width-down/512",Antena International
+https://live77cdn2.antenaplay.ro/live2_sdi06/live2_sdi06.m3u8
+#EXTINF:-1 group-title="قنوات أجنبية" tvg-logo="https://i.imgur.com/kNrzk3X.png",Antenna 2 TV
+https://58f12ffd2447a.streamlock.net/Antenna2/livestream/playlist.m3u8
+#EXTINF:-1 group-title="قنوات أجنبية" tvg-logo="https://upload.wikimedia.org/wikipedia/commons/f/fc/Antennasicilia.png",Antenna Sicilia
+https://antennasicilialive.cdn.netrw.it/antennasicilialive/hls/ccr/antennasicilia/master.m3u8
+#EXTINF:-1 group-title="قنوات أجنبية" tvg-logo="https://i.imgur.com/rKWLv48.png",Antiques Roadshow UK
+https://bbc-antiquesroadshowuk-1-us.roku.wurl.tv/playlist.m3u8
+#EXTINF:-1 group-title="قنوات أجنبية" tvg-logo="https://i.imgur.com/JsDCyWG.png",Aras TV
+http://1.rtmp.org/tv217/yayin.stream/playlist.m3u8
+#EXTINF:-1 group-title="قنوات أجنبية" tvg-logo="https://i.imgur.com/5XwtFKd.png",Ardeal TV
+https://kick.n4ri.xyz/ardealtv/index.m3u8
+#EXTINF:-1 group-title="قنوات أجنبية" tvg-logo="https://i.imgur.com/3BJQiHP.png",Are We There Yet?
+https://cdn-ue1-prod.tsv2.amagi.tv/linear/amg00353-lionsgatestudio-arewethereyetnl-samsungnl/playlist.m3u8
+#EXTINF:-1 group-title="قنوات أجنبية" tvg-logo="https://i.imgur.com/hW6z1RG.png",AsianCrush
+https://linear-900.frequency.stream/dist/cineverse/900/hls/master/playlist.m3u8
+#EXTINF:-1 group-title="قنوات أجنبية" tvg-logo="https://i.imgur.com/WfKlGbX.png",At Home with Family Handyman
+https://4279a62a.wurl.com/master/f36d25e7e52f1ba8d7e56eb859c636563214f541/Vml6aW9fQXRIb21ld2l0aEZhbWlseUhhbmR5bWFuX0hMUw/playlist.m3u8
+#EXTINF:-1 group-title="قنوات أجنبية" tvg-logo="https://upload.wikimedia.org/wikipedia/commons/thumb/1/16/Atreseries_2020_logo.svg/960px-Atreseries_2020_logo.svg.png",Atreseries Internacional
+http://200.115.120.1:8000/play/ca0101/index.m3u8
+#EXTINF:-1 group-title="قنوات أجنبية" tvg-logo="https://i.imgur.com/27AKMUL.png",Augsburg TV
+https://stream02.welocal.stream/stream/fhd-augsburgtv_104951/ngrp:stream_all/playlist.m3u8
+#EXTINF:-1 group-title="قنوات أجنبية" tvg-logo="https://i.imgur.com/rHHz94D.png",Avers
+https://avers.pp.ua/hls/efir.m3u8
+#EXTINF:-1 group-title="قنوات أجنبية" tvg-logo="https://i.imgur.com/qWIZNEc.png",Azzurra TV
+https://ed05.top-ix.org/avtvlive/azzurra/streaming/playlist.m3u8
+#EXTINF:-1 group-title="قنوات أجنبية" tvg-logo="https://i.imgur.com/HctHhLL.png",BBC Drama
+https://amg00793-amg00793c40-rakuten-es-5444.playouts.now.amagi.tv/playlist.m3u8
+#EXTINF:-1 group-title="قنوات أجنبية" tvg-logo="https://btb.j00r.us/images/logo_BTB.webp",BTB
+https://emisja.btb.j00r.us/iptv/session/1/live.m3u8
+#EXTINF:-1 group-title="قنوات أجنبية" tvg-logo="https://i.imgur.com/C5g0ejM.png",BTB 2
+https://emisja.btb.j00r.us/iptv/session/2/live.m3u8
+#EXTINF:-1 group-title="قنوات أجنبية" tvg-logo="https://upload.wikimedia.org/wikipedia/commons/thumb/d/d7/BVN_logo.svg/960px-BVN_logo.svg.png",BVN
+https://r.eu.cdn-redge.media/livehls/oeu/mt/live/bvn/live.livx/playlist.m3u8
+#EXTINF:-1 group-title="قنوات أجنبية" tvg-logo="https://i.imgur.com/yVsocid.png",Banat TV
+https://www.btv.ro/hls/banat-tv.m3u8
+#EXTINF:-1 group-title="قنوات أجنبية" tvg-logo="https://upload.wikimedia.org/wikipedia/commons/thumb/5/57/Logo-krimi-barrandov-color.svg/960px-Logo-krimi-barrandov-color.svg.png",Barrandov Krimi
+https://dash4.antik.sk/live/test_barrandov_plus_atk_1200/playlist.m3u8
+#EXTINF:-1 group-title="قنوات أجنبية" tvg-logo="https://i.imgur.com/c2esKHg.png",Baywatch
+https://amg00145-buzzr-bigballs-baywatch-rokuus-qq7iy.amagi.tv/playlist/amg00145-buzzr-bigballs-baywatch-rokuus/playlist.m3u8
+#EXTINF:-1 group-title="قنوات أجنبية" tvg-logo="https://i.imgur.com/p3ON1oX.png",Benguturk TV
+https://tv.ensonhaber.com/benguturk/benguturk.m3u8
+#EXTINF:-1 group-title="قنوات أجنبية" tvg-logo="https://i.imgur.com/Np3RaKv.png",Bergamo TV
+https://db142859fd5541b09de25d6507f1f2d3.msvdn.net/live/S17501676/oIxAsgEEA46M/playlist_dvr.m3u8
+#EXTINF:-1 group-title="قنوات أجنبية" tvg-logo="https://i.imgur.com/Jj0wTFQ.png",Best of Dr Phil
+https://44afb29d.wurl.com/master/f36d25e7e52f1ba8d7e56eb859c636563214f541/Vml6aW9fRHJQaGlsX0hMUw/playlist.m3u8
+#EXTINF:-1 group-title="قنوات أجنبية" tvg-logo="https://www.bikanal.com/frontend/img/logo.webp",Bi Kanal
+https://bikanal-live.ercdn.net/bikanal/bikanal.m3u8
+#EXTINF:-1 group-title="قنوات أجنبية" tvg-logo="https://bomchannel.it/wp-content/uploads/2025/02/Tavola-disegno-1-768x432.png",Bom Channel
+https://5f22d76e220e1.streamlock.net/canale6/canale6/playlist.m3u8
+#EXTINF:-1 group-title="قنوات أجنبية" tvg-logo="https://i.imgur.com/VgRCu2U.png",Bon Dia TV
+https://directes-tv-int.3catdirectes.cat/live-content/bondia-hls/master.m3u8
+#EXTINF:-1 group-title="قنوات أجنبية" tvg-logo="https://i.imgur.com/GzxgSkc.png",Bounce XL
+https://cdn-uw2-prod.tsv2.amagi.tv/linear/amg01438-ewscrippscompan-bouncexl-tablo/playlist.m3u8
+#EXTINF:-1 group-title="قنوات أجنبية" tvg-logo="https://i.imgur.com/y94bhqX.jpg",Brionnais TV
+https://stream2.mandarine.media/brionnaistv/brionnaistv/playlist.m3u8
+#EXTINF:-1 group-title="قنوات أجنبية" tvg-logo="https://i.imgur.com/CqqWtzo.png",Budapest Europa Televizio
+https://cloudfront44.lexanetwork.com:1344/freerelay/bpetv.sdp/playlist.m3u8
+#EXTINF:-1 group-title="قنوات أجنبية" tvg-logo="https://i.imgur.com/G3nIGHh.png",BurrianaTeVe
+https://stream.burrianateve.com:8443/hls/abr_burrianateve/index.m3u8
+#EXTINF:-1 group-title="قنوات أجنبية" tvg-logo="https://upload.wikimedia.org/wikipedia/commons/thumb/d/d6/Buzzr_logo.svg/960px-Buzzr_logo.svg.png",Buzzr
+https://buzzrota-ono.amagi.tv/playlist720p.m3u8
+#EXTINF:-1 group-title="قنوات أجنبية" tvg-logo="https://i.imgur.com/w4kAX1V.png",C Star
+https://r.eu.cdn-redge.media/livehls/oeu/mt/live/cstar/live.livx/playlist.m3u8
+#EXTINF:-1 group-title="قنوات أجنبية" tvg-logo="https://thumb.wikimedia.org/wikipedia/commons/thumb/f/f5/KBAK_CBS_29_LOGO_2.svg/1920px-KBAK_CBS_29_LOGO_2.svg.png?utm_source=en.wikipedia.org&utm_campaign=imageinfo&utm_content=thumbnail",CBS
+https://amg01438-amg01438c32-vizio-us-10898.playouts.now.amagi.tv/playlist.m3u8
+#EXTINF:-1 group-title="قنوات أجنبية" tvg-logo="https://i.imgur.com/XeWzy7e.png",CG Entertainment
+https://cgentertainment-cgtv-1-it.samsung.wurl.tv/playlist.m3u8
+#EXTINF:-1 group-title="قنوات أجنبية" tvg-logo="https://upload.wikimedia.org/wikipedia/commons/thumb/d/dc/CNBC-e_2025.svg/960px-CNBC-e_2025.svg.png",CNBC-e
+https://hnpsechtsc.turknet.ercdn.net/xpnvudnlsv/cnbc-e/cnbc-e.m3u8
+#EXTINF:-1 group-title="قنوات أجنبية" tvg-logo="https://upload.wikimedia.org/wikipedia/commons/thumb/2/2f/%C4%8CT1_logo_2012.svg/960px-%C4%8CT1_logo_2012.svg.png",CT1
+http://88.212.15.50/live/test_ct1_25p/playlist.m3u8
+#EXTINF:-1 group-title="قنوات أجنبية" tvg-logo="https://ukrtvr.org/images/%D0%A1%D1%83%D0%BF%D1%83%D1%82%D0%BD%D0%B8%D0%BA%D0%BE%D0%B2%D0%B5/CTV%20-%20Dla%20Ciebie%20TV.png",CTV Dla Ciebie TV
+http://90.183.52.46:4000/play/a065/index.m3u8
+#EXTINF:-1 group-title="قنوات أجنبية" tvg-logo="https://i.imgur.com/noTgJJp.png",Calabria TV
+https://64b16f23efbee.streamlock.net/calabriatv/calabriatv/playlist.m3u8
+#EXTINF:-1 group-title="قنوات أجنبية" tvg-logo="https://i.imgur.com/cnKCZkK.png",Canal 3 TV Biar
+https://avantstreaming.es/hls/canal3.m3u8
+#EXTINF:-1 group-title="قنوات أجنبية" tvg-logo="https://upload.wikimedia.org/wikipedia/commons/thumb/c/c3/Logo_Canal_33_Madrid_2025.jpg/960px-Logo_Canal_33_Madrid_2025.jpg",Canal 33 Madrid
+https://media2.streambrothers.com:1936/8140/8140/playlist.m3u8
+#EXTINF:-1 group-title="قنوات أجنبية" tvg-logo="https://i.imgur.com/tQh8C3s.png",Canal 4 Catalunya
+https://5caf24a595d94.streamlock.net:1937/8014/8014/playlist.m3u8
+#EXTINF:-1 group-title="قنوات أجنبية" tvg-logo="https://i.imgur.com/tQh8C3s.png",Canal 4 Mallorca
+https://5caf24a595d94.streamlock.net:1937/8110/8110/playlist.m3u8
+#EXTINF:-1 group-title="قنوات أجنبية" tvg-logo="https://i.imgur.com/t3O3O9M.png",Canal 4 Mancha Centro
+https://5924d3ad0efcf.streamlock.net/canal4/canal4live/playlist.m3u8
+#EXTINF:-1 group-title="قنوات أجنبية" tvg-logo="https://i.imgur.com/yEfSnGt.png",Canal 45 Andujar
+https://nlb1-live.emitstream.com/hls/625csn5et2iszm9oze65/master.m3u8
+#EXTINF:-1 group-title="قنوات أجنبية" tvg-logo="https://i.imgur.com/pwRVbCz.png",Canal 56 Castellon
+https://videos.canal56.com/directe/stream/index.m3u8
+#EXTINF:-1 group-title="قنوات أجنبية" tvg-logo="https://i.imgur.com/ILfXDRs.png",Canal 7 TeleValencia
+https://play.cdn.enetres.net/9E9557EFCEBB43A89CEC8FBD3C500247022/028/playlist.m3u8
+#EXTINF:-1 group-title="قنوات أجنبية" tvg-logo="https://i.imgur.com/0WrKIxm.png",Canal Donana
+https://secure5.todostreaming.es/live/division-alm.m3u8
+#EXTINF:-1 group-title="قنوات أجنبية" tvg-logo="https://upload.wikimedia.org/wikipedia/commons/thumb/7/7c/CEXMA_new.png/500px-CEXMA_new.png",Canal Extremadura
+https://d2ymuyhevki1a1.cloudfront.net/wct-ddd2992e-86fc-4611-a491-7f392259e9ba/continuous/9be76611-d2cd-474d-bf19-ef702ba31b02/index.m3u8
+#EXTINF:-1 group-title="قنوات أجنبية" tvg-logo="https://i.imgur.com/QSUOxtM.png",Canal Malaga RTV
+https://canalmalaga-tv-live.flumotion.com/playlist.m3u8
+#EXTINF:-1 group-title="قنوات أجنبية" tvg-logo="https://i.imgur.com/SN9kFKh.png",Canal San Roque
+https://cdnlivevlc.codev8.net/aytosanroquelive/smil:channel1.smil/playlist.m3u8
+#EXTINF:-1 group-title="قنوات أجنبية" tvg-logo="https://upload.wikimedia.org/wikipedia/commons/thumb/b/b4/Canal_Sur_2_-_2017_logo.png/500px-Canal_Sur_2_-_2017_logo.png",Canal Sur 2
+https://cdnlive.codev8.net/rtvalive/smil:channel22.smil/playlist.m3u8
+#EXTINF:-1 group-title="قنوات أجنبية" tvg-logo="https://i.imgur.com/lznnA4v.png",Canal Sur Andalucia
+https://dfk2a268yviz9.cloudfront.net/v1/master/3722c60a815c199d9c0ef36c5b73da68a62b09d1/cc-ddiii1m6jt6of/CanalSurAndaluciaES.m3u8
+#EXTINF:-1 group-title="قنوات أجنبية" tvg-logo="https://i.imgur.com/RP8VcqZ.png",Canal Taronja Anoia
+https://ingest1-video.streaming-pro.com/canaltaronja/anoia/playlist.m3u8
+#EXTINF:-1 group-title="قنوات أجنبية" tvg-logo="https://i.imgur.com/RP8VcqZ.png",Canal Taronja Comarques Centrals
+https://ingest1-video.streaming-pro.com/canaltaronja/central/playlist.m3u8
+#EXTINF:-1 group-title="قنوات أجنبية" tvg-logo="https://i.imgur.com/RP8VcqZ.png",Canal Taronja Osona i Moianes
+https://ingest1-video.streaming-pro.com/canaltaronja/osona/playlist.m3u8
+#EXTINF:-1 group-title="قنوات أجنبية" tvg-logo="https://i.imgur.com/ap4FmYb.png",CanalCosta Huelva
+https://5f71743aa95e4.streamlock.net:1936/CanalcostaTV/endirecto/playlist.m3u8
+#EXTINF:-1 group-title="قنوات أجنبية" tvg-logo="https://i.imgur.com/7XXdN5T.png",Canale 2 Altamura
+https://59d7d6f47d7fc.streamlock.net/canale2/canale2/playlist.m3u8
+#EXTINF:-1 group-title="قنوات أجنبية" tvg-logo="https://upload.wikimedia.org/wikipedia/commons/thumb/0/02/Canale_5_-_2018_logo.svg/960px-Canale_5_-_2018_logo.svg.png",Canale 5
+https://n-5-1.eu.cdn-redge.media/livehls/oeu/mt/live/canale_5/live.livx/playlist.m3u8
+#EXTINF:-1 group-title="قنوات أجنبية" tvg-logo="https://canale7.tv/assets/front/img/fb_logo.jpg",Canale 7
+http://wms.shared.streamshow.it/canale7/canale7/playlist.m3u8
